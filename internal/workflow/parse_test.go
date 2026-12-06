@@ -291,7 +291,7 @@ jobs:
 			t.Errorf("unsupported without a reason or a line: %+v", u)
 		}
 	}
-	if got := strings.Join(features, ","); got != "container,services,uses,uses" {
+	if got := strings.Join(features, ","); got != "container,services" {
 		t.Errorf("boxed = %s", got)
 	}
 	if boxed.Steps[0].Uses != "actions/checkout@v7" || boxed.Steps[0].Run != nil || boxed.Steps[0].With.Get("fetch-depth").Literal != 0.0 {

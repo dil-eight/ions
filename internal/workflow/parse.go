@@ -684,6 +684,13 @@ func (b *builder) matrix(y *yaml.Node) *Node {
 }
 
 func (b *builder) steps(job *Job, y *yaml.Node) {
+	job.Steps = b.stepList(y, scopeStep, scopeStepIf, false)
+}
+
+// stepList reads the steps of a job, or of a composite action when
+// composite is set.
+func (b *builder) stepList(y *yaml.Node, scopeStep, scopeStepIf scope, composite bool) []*Step {
+	var steps []*Step
 	y = resolve(y)
 	items := b.items(y)
 	if y.Kind == yaml.SequenceNode && len(items) == 0 {
@@ -738,13 +745,10 @@ func (b *builder) steps(job *Job, y *yaml.Node) {
 			if item.Kind == yaml.MappingNode {
 				b.errorf(item, "A step must have 'run' or 'uses'")
 			}
-		case uses != nil:
-			job.Unsupported = append(job.Unsupported, Unsupported{
-				Feature: "uses",
-				Line:    uses.Line,
-				Reason:  fmt.Sprintf("Step %d uses the action %s, and ions runs only run steps yet.", i+1, step.Uses),
-			})
+		case composite && run != nil && step.Shell == nil:
+			b.errorf(item, "Required property is missing: shell")
 		}
-		job.Steps = append(job.Steps, step)
+		steps = append(steps, step)
 	}
+	return steps
 }
