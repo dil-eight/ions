@@ -1,0 +1,127 @@
+package event
+
+import (
+	"fmt"
+	"io"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Text gives a sink that writes the events for a person to read: a line for
+// every job and step, and the output of the steps under them.
+func Text(w io.Writer) Sink {
+	var mu sync.Mutex
+	return func(e Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, line := range textLines(e) {
+			fmt.Fprintln(w, line)
+		}
+	}
+}
+
+func textLines(e Event) []string {
+	switch e.Kind {
+	case RunStarted:
+		name := e.Workflow
+		if name == "" {
+			name = e.Path
+		}
+		return []string{fmt.Sprintf("Run %s on %s", name, e.Event)}
+	case JobPlanned:
+		if !e.Skipped {
+			return nil
+		}
+		line := fmt.Sprintf("[%s] not run: %s", e.Name, reasonText(e.Reason))
+		if e.Detail != "" {
+			line += ": " + e.Detail
+		}
+		lines := []string{line}
+		for _, u := range e.Unsupported {
+			lines = append(lines, fmt.Sprintf("[%s]   line %d: %s", e.Name, u.Line, u.Reason))
+		}
+		return lines
+	case JobStarted:
+		return []string{fmt.Sprintf("[%s] started", e.Name)}
+	case JobFinished:
+		if e.DurationMS == nil {
+			return nil // said already, when it was planned
+		}
+		return []string{fmt.Sprintf("[%s] %s in %s", e.Name, e.Conclusion, duration(e.DurationMS))}
+	case StepStarted:
+		return []string{fmt.Sprintf("[%s] step %d: %s", e.Key, e.Step, firstLine(e.Name))}
+	case StepFinished:
+		switch {
+		case e.Conclusion == Skipped:
+			return []string{fmt.Sprintf("[%s] step %d: %s: skipped", e.Key, e.Step, firstLine(e.Name))}
+		case e.Outcome != e.Conclusion:
+			return []string{fmt.Sprintf("[%s] step %d: %s, counted as %s, in %s", e.Key, e.Step, e.Outcome, e.Conclusion, duration(e.DurationMS))}
+		}
+		return []string{fmt.Sprintf("[%s] step %d: %s in %s", e.Key, e.Step, e.Conclusion, duration(e.DurationMS))}
+	case Log:
+		switch {
+		case e.Debug:
+			return nil
+		case e.Group == "start":
+			return []string{fmt.Sprintf("[%s]   > %s", e.Key, e.Line)}
+		case e.Group == "end":
+			return nil
+		}
+		return []string{fmt.Sprintf("[%s]   | %s", e.Key, e.Line)}
+	case Annotation:
+		where := ""
+		if e.File != "" {
+			where = " " + e.File
+			if e.StartLine > 0 {
+				where += fmt.Sprintf(":%d", e.StartLine)
+			}
+		}
+		prefix := "ions"
+		if e.Key != "" {
+			prefix = e.Key
+		}
+		return []string{fmt.Sprintf("[%s]   %s%s: %s", prefix, e.Level, where, strings.ReplaceAll(e.Message, "\n", " "))}
+	case RunFinished:
+		return []string{fmt.Sprintf("Run finished: %s in %s", e.Conclusion, duration(e.DurationMS))}
+	}
+	return nil
+}
+
+func reasonText(reason string) string {
+	switch reason {
+	case ReasonCondition:
+		return "its condition is false"
+	case ReasonNeeds:
+		return "a job it needs did not succeed"
+	case ReasonNotSupported:
+		return "not supported by ions"
+	case ReasonRunner:
+		return "it asks for another machine"
+	case ReasonCancelled:
+		return "cancelled"
+	case ReasonInvalid:
+		return "it could not be worked out"
+	case ReasonDeferred:
+		return "decided when the jobs it needs have run"
+	}
+	return reason
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+func duration(ms *int64) string {
+	if ms == nil {
+		return "0s"
+	}
+	d := time.Duration(*ms) * time.Millisecond
+	if d < time.Second {
+		return d.String()
+	}
+	return d.Round(100 * time.Millisecond).String()
+}

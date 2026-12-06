@@ -1,0 +1,243 @@
+package runner
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// defaultJobTimeout is the time limit of a job that sets none: 360 minutes.
+const defaultJobTimeout = 360 * time.Minute
+
+// jobRun is what a job keeps while its steps run.
+type jobRun struct {
+	in *instance
+	// named are the contexts of the job; env, job and steps change as the
+	// steps run.
+	named *expr.Object
+	// env is the env context between steps: the env of the workflow and of
+	// the job, and what steps wrote to GITHUB_ENV.
+	env *expr.Object
+	// steps is the steps context.
+	steps *expr.Object
+	// paths are the folders steps added to PATH, the latest first.
+	paths []string
+	// failed is set once a step has failed and was not allowed to.
+	failed bool
+	// temp is RUNNER_TEMP; files is where scripts and the files behind
+	// GITHUB_ENV and the like are written.
+	temp, files string
+	// actions counts the run steps without an id, for github.action.
+	actions int
+}
+
+var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
+
+// run runs the steps of the job and reports them.
+func (in *instance) run() {
+	r, job := in.r, in.js.job
+	start := r.o.now()
+	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
+	defer in.cancel()
+
+	j := &jobRun{in: in, steps: expr.NewObject()}
+	conclusion := in.prepare(j)
+	if conclusion == "" {
+		timeout := defaultJobTimeout
+		if job.TimeoutMinutes != nil {
+			v, err := job.TimeoutMinutes.Eval(&expr.Context{Named: j.named})
+			if minutes := expr.ToNumber(v); err == nil && !math.IsNaN(minutes) && minutes > 0 {
+				timeout = time.Duration(minutes * float64(time.Minute))
+			}
+		}
+		timer := time.AfterFunc(timeout, func() {
+			in.timedOut.Store(true)
+			in.cancel()
+		})
+		for _, step := range job.Steps {
+			j.runStep(step)
+		}
+		timer.Stop()
+
+		switch {
+		case in.soft.Err() != nil:
+			conclusion = event.Cancelled
+			if in.timedOut.Load() {
+				in.annotate(0, "error", fmt.Sprintf("The job has exceeded the maximum execution time of %s.", minutesText(timeout)))
+			}
+		case j.failed:
+			conclusion = event.Failure
+		default:
+			conclusion = event.Success
+		}
+		in.outputs = j.jobOutputs()
+	}
+
+	if conclusion == event.Failure && job.ContinueOnError != nil {
+		if v, err := job.ContinueOnError.Eval(&expr.Context{Named: j.named}); err == nil && expr.Truthy(v) {
+			conclusion = event.Success
+		}
+	}
+	in.conclusion = conclusion
+	in.durationMS = r.o.now().Sub(start).Milliseconds()
+	r.emit(event.Event{Kind: event.JobFinished, Job: job.ID, Key: in.key, Name: in.name,
+		Conclusion: conclusion, Outputs: stringMap(in.outputs), DurationMS: &in.durationMS})
+}
+
+func minutesText(d time.Duration) string {
+	minutes := d.Minutes()
+	if minutes == math.Trunc(minutes) {
+		return fmt.Sprintf("%d minutes", int(minutes))
+	}
+	return fmt.Sprintf("%g minutes", minutes)
+}
+
+// prepare makes the folders and the contexts of the job. It gives a
+// conclusion when the job cannot start.
+func (in *instance) prepare(j *jobRun) string {
+	r, job := in.r, in.js.job
+	fail := func(format string, args ...any) string {
+		in.annotate(0, "error", fmt.Sprintf(format, args...))
+		return event.Failure
+	}
+
+	base := filepath.Join(r.temp, unsafeInPath.ReplaceAllString(in.key, "_"))
+	j.temp, j.files = filepath.Join(base, "temp"), filepath.Join(base, "files")
+	for _, dir := range []string{j.temp, j.files, filepath.Join(r.temp, "tool-cache")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return fail("%v", err)
+		}
+	}
+
+	j.named = r.named(in.js, in)
+	j.named.Set("runner", expr.NewObject().
+		Set("name", "ions").
+		Set("os", runnerOS(r.o.goos)).
+		Set("arch", runnerArch(r.o.goarch)).
+		Set("temp", j.temp).
+		Set("tool_cache", filepath.Join(r.temp, "tool-cache")).
+		Set("environment", "self-hosted"))
+	j.named.Set("job", expr.NewObject().Set("status", event.Success))
+	j.named.Set("steps", j.steps)
+
+	// The env of the workflow, then that of the job over it. Neither can
+	// read the env context.
+	j.env = expr.NewObject()
+	for _, layer := range []struct {
+		what string
+		node *workflow.Node
+	}{{"the env of the workflow", r.w.Env}, {"the env of the job", job.Env}} {
+		if err := addEnv(j.env, layer.node, &expr.Context{Named: j.named}); err != nil {
+			return fail("%s: %s", layer.what, r.mask(err.Error()))
+		}
+	}
+	j.named.Set("env", j.env)
+	return ""
+}
+
+// addEnv evaluates an env key and puts its names over the ones in env.
+func addEnv(env *expr.Object, node *workflow.Node, ctx *expr.Context) error {
+	if node == nil {
+		return nil
+	}
+	value, err := node.Eval(ctx)
+	if err != nil {
+		return err
+	}
+	switch value := value.(type) {
+	case nil:
+	case *expr.Object:
+		for _, key := range value.Keys() {
+			v, _ := value.Get(key)
+			env.Set(key, expr.ToString(v))
+		}
+	default:
+		return fmt.Errorf("line %d: env must be a mapping", node.Line)
+	}
+	return nil
+}
+
+func runnerOS(goos string) string {
+	switch goos {
+	case "darwin":
+		return "macOS"
+	case "windows":
+		return "Windows"
+	}
+	return "Linux"
+}
+
+func runnerArch(goarch string) string {
+	switch goarch {
+	case "arm64":
+		return "ARM64"
+	case "arm":
+		return "ARM"
+	case "386":
+		return "X86"
+	}
+	return "X64"
+}
+
+// status is the state of the job between steps.
+func (j *jobRun) status() expr.Status {
+	switch {
+	case j.in.soft.Err() != nil:
+		return expr.StatusCancelled
+	case j.failed:
+		return expr.StatusFailure
+	}
+	return expr.StatusSuccess
+}
+
+func statusText(s expr.Status) string {
+	switch s {
+	case expr.StatusFailure:
+		return event.Failure
+	case expr.StatusCancelled:
+		return event.Cancelled
+	}
+	return event.Success
+}
+
+// jobOutputs evaluates the outputs of the job. An output that holds a
+// secret is left out, as on GitHub.
+func (j *jobRun) jobOutputs() *expr.Object {
+	in := j.in
+	outputs := expr.NewObject()
+	ctx := &expr.Context{Named: j.named, Status: j.status(), Workspace: in.r.o.Workspace}
+	for _, output := range in.js.job.Outputs {
+		text, err := output.Value.Text(ctx)
+		switch {
+		case err != nil:
+			in.annotate(0, "error", fmt.Sprintf("The output '%s': %s", output.Name, in.r.mask(err.Error())))
+		case in.r.masker.Holds(text):
+			in.annotate(0, "warning", fmt.Sprintf("Skip output '%s' since it may contain secret.", output.Name))
+		default:
+			outputs.Set(output.Name, text)
+		}
+	}
+	return outputs
+}
+
+// annotate reports an error, a warning or a notice of the job itself.
+func (in *instance) annotate(step int, level, message string) {
+	in.r.emit(event.Event{Kind: event.Annotation, Job: in.js.job.ID, Key: in.key, Step: step, Level: level, Message: message})
+}
+
+// firstLine gives the first line of a script, for the name of its step.
+func firstLine(s string) string {
+	s = strings.TrimLeft(s, "\r\n")
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		return s[:i]
+	}
+	return s
+}

@@ -1,0 +1,327 @@
+// Package runner runs a workflow on this machine: it decides which jobs run
+// and in what order, runs their steps, and reports all of it as events.
+package runner
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/host"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// Options say what to run and with what.
+type Options struct {
+	Workflow *workflow.Workflow
+	// Workspace is the folder of the repository the steps run in.
+	Workspace string
+	// Event is the name of the event that starts the run, such as push.
+	Event string
+	// Payload is the payload of the event: github.event.
+	Payload *expr.Object
+	// GitHub overrides values of the github context by key, such as
+	// repository, ref, sha and actor.
+	GitHub map[string]string
+	// Secrets, Vars and Inputs fill the contexts of those names.
+	Secrets, Vars, Inputs map[string]string
+	// Env is the environment the steps start from, as NAME=value. Nil means
+	// the environment of this process.
+	Env []string
+	// Jobs limits the run to these jobs and the jobs they need. Empty means
+	// all jobs.
+	Jobs []string
+	// Parallel is how many jobs may run at the same time. The jobs share
+	// one workspace, so the default is 1.
+	Parallel int
+	// HostLabels are runner labels this machine answers to besides its own.
+	HostLabels []string
+	// TempDir is where the files of the run are kept. Empty means a new
+	// folder, removed at the end.
+	TempDir string
+	// Emit takes the events of the run.
+	Emit event.Sink
+	// Hard, when it is done, stops the run at once: also the jobs and steps
+	// that go on after a cancel because their condition says so. Nil means
+	// never.
+	Hard context.Context
+
+	// For tests.
+	goos, goarch                   string
+	now                            func() time.Time
+	interruptGrace, terminateGrace time.Duration
+}
+
+// run is one run of a workflow.
+type run struct {
+	o      Options
+	w      *workflow.Workflow
+	temp   string
+	masker *host.Masker
+	labels map[string]bool
+	hard   context.Context
+
+	github, secrets, vars, inputs *expr.Object
+
+	jobs  map[string]*jobState
+	order []*jobState
+	// planOnly is set when the jobs are only worked out, not run.
+	planOnly bool
+	// cancelled is set once the run is being cancelled.
+	cancelled bool
+}
+
+func newRun(o Options) (*run, error) {
+	if o.Workflow == nil {
+		return nil, fmt.Errorf("there is no workflow to run")
+	}
+	if o.Emit == nil {
+		o.Emit = func(event.Event) {}
+	}
+	if o.Parallel < 1 {
+		o.Parallel = 1
+	}
+	if o.Env == nil {
+		o.Env = os.Environ()
+	}
+	if o.goos == "" {
+		o.goos, o.goarch = runtime.GOOS, runtime.GOARCH
+	}
+	if o.now == nil {
+		o.now = time.Now
+	}
+	if o.Hard == nil {
+		o.Hard = context.Background()
+	}
+	workspace, err := filepath.Abs(o.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	if info, err := os.Stat(workspace); err != nil || !info.IsDir() {
+		return nil, fmt.Errorf("the workspace %s is not a folder", workspace)
+	}
+	// A workspace behind a link is named by its real path, as a step sees it.
+	if real, err := filepath.EvalSymlinks(workspace); err == nil {
+		workspace = real
+	}
+	o.Workspace = workspace
+	if o.Event == "" {
+		o.Event = defaultEvent(o.Workflow)
+	}
+
+	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}}
+	r.labels = hostLabels(o.goos, o.goarch, o.HostLabels)
+
+	var secretValues []string
+	for _, v := range o.Secrets {
+		secretValues = append(secretValues, v)
+	}
+	r.masker = host.NewMasker(secretValues...)
+	r.secrets = objectOf(o.Secrets)
+	r.vars = objectOf(o.Vars)
+	if err := r.readInputs(); err != nil {
+		return nil, err
+	}
+
+	selected, err := selection(o.Workflow, o.Jobs)
+	if err != nil {
+		return nil, err
+	}
+	for _, job := range o.Workflow.Jobs {
+		if !selected[job.ID] {
+			continue
+		}
+		js := &jobState{job: job}
+		r.jobs[job.ID] = js
+		r.order = append(r.order, js)
+	}
+	return r, nil
+}
+
+// defaultEvent picks the event of a run that names none: the only one the
+// workflow has, or push.
+func defaultEvent(w *workflow.Workflow) string {
+	if len(w.Events) == 1 {
+		return w.Events[0]
+	}
+	return "push"
+}
+
+// selection gives the ids of the jobs to run: the named ones and all they
+// need, or every job when none is named.
+func selection(w *workflow.Workflow, ids []string) (map[string]bool, error) {
+	selected := map[string]bool{}
+	if len(ids) == 0 {
+		for _, job := range w.Jobs {
+			selected[job.ID] = true
+		}
+		return selected, nil
+	}
+	var add func(id string) error
+	add = func(id string) error {
+		job := w.Job(id)
+		if job == nil {
+			return fmt.Errorf("the workflow has no job '%s'", id)
+		}
+		if selected[id] {
+			return nil
+		}
+		selected[id] = true
+		for _, need := range job.Needs {
+			if err := add(need); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, id := range ids {
+		if err := add(id); err != nil {
+			return nil, err
+		}
+	}
+	return selected, nil
+}
+
+func objectOf(m map[string]string) *expr.Object {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	o := expr.NewObject()
+	for _, k := range keys {
+		o.Set(k, m[k])
+	}
+	return o
+}
+
+// readInputs fills the inputs context from the inputs of workflow_dispatch:
+// what was given, else the default, in the type the input declares.
+func (r *run) readInputs() error {
+	r.inputs = expr.NewObject()
+	known := map[string]bool{}
+	for _, in := range r.w.Inputs {
+		known[in.Name] = true
+		given, ok := r.o.Inputs[in.Name]
+		var value expr.Value
+		switch {
+		case ok:
+			value = given
+		case in.Default != nil:
+			value = in.Default.Literal
+		}
+		switch in.Type {
+		case "boolean":
+			switch v := value.(type) {
+			case nil:
+				value = false
+			case string:
+				b, err := strconv.ParseBool(v)
+				if err != nil {
+					return fmt.Errorf("the input '%s' is a boolean, and '%s' is not one", in.Name, v)
+				}
+				value = b
+			}
+		case "number":
+			if s, isText := value.(string); isText {
+				f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+				if err != nil {
+					return fmt.Errorf("the input '%s' is a number, and '%s' is not one", in.Name, s)
+				}
+				value = f
+			}
+		case "choice":
+			s := expr.ToString(value)
+			if value == nil && len(in.Options) > 0 {
+				s = in.Options[0]
+			}
+			if ok && len(in.Options) > 0 && !containsString(in.Options, s) {
+				return fmt.Errorf("the input '%s' must be one of %s, and it is '%s'", in.Name, strings.Join(in.Options, ", "), s)
+			}
+			value = s
+		default:
+			value = expr.ToString(value)
+		}
+		if in.Required && !ok && in.Default == nil && r.o.Event == "workflow_dispatch" {
+			return fmt.Errorf("the input '%s' is required", in.Name)
+		}
+		r.inputs.Set(in.Name, value)
+	}
+	for name := range r.o.Inputs {
+		if !known[name] {
+			return fmt.Errorf("the workflow has no input '%s'", name)
+		}
+	}
+	return nil
+}
+
+func containsString(list []string, s string) bool {
+	for _, item := range list {
+		if item == s {
+			return true
+		}
+	}
+	return false
+}
+
+// hostLabels gives the runner labels this machine answers to, in lower
+// case. A label that ends in * stands for every label that starts so.
+func hostLabels(goos, goarch string, extra []string) map[string]bool {
+	labels := map[string]bool{"self-hosted": true}
+	switch goos {
+	case "darwin":
+		labels["macos"], labels["macos-*"] = true, true
+	case "linux":
+		labels["linux"], labels["ubuntu-*"] = true, true
+	case "windows":
+		labels["windows"], labels["windows-*"] = true, true
+	}
+	switch goarch {
+	case "arm64":
+		labels["arm64"] = true
+	case "amd64":
+		labels["x64"] = true
+	case "386":
+		labels["x86"] = true
+	case "arm":
+		labels["arm"] = true
+	}
+	for _, label := range extra {
+		if label = strings.ToLower(strings.TrimSpace(label)); label != "" {
+			labels[label] = true
+		}
+	}
+	return labels
+}
+
+// answersTo reports whether this machine has a runner label.
+func (r *run) answersTo(label string) bool {
+	label = strings.ToLower(label)
+	if r.labels[label] {
+		return true
+	}
+	for known := range r.labels {
+		if strings.HasSuffix(known, "*") && strings.HasPrefix(label, strings.TrimSuffix(known, "*")) {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *run) emit(e event.Event) {
+	e.Time = r.o.now().UTC()
+	r.o.Emit(e)
+}
+
+func (r *run) mask(s string) string {
+	masked, _ := r.masker.Mask(s)
+	return masked
+}

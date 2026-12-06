@@ -283,6 +283,10 @@ func TestStatusFunctions(t *testing.T) {
 		{StatusCancelled, "failure()", false},
 		{StatusCancelled, "cancelled()", true},
 		{StatusCancelled, "always()", true},
+		{StatusSkipped, "success()", false},
+		{StatusSkipped, "failure()", false},
+		{StatusSkipped, "cancelled()", false},
+		{StatusSkipped, "always()", true},
 		{StatusFailure, "!cancelled()", true},
 		{StatusFailure, "Failure() && github.event_name == 'push'", true},
 	}

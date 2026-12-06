@@ -10,9 +10,15 @@ import (
 type Status int
 
 const (
+	// StatusSuccess: nothing before has failed.
 	StatusSuccess Status = iota
+	// StatusFailure: something before has failed.
 	StatusFailure
+	// StatusCancelled: the run is being cancelled.
 	StatusCancelled
+	// StatusSkipped: nothing failed, but not everything before ran. None of
+	// success(), failure() and cancelled() holds; always() does.
+	StatusSkipped
 )
 
 // Context is what an expression can read.

@@ -1,0 +1,442 @@
+package runner
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"strings"
+	"sync/atomic"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/sched"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// jobState is a job of the workflow in a run.
+type jobState struct {
+	job *workflow.Job
+	// planned is set once the job has been worked out; done once all of it
+	// has finished.
+	planned, done bool
+	// result is the conclusion of the job as a whole, which is what
+	// needs.<id>.result gives.
+	result  string
+	outputs *expr.Object
+
+	instances   []*instance
+	failFast    bool
+	maxParallel int
+	// survives is set for a job whose condition holds while the run is
+	// being cancelled: such a job is not stopped.
+	survives bool
+}
+
+// instance is one job to run: a job without a matrix, or one combination of
+// its matrix.
+type instance struct {
+	r     *run
+	js    *jobState
+	index int
+	total int
+	key   string
+	name  string
+	// matrix is nil for a job without one.
+	matrix *expr.Object
+	runsOn []string
+
+	started, finished bool
+	conclusion        string
+	reason, detail    string
+	outputs           *expr.Object
+	steps             []event.StepSummary
+	durationMS        int64
+
+	// soft ends when the job is told to stop: the run is cancelled, its
+	// time is up, or another job of its matrix failed.
+	soft     context.Context
+	cancel   context.CancelFunc
+	timedOut atomic.Bool
+}
+
+// needsDone reports whether every job this one needs has finished.
+func (r *run) needsDone(js *jobState) bool {
+	for _, need := range js.job.Needs {
+		if !r.jobs[need].done {
+			return false
+		}
+	}
+	return true
+}
+
+// ancestors gives every job this one waits for, through its needs and
+// theirs.
+func (r *run) ancestors(js *jobState) []*jobState {
+	var out []*jobState
+	seen := map[string]bool{}
+	var walk func(js *jobState)
+	walk = func(js *jobState) {
+		for _, need := range js.job.Needs {
+			if seen[need] {
+				continue
+			}
+			seen[need] = true
+			out = append(out, r.jobs[need])
+			walk(r.jobs[need])
+		}
+	}
+	walk(js)
+	return out
+}
+
+// needsStatus is what success(), failure() and cancelled() answer from in
+// the condition of a job: success when every job before it succeeded,
+// failure when one failed, and neither when one was skipped or stopped.
+func (r *run) needsStatus(js *jobState) expr.Status {
+	if r.cancelled {
+		return expr.StatusCancelled
+	}
+	status := expr.StatusSuccess
+	for _, a := range r.ancestors(js) {
+		switch a.result {
+		case event.Success:
+		case event.Failure:
+			return expr.StatusFailure
+		default:
+			status = expr.StatusSkipped
+		}
+	}
+	return status
+}
+
+// named gives the contexts a job can read before its steps: github, needs,
+// vars, inputs and secrets, and for one job of a matrix also matrix and
+// strategy.
+func (r *run) named(js *jobState, in *instance) *expr.Object {
+	github := copyObject(r.github)
+	github.Set("job", js.job.ID)
+
+	needs := expr.NewObject()
+	for _, need := range js.job.Needs {
+		n := r.jobs[need]
+		outputs := n.outputs
+		if outputs == nil {
+			outputs = expr.NewObject()
+		}
+		needs.Set(need, expr.NewObject().Set("result", n.result).Set("outputs", outputs))
+	}
+
+	named := expr.NewObject().
+		Set("github", github).
+		Set("needs", needs).
+		Set("vars", r.vars).
+		Set("inputs", r.inputs).
+		Set("secrets", r.secrets)
+	if in != nil {
+		var matrix expr.Value
+		if in.matrix != nil {
+			matrix = in.matrix
+		}
+		named.Set("matrix", matrix)
+		named.Set("strategy", expr.NewObject().
+			Set("fail-fast", js.failFast).
+			Set("job-index", float64(in.index)).
+			Set("job-total", float64(in.total)).
+			Set("max-parallel", float64(js.maxParallel)))
+	}
+	return named
+}
+
+// refersToNeeds reports whether what decides how a job is planned reads the
+// results of the jobs before it.
+func refersToNeeds(job *workflow.Job) bool {
+	uses := func(t *expr.Template) bool {
+		for _, name := range t.NamedValues() {
+			if strings.EqualFold(name, "needs") {
+				return true
+			}
+		}
+		return false
+	}
+	found := uses(job.If)
+	for _, n := range []*workflow.Node{job.Strategy.Matrix, job.Strategy.FailFast, job.Strategy.MaxParallel, job.RunsOn, job.Name} {
+		n.Templates(func(n *workflow.Node) {
+			found = found || uses(n.Template)
+		})
+	}
+	return found
+}
+
+// plan works out a job whose needs have finished: whether it runs, and as
+// which jobs. It reports each of them with job.planned.
+func (r *run) plan(js *jobState) {
+	js.planned = true
+	job := js.job
+
+	if len(job.Unsupported) > 0 {
+		var list []event.Unsupported
+		for _, u := range job.Unsupported {
+			list = append(list, event.Unsupported{Feature: u.Feature, Line: u.Line, Reason: u.Reason})
+		}
+		r.leaveOut(js, event.NotSupported, event.ReasonNotSupported, "", list)
+		return
+	}
+	for _, need := range job.Needs {
+		if r.jobs[need].result == event.NotSupported {
+			r.leaveOut(js, event.NotSupported, event.ReasonNeeds, fmt.Sprintf("it needs the job %s, which was not run", need), nil)
+			return
+		}
+	}
+	if r.planOnly && len(job.Needs) > 0 && refersToNeeds(job) {
+		r.emit(event.Event{Kind: event.JobPlanned, Job: job.ID, Key: job.ID, Name: r.staticName(js), Needs: job.Needs,
+			Reason: event.ReasonDeferred, Detail: "it reads the results of the jobs it needs"})
+		js.done, js.result = true, event.Success
+		return
+	}
+
+	status := r.needsStatus(js)
+	ctx := &expr.Context{Named: r.named(js, nil), Status: status}
+	holds, err := job.If.Holds(ctx)
+	if err != nil {
+		r.leaveOut(js, event.Failure, event.ReasonInvalid, "its condition: "+r.mask(err.Error()), nil)
+		return
+	}
+	if !holds {
+		switch {
+		case status == expr.StatusCancelled:
+			r.leaveOut(js, event.Cancelled, event.ReasonCancelled, "the run was cancelled", nil)
+		case status != expr.StatusSuccess && r.holdsOnSuccess(js):
+			r.leaveOut(js, event.Skipped, event.ReasonNeeds, r.unsuccessfulNeeds(js), nil)
+		default:
+			r.leaveOut(js, event.Skipped, event.ReasonCondition, "if: "+strings.TrimSpace(job.If.Src), nil)
+		}
+		return
+	}
+	cancelCtx := &expr.Context{Named: ctx.Named, Status: expr.StatusCancelled}
+	js.survives, _ = job.If.Holds(cancelCtx)
+
+	// The matrix.
+	combos := []*expr.Object{nil}
+	js.failFast, js.maxParallel = true, 1
+	if job.Strategy.Matrix != nil {
+		value, err := job.Strategy.Matrix.Eval(ctx)
+		if err == nil {
+			combos, err = sched.ExpandMatrix(value)
+		}
+		if err != nil {
+			r.leaveOut(js, event.Failure, event.ReasonInvalid, r.mask(err.Error()), nil)
+			return
+		}
+		js.maxParallel = len(combos)
+	}
+	if job.Strategy.FailFast != nil {
+		v, err := job.Strategy.FailFast.Eval(ctx)
+		if err != nil {
+			r.leaveOut(js, event.Failure, event.ReasonInvalid, "fail-fast: "+r.mask(err.Error()), nil)
+			return
+		}
+		js.failFast = expr.Truthy(v)
+	}
+	if job.Strategy.MaxParallel != nil {
+		v, err := job.Strategy.MaxParallel.Eval(ctx)
+		if err != nil {
+			r.leaveOut(js, event.Failure, event.ReasonInvalid, "max-parallel: "+r.mask(err.Error()), nil)
+			return
+		}
+		if n := expr.ToNumber(v); !math.IsNaN(n) && n >= 1 && int(n) < js.maxParallel {
+			js.maxParallel = int(n)
+		}
+	}
+
+	for i, combo := range combos {
+		in := &instance{r: r, js: js, index: i, total: len(combos), key: job.ID, matrix: combo}
+		if combo != nil {
+			in.key = fmt.Sprintf("%s[%d]", job.ID, i)
+		}
+		in.soft, in.cancel = context.WithCancel(context.Background())
+		js.instances = append(js.instances, in)
+
+		named := r.named(js, in)
+		in.name = r.displayName(js, in, named)
+		planned := event.Event{Kind: event.JobPlanned, Job: job.ID, Key: in.key, Name: in.name, Needs: job.Needs}
+		if combo != nil {
+			planned.Matrix = plain(combo)
+		}
+
+		runsOn, err := job.RunsOn.Eval(&expr.Context{Named: named, Status: status})
+		if err != nil {
+			in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "runs-on: "+r.mask(err.Error())
+		} else if in.runsOn = labelsOf(runsOn); len(in.runsOn) == 0 {
+			in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "runs-on names no runner"
+		} else {
+			planned.RunsOn = in.runsOn
+			var foreign []string
+			for _, label := range in.runsOn {
+				if !r.answersTo(label) {
+					foreign = append(foreign, label)
+				}
+			}
+			if len(foreign) > 0 {
+				in.conclusion, in.reason = event.NotSupported, event.ReasonRunner
+				in.detail = fmt.Sprintf("runs-on asks for %s, and this machine is %s", strings.Join(foreign, ", "), r.machine())
+			}
+		}
+
+		if in.conclusion != "" {
+			planned.Skipped, planned.Reason, planned.Detail = true, in.reason, in.detail
+			r.emit(planned)
+			r.finishUnstarted(in, in.conclusion, in.reason, in.detail)
+			continue
+		}
+		r.emit(planned)
+		if r.planOnly {
+			in.finished, in.conclusion = true, event.Success
+		}
+	}
+	r.aggregate(js)
+}
+
+// holdsOnSuccess reports whether the condition of a job would hold if every
+// job before it had succeeded: then it is those jobs that rule it out.
+func (r *run) holdsOnSuccess(js *jobState) bool {
+	holds, err := js.job.If.Holds(&expr.Context{Named: r.named(js, nil), Status: expr.StatusSuccess})
+	return err == nil && holds
+}
+
+// unsuccessfulNeeds names the jobs before this one that did not succeed.
+func (r *run) unsuccessfulNeeds(js *jobState) string {
+	var parts []string
+	for _, a := range r.ancestors(js) {
+		if a.result != event.Success {
+			parts = append(parts, fmt.Sprintf("%s (%s)", a.job.ID, a.result))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (r *run) machine() string {
+	names := map[string]string{"darwin": "macOS", "linux": "Linux", "windows": "Windows"}
+	name := names[r.o.goos]
+	if name == "" {
+		name = r.o.goos
+	}
+	return fmt.Sprintf("%s (%s)", name, r.o.goarch)
+}
+
+// labelsOf reads what runs-on gives: a label, a list of labels, or a
+// mapping with labels.
+func labelsOf(v expr.Value) []string {
+	var out []string
+	switch v := v.(type) {
+	case nil:
+	case *expr.Array:
+		for _, item := range v.Items {
+			out = append(out, labelsOf(item)...)
+		}
+	case *expr.Object:
+		labels, _ := v.Get("labels")
+		out = labelsOf(labels)
+	default:
+		if s := strings.TrimSpace(expr.ToString(v)); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// staticName is the name of a job that is not expanded into its matrix.
+func (r *run) staticName(js *jobState) string {
+	job := js.job
+	if job.Name == nil {
+		return job.ID
+	}
+	if job.Name.Template == nil {
+		return expr.ToString(job.Name.Literal)
+	}
+	name, err := job.Name.Text(&expr.Context{Named: r.named(js, nil)})
+	if err != nil || name == "" {
+		return job.ID
+	}
+	return r.mask(name)
+}
+
+// displayName is the name GitHub shows for a job: its name key, or its id;
+// and for a job of a matrix whose name does not say which one it is, the
+// values of its combination in brackets.
+func (r *run) displayName(js *jobState, in *instance, named *expr.Object) string {
+	job := js.job
+	name := job.ID
+	if job.Name != nil {
+		text, err := job.Name.Text(&expr.Context{Named: named})
+		if err == nil && text != "" {
+			name = text
+		}
+		if job.Name.Template != nil {
+			return r.mask(name)
+		}
+	}
+	if in.matrix != nil {
+		if label := sched.MatrixLabel(in.matrix); label != "" {
+			name += " (" + label + ")"
+		}
+	}
+	return r.mask(name)
+}
+
+// leaveOut finishes a whole job that does not run.
+func (r *run) leaveOut(js *jobState, conclusion, reason, detail string, unsupported []event.Unsupported) {
+	job := js.job
+	in := &instance{r: r, js: js, total: 1, key: job.ID, name: r.staticName(js)}
+	js.instances = []*instance{in}
+	r.emit(event.Event{Kind: event.JobPlanned, Job: job.ID, Key: in.key, Name: in.name, Needs: job.Needs,
+		Skipped: true, Reason: reason, Detail: detail, Unsupported: unsupported})
+	r.finishUnstarted(in, conclusion, reason, detail)
+	r.aggregate(js)
+}
+
+// finishUnstarted gives a job that never started its conclusion.
+func (r *run) finishUnstarted(in *instance, conclusion, reason, detail string) {
+	in.finished = true
+	in.conclusion, in.reason, in.detail = conclusion, reason, detail
+	if !r.planOnly {
+		r.emit(event.Event{Kind: event.JobFinished, Job: in.js.job.ID, Key: in.key, Name: in.name, Conclusion: conclusion})
+	}
+}
+
+// aggregate gives a job its result once all its jobs have finished: failure
+// if one failed, else cancelled if one was stopped, else not supported if
+// one was not run here, else skipped if none ran, else success.
+func (r *run) aggregate(js *jobState) {
+	counts := map[string]int{}
+	for _, in := range js.instances {
+		if !in.finished {
+			return
+		}
+		counts[in.conclusion]++
+	}
+	switch {
+	case counts[event.Failure] > 0:
+		js.result = event.Failure
+	case counts[event.Cancelled] > 0:
+		js.result = event.Cancelled
+	case counts[event.NotSupported] > 0:
+		js.result = event.NotSupported
+	case counts[event.Success] == 0:
+		js.result = event.Skipped
+	default:
+		js.result = event.Success
+	}
+	js.outputs = expr.NewObject()
+	for _, in := range js.instances {
+		if in.outputs == nil {
+			continue
+		}
+		for _, key := range in.outputs.Keys() {
+			v, _ := in.outputs.Get(key)
+			if _, has := js.outputs.Get(key); !has || expr.ToString(v) != "" {
+				js.outputs.Set(key, v)
+			}
+		}
+	}
+	js.done = true
+}

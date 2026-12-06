@@ -1,0 +1,203 @@
+package runner
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/dil-eight/ions/internal/expr"
+)
+
+// buildGitHub makes the github context of the run. What the options do not
+// say is read from the git repository in the workspace, where there is one.
+func (r *run) buildGitHub(eventPath string) {
+	o := r.o
+	get := func(key, fallback string) string {
+		if v, ok := o.GitHub[key]; ok {
+			return v
+		}
+		return fallback
+	}
+
+	repository := get("repository", "")
+	if repository == "" {
+		repository = repositoryOf(git(o.Workspace, "remote", "get-url", "origin"))
+	}
+	if repository == "" {
+		repository = "local/" + filepath.Base(o.Workspace)
+	}
+	owner, _, _ := strings.Cut(repository, "/")
+
+	sha := get("sha", "")
+	if sha == "" {
+		sha = git(o.Workspace, "rev-parse", "HEAD")
+	}
+	ref := get("ref", "")
+	if ref == "" {
+		ref = git(o.Workspace, "symbolic-ref", "-q", "HEAD")
+	}
+	refName, refType := ref, "branch"
+	switch {
+	case strings.HasPrefix(ref, "refs/heads/"):
+		refName = strings.TrimPrefix(ref, "refs/heads/")
+	case strings.HasPrefix(ref, "refs/tags/"):
+		refName, refType = strings.TrimPrefix(ref, "refs/tags/"), "tag"
+	case strings.HasPrefix(ref, "refs/pull/"):
+		refName = strings.TrimPrefix(ref, "refs/pull/")
+	}
+	if ref == "" {
+		refType = ""
+	}
+
+	payload := o.Payload
+	if payload == nil {
+		payload = expr.NewObject()
+	}
+	if _, ok := payload.Get("inputs"); !ok && o.Event == "workflow_dispatch" {
+		// The payload carries the inputs as text.
+		inputs := expr.NewObject()
+		for _, name := range r.inputs.Keys() {
+			v, _ := r.inputs.Get(name)
+			inputs.Set(name, expr.ToString(v))
+		}
+		payload.Set("inputs", inputs)
+	}
+
+	workflowName := r.w.Name
+	if workflowName == "" {
+		workflowName = r.w.Path
+	}
+	server := get("server_url", "https://github.com")
+	actor := get("actor", "ions")
+	token, _ := r.secrets.Get("GITHUB_TOKEN")
+
+	g := expr.NewObject()
+	for _, kv := range [][2]string{
+		{"workflow", workflowName},
+		{"event_name", o.Event},
+		{"event_path", eventPath},
+		{"repository", repository},
+		{"repository_owner", owner},
+		{"repositoryUrl", "git://github.com/" + repository + ".git"},
+		{"sha", sha},
+		{"ref", ref},
+		{"ref_name", refName},
+		{"ref_type", refType},
+		{"head_ref", get("head_ref", "")},
+		{"base_ref", get("base_ref", "")},
+		{"actor", actor},
+		{"triggering_actor", get("triggering_actor", actor)},
+		{"run_id", get("run_id", "1")},
+		{"run_number", get("run_number", "1")},
+		{"run_attempt", get("run_attempt", "1")},
+		{"server_url", server},
+		{"api_url", get("api_url", "https://api.github.com")},
+		{"graphql_url", get("graphql_url", "https://api.github.com/graphql")},
+		{"workspace", o.Workspace},
+		{"token", expr.ToString(token)},
+	} {
+		g.Set(kv[0], kv[1])
+	}
+	g.Set("ref_protected", false)
+	g.Set("event", payload)
+	// Any other key given is taken as it is.
+	for key, value := range o.GitHub {
+		if _, ok := g.Get(key); !ok {
+			g.Set(key, value)
+		}
+	}
+	r.github = g
+}
+
+// writePayload writes the payload of the event where GITHUB_EVENT_PATH
+// points.
+func (r *run) writePayload() (string, error) {
+	payload := r.o.Payload
+	if payload == nil {
+		payload = expr.NewObject()
+	}
+	file := filepath.Join(r.temp, "event.json")
+	return file, os.WriteFile(file, []byte(expr.ToJSON(payload)+"\n"), 0o600)
+}
+
+// git runs git in a folder and gives what it prints, or "" when it fails.
+func git(dir string, args ...string) string {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// repositoryOf takes owner/name out of the URL of a GitHub remote.
+func repositoryOf(remote string) string {
+	remote = strings.TrimSuffix(strings.TrimSpace(remote), ".git")
+	for _, prefix := range []string{"git@github.com:", "ssh://git@github.com/", "https://github.com/", "http://github.com/", "git://github.com/"} {
+		if strings.HasPrefix(remote, prefix) {
+			return strings.Trim(strings.TrimPrefix(remote, prefix), "/")
+		}
+	}
+	if i := strings.Index(remote, "@github.com/"); i >= 0 && strings.HasPrefix(remote, "https://") {
+		return strings.Trim(remote[i+len("@github.com/"):], "/")
+	}
+	return ""
+}
+
+// copyObject gives an object with the same keys and values.
+func copyObject(o *expr.Object) *expr.Object {
+	c := expr.NewObject()
+	if o == nil {
+		return c
+	}
+	for _, key := range o.Keys() {
+		v, _ := o.Get(key)
+		c.Set(key, v)
+	}
+	return c
+}
+
+// plain turns a value of the expression language into what encoding/json
+// writes: maps do not keep their order there, so objects become a type that
+// does.
+func plain(v expr.Value) any {
+	if v == nil {
+		return nil
+	}
+	return json.RawMessage(compactJSON(v))
+}
+
+func compactJSON(v expr.Value) string {
+	switch v := v.(type) {
+	case *expr.Array:
+		parts := make([]string, len(v.Items))
+		for i, item := range v.Items {
+			parts[i] = compactJSON(item)
+		}
+		return "[" + strings.Join(parts, ",") + "]"
+	case *expr.Object:
+		var parts []string
+		for _, key := range v.Keys() {
+			item, _ := v.Get(key)
+			parts = append(parts, expr.ToJSON(key)+":"+compactJSON(item))
+		}
+		return "{" + strings.Join(parts, ",") + "}"
+	}
+	return expr.ToJSON(v)
+}
+
+// stringMap turns an object of strings into a map.
+func stringMap(o *expr.Object) map[string]string {
+	if o == nil || o.Len() == 0 {
+		return nil
+	}
+	m := map[string]string{}
+	for _, key := range o.Keys() {
+		v, _ := o.Get(key)
+		m[key] = expr.ToString(v)
+	}
+	return m
+}
