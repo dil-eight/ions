@@ -51,6 +51,7 @@ func TestText(t *testing.T) {
 			Unsupported: []Unsupported{{Feature: "uses", Line: 12, Reason: "Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet."}}},
 		{Kind: JobFinished, Job: "deploy", Key: "deploy", Name: "Deploy", Conclusion: NotSupported},
 		{Kind: JobStarted, Job: "build", Key: "build", Name: "build"},
+		{Kind: JobStarted, Job: "test", Key: "test[0]", Name: "test (linux)"},
 		{Kind: StepStarted, Job: "build", Key: "build", Step: 1, Name: "Run make\nmore"},
 		{Kind: Log, Job: "build", Key: "build", Step: 1, Line: "compiling"},
 		{Kind: Log, Job: "build", Key: "build", Step: 1, Line: "hidden", Debug: true},
@@ -64,9 +65,10 @@ func TestText(t *testing.T) {
 		sink(e)
 	}
 	want := `Run CI on push
-[Deploy] not run: not supported by ions
-[Deploy]   line 12: Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet.
+[deploy] not run: not supported by ions
+[deploy]   line 12: Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet.
 [build] started
+[test[0]] started: test (linux)
 [build] step 1: Run make
 [build]   | compiling
 [build]   error a.go:3: broke

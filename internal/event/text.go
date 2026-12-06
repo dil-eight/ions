@@ -9,7 +9,8 @@ import (
 )
 
 // Text gives a sink that writes the events for a person to read: a line for
-// every job and step, and the output of the steps under them.
+// every job and step, and the output of the steps under them. Every line
+// starts with the key of its job in brackets.
 func Text(w io.Writer) Sink {
 	var mu sync.Mutex
 	return func(e Event) {
@@ -33,22 +34,25 @@ func textLines(e Event) []string {
 		if !e.Skipped {
 			return nil
 		}
-		line := fmt.Sprintf("[%s] not run: %s", e.Name, reasonText(e.Reason))
+		line := fmt.Sprintf("[%s] not run: %s", e.Key, reasonText(e.Reason))
 		if e.Detail != "" {
 			line += ": " + e.Detail
 		}
 		lines := []string{line}
 		for _, u := range e.Unsupported {
-			lines = append(lines, fmt.Sprintf("[%s]   line %d: %s", e.Name, u.Line, u.Reason))
+			lines = append(lines, fmt.Sprintf("[%s]   line %d: %s", e.Key, u.Line, u.Reason))
 		}
 		return lines
 	case JobStarted:
-		return []string{fmt.Sprintf("[%s] started", e.Name)}
+		if e.Name != e.Key {
+			return []string{fmt.Sprintf("[%s] started: %s", e.Key, e.Name)}
+		}
+		return []string{fmt.Sprintf("[%s] started", e.Key)}
 	case JobFinished:
 		if e.DurationMS == nil {
 			return nil // said already, when it was planned
 		}
-		return []string{fmt.Sprintf("[%s] %s in %s", e.Name, e.Conclusion, duration(e.DurationMS))}
+		return []string{fmt.Sprintf("[%s] %s in %s", e.Key, e.Conclusion, duration(e.DurationMS))}
 	case StepStarted:
 		return []string{fmt.Sprintf("[%s] step %d: %s", e.Key, e.Step, firstLine(e.Name))}
 	case StepFinished:
