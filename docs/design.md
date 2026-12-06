@@ -1,6 +1,6 @@
 # ions design
 
-Status: agreed, 2026-12-06. Nothing is implemented yet.
+Status: agreed, 2026-12-06. The first milestone is implemented; [differences.md](differences.md) says what of it has been compared with GitHub, and [events.md](events.md) describes the event stream.
 
 ## Why
 
@@ -19,8 +19,8 @@ In scope:
 
 - `workflow`: a typed model read from the workflow YAML: jobs, `strategy.matrix`, `needs`, `if`, `env`, `outputs`, `defaults`, `timeout-minutes`, `continue-on-error`.
 - `expr`: the GitHub expression language (`${{ }}`, operators, the functions `contains`, `startsWith`, `endsWith`, `format`, `join`, `toJSON`, `fromJSON`, `hashFiles`, `success()`, `failure()`, `always()`, `cancelled()`) and the contexts `github`, `env`, `vars`, `secrets`, `matrix`, `needs`, `steps`, `job`, `runner`, `inputs`.
-- `sched`: matrix expansion, the `needs` graph, `if` conditions, concurrent jobs, `continue-on-error`, time limits.
-- `exec`: `run` steps on the host with `bash`, `sh`, `pwsh` and `python`; the files `GITHUB_ENV`, `GITHUB_OUTPUT`, `GITHUB_PATH` and `GITHUB_STEP_SUMMARY`; the commands `::error::`, `::warning::`, `::notice::`, `::group::`, `::endgroup::` and `::add-mask::`.
+- `sched` and `runner`: matrix expansion, the `needs` graph, `if` conditions, concurrent jobs, `continue-on-error`, time limits.
+- `host`: `run` steps on the host with `bash`, `sh`, `pwsh` and `python`; the files `GITHUB_ENV`, `GITHUB_OUTPUT`, `GITHUB_PATH` and `GITHUB_STEP_SUMMARY`; the commands `::error::`, `::warning::`, `::notice::`, `::group::`, `::endgroup::` and `::add-mask::`.
 
 Out of scope for the first milestone, reported as not supported when a workflow needs them:
 
@@ -43,11 +43,11 @@ Out of scope for the first milestone, reported as not supported when a workflow 
 | `annotation` | `::error::`, `::warning::`, `::notice::` |
 | `run.finished` | the conclusion of the run |
 
-The last line is a summary object with the same information in one place. The exact fields are fixed when the first milestone lands and recorded in `docs/events.md`.
+The last line is a summary object with the same information in one place. The exact fields are in [events.md](events.md).
 
 ## Checking fidelity
 
-A set of scenarios: a workflow, its event payload, and the result recorded from a real GitHub run of the same workflow. The expression engine is also checked against every example in GitHub's expression documentation. Known differences are listed in `docs/differences.md` and linked from the README.
+A set of scenarios: a workflow and the result recorded from a real GitHub run of the same workflow, which a test compares with what ions does. What has been compared, and the known differences, are listed in [differences.md](differences.md) and linked from the README.
 
 ## Use from Runnir
 

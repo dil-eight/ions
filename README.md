@@ -2,22 +2,72 @@
 
 A local runner for GitHub Actions workflows, written in Go.
 
-> **Status: design stage.** Nothing runs yet. [docs/design.md](docs/design.md) says what the first milestone will do and what it will not.
+> **Status: first milestone.** ions runs workflows made of `run` steps on your own machine. It does not run actions (`uses:`), containers or services yet: a job that needs them is reported as not supported, with the reason, and never run in a way that only looks right. There is no release yet.
 
 ions runs a workflow file on your own machine and tells you, as structured events, what it started, what it skipped and why, and how each step ended. It is built to repeat what GitHub does rather than approximate it, and to be read by people and by AI agents alike.
 
-It is the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and is meant to be useful without it: a single static binary, no Docker needed for the first milestone.
+It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary, no Docker needed for what it runs today.
+
+## Try it
+
+It needs Go 1.27 and, for the steps, `bash`.
+
+```sh
+go install github.com/dil-eight/ions/cmd/ions@main
+ions plan .github/workflows/ci.yml     # which jobs would run, and why not the others
+ions run  .github/workflows/ci.yml     # run them here
+```
+
+Steps run in your folder, as you: there is no fresh checkout and no sandbox. Run only workflows you trust.
+
+```
+$ ions run ci.yml --host-labels ubuntu-latest
+Run Demo on push
+[docker] not run: not supported by ions
+[docker]   line 7: Step 1 uses the action actions/checkout@v4, and ions runs only run steps yet.
+[build[0]] started: build (1.26)
+[build[0]] step 1: Run echo ok
+[build[0]]   | ok
+[build[0]] step 1: success in 3ms
+[build[0]] success in 3ms
+Run finished: incomplete in 3ms
+```
+
+A job runs when its `runs-on` fits this machine: its operating system and architecture, `self-hosted`, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels ubuntu-latest` makes a Mac answer to `ubuntu-latest` too. `ions help` lists the other flags: inputs, secrets, variables, the event and its payload, `github` values, and `--job` to run one job with the jobs it needs.
+
+## For programs and agents
+
+`ions run --events json` writes one JSON object per line: what was planned, what ran, what was skipped and why, every line of output with its job and step, and a summary at the end. The stream is versioned. [docs/events.md](docs/events.md) lists every field.
+
+| Exit code | |
+| --- | --- |
+| 0 | success |
+| 1 | failure |
+| 2 | wrong usage, or a workflow file that is not valid |
+| 3 | incomplete: nothing failed, but some jobs are not supported |
+| 130 | cancelled |
+
+## How close to GitHub
+
+Two scenario workflows in this repository run on GitHub, their results are recorded, and a test runs the same files with ions and compares job names, job and step conclusions and output. [docs/differences.md](docs/differences.md) lists what has been compared this way, what is known to differ and what has not been checked.
 
 ## Goals
 
 - **Repeat GitHub closely.** Expressions, contexts, matrices, `needs`, `if` and file commands behave as on GitHub. Where they cannot, the difference is written down, not hidden.
-- **A contract for agents.** `ions run --events json` writes versioned JSON lines: what was planned, what ran, what was skipped and why. No log scraping.
+- **A contract for agents.** Versioned JSON events instead of log scraping.
 - **Own the engine.** A small, tested Go codebase with no `cgo` and no dependency on another runner's internals.
 
 ## Not a goal
 
 - Replacing GitHub as the place where workflows really run.
-- Running every action on day one. The first milestone runs `run` steps on the host; `uses:` actions, containers and services come later.
+- Running every action on day one. `uses:` actions, containers and services come after the first milestone; [docs/design.md](docs/design.md) has the plan.
+
+## Development
+
+```sh
+go test ./...
+go vet ./...
+```
 
 ## License
 
