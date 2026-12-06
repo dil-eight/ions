@@ -1,0 +1,140 @@
+package workflow
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/dil-eight/ions/internal/expr"
+)
+
+// Workflow is a workflow file.
+type Workflow struct {
+	// Path is where the file was read from, as given.
+	Path string
+	// Name is the name key, or "".
+	Name    string
+	RunName *Node
+	// Events are the names of the events under on, in file order.
+	Events []string
+	// Inputs are the inputs of on.workflow_dispatch.
+	Inputs   []Input
+	Env      *Node
+	Defaults Defaults
+	// Jobs are the jobs in file order.
+	Jobs []*Job
+}
+
+// Job gives the job with an id, or nil.
+func (w *Workflow) Job(id string) *Job {
+	for _, j := range w.Jobs {
+		if j.ID == id {
+			return j
+		}
+	}
+	return nil
+}
+
+// Input is an input of workflow_dispatch.
+type Input struct {
+	Name        string
+	Description string
+	// Type is string, boolean, number, choice or environment.
+	Type     string
+	Required bool
+	// Default is the default as written, or nil when there is none.
+	Default *Node
+	Options []string
+}
+
+// Defaults are the defaults.run keys.
+type Defaults struct {
+	Shell            *Node
+	WorkingDirectory *Node
+}
+
+// Job is one job of a workflow.
+type Job struct {
+	ID   string
+	Line int
+	Name *Node
+	// Needs are the ids of the jobs this one waits for.
+	Needs []string
+	// If is the condition. It is never nil: no if key means success().
+	If              *expr.Template
+	RunsOn          *Node
+	Env             *Node
+	Defaults        Defaults
+	Outputs         []Output
+	Strategy        Strategy
+	ContinueOnError *Node
+	TimeoutMinutes  *Node
+	Steps           []*Step
+	// Unsupported lists what the job asks for that ions does not do. A job
+	// with anything in it is not run.
+	Unsupported []Unsupported
+}
+
+// Output is one key of a job's outputs.
+type Output struct {
+	Name  string
+	Value *Node
+}
+
+// Strategy is the strategy key of a job.
+type Strategy struct {
+	// Matrix is nil for a job without one.
+	Matrix      *Node
+	FailFast    *Node
+	MaxParallel *Node
+}
+
+// Step is one step of a job.
+type Step struct {
+	// Index counts the steps of the job from 0.
+	Index int
+	Line  int
+	ID    string
+	Name  *Node
+	// If is never nil.
+	If *expr.Template
+	// Run is the script, or nil for a step with uses.
+	Run *Node
+	// Uses is the action of a step without run.
+	Uses             string
+	With             *Node
+	Shell            *Node
+	WorkingDirectory *Node
+	Env              *Node
+	ContinueOnError  *Node
+	TimeoutMinutes   *Node
+}
+
+// Unsupported is something a job asks for that ions does not do.
+type Unsupported struct {
+	// Feature is a short stable name: "uses", "reusable-workflow",
+	// "container" or "services".
+	Feature string
+	Line    int
+	// Reason is a sentence for a person.
+	Reason string
+}
+
+// Problem is one thing that is wrong with a workflow file.
+type Problem struct {
+	Line, Column int
+	Message      string
+}
+
+// Error is what Parse returns for a file that is not a valid workflow.
+type Error struct {
+	Path     string
+	Problems []Problem
+}
+
+func (e *Error) Error() string {
+	var lines []string
+	for _, p := range e.Problems {
+		lines = append(lines, fmt.Sprintf("%s:%d:%d: %s", e.Path, p.Line, p.Column, p.Message))
+	}
+	return strings.Join(lines, "\n")
+}

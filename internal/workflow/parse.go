@@ -1,0 +1,742 @@
+package workflow
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/dil-eight/ions/internal/expr"
+)
+
+// Load reads a workflow file.
+func Load(path string) (*Workflow, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return Parse(path, data)
+}
+
+// Parse reads a workflow from the text of its file. For a file that is not a
+// valid workflow the error is an *Error with every problem found.
+func Parse(path string, data []byte) (*Workflow, error) {
+	b := &builder{}
+	w := &Workflow{Path: path}
+
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		b.problems = append(b.problems, yamlProblem(err))
+	} else if len(doc.Content) == 0 {
+		b.problems = append(b.problems, Problem{Line: 1, Column: 1, Message: "The workflow file is empty"})
+	} else {
+		b.workflow(w, doc.Content[0])
+	}
+
+	if len(b.problems) > 0 {
+		sort.SliceStable(b.problems, func(i, j int) bool {
+			return b.problems[i].Line < b.problems[j].Line
+		})
+		return nil, &Error{Path: path, Problems: b.problems}
+	}
+	return w, nil
+}
+
+var yamlLine = regexp.MustCompile(`^yaml: line (\d+): `)
+
+// yamlProblem takes the line out of an error of the YAML reader.
+func yamlProblem(err error) Problem {
+	p := Problem{Line: 1, Column: 1, Message: err.Error()}
+	if m := yamlLine.FindStringSubmatch(p.Message); m != nil {
+		p.Line, _ = strconv.Atoi(m[1])
+		p.Message = "yaml: " + p.Message[len(m[0]):]
+	}
+	return p
+}
+
+// scope is what the expressions at one place of a workflow may use.
+type scope struct {
+	names []string
+	// status and hashFiles say whether the status functions and hashFiles
+	// may be called.
+	status, hashFiles bool
+}
+
+func names(list ...string) scope {
+	return scope{names: list}
+}
+
+func (s scope) with(more ...string) scope {
+	s.names = append(append([]string{}, s.names...), more...)
+	return s
+}
+
+// The scopes follow the table "Context availability" of GitHub's
+// documentation.
+var (
+	scopeNone     = names()
+	scopeRunName  = names("github", "inputs", "vars")
+	scopeTopEnv   = names("github", "secrets", "inputs", "vars")
+	scopeStrategy = names("github", "needs", "vars", "inputs")
+	scopeJobIf    = scope{names: scopeStrategy.names, status: true}
+	scopeJob      = names("github", "needs", "strategy", "matrix", "vars", "inputs")
+	scopeJobEnv   = scopeJob.with("secrets")
+	scopeDefaults = scopeJob.with("env")
+	scopeOutputs  = scopeJob.with("job", "runner", "env", "secrets", "steps")
+	scopeStep     = scope{names: scopeOutputs.names, hashFiles: true}
+	scopeStepIf   = scope{names: scopeJob.with("job", "runner", "env", "steps").names, status: true, hashFiles: true}
+)
+
+type builder struct {
+	problems []Problem
+}
+
+func (b *builder) errorf(y *yaml.Node, format string, args ...any) {
+	b.problems = append(b.problems, Problem{Line: y.Line, Column: y.Column, Message: fmt.Sprintf(format, args...)})
+}
+
+// resolve follows an alias to the node it stands for.
+func resolve(y *yaml.Node) *yaml.Node {
+	for y != nil && y.Kind == yaml.AliasNode {
+		y = y.Alias
+	}
+	return y
+}
+
+type pair struct {
+	key, value *yaml.Node
+}
+
+// pairs gives the keys of a mapping with their values. Anything else is a
+// problem, and so is a key that comes twice.
+func (b *builder) pairs(y *yaml.Node) []pair {
+	y = resolve(y)
+	if y.Kind != yaml.MappingNode {
+		b.errorf(y, "A mapping was expected")
+		return nil
+	}
+	var out []pair
+	seen := map[string]bool{}
+	for i := 0; i+1 < len(y.Content); i += 2 {
+		key, value := resolve(y.Content[i]), resolve(y.Content[i+1])
+		if key.Kind != yaml.ScalarNode {
+			b.errorf(key, "A key must be a string")
+			continue
+		}
+		if seen[key.Value] {
+			b.errorf(key, "'%s' is already defined", key.Value)
+			continue
+		}
+		seen[key.Value] = true
+		out = append(out, pair{key, value})
+	}
+	return out
+}
+
+// items gives the items of a sequence.
+func (b *builder) items(y *yaml.Node) []*yaml.Node {
+	y = resolve(y)
+	if y.Kind != yaml.SequenceNode {
+		b.errorf(y, "A sequence was expected")
+		return nil
+	}
+	out := make([]*yaml.Node, len(y.Content))
+	for i, item := range y.Content {
+		out[i] = resolve(item)
+	}
+	return out
+}
+
+// plain gives the text of a scalar that may not hold an expression: an id, a
+// name of a job in needs, the action of uses.
+func (b *builder) plain(y *yaml.Node) (string, bool) {
+	y = resolve(y)
+	if y.Kind != yaml.ScalarNode {
+		b.errorf(y, "A string was expected")
+		return "", false
+	}
+	if strings.Contains(y.Value, "${{") {
+		b.errorf(y, "An expression is not allowed here")
+		return "", false
+	}
+	return y.Value, true
+}
+
+// literal gives the value of a scalar: null, a boolean, a number or a string.
+// It follows the core schema of YAML 1.2, so yes, no, on and off are strings.
+func literal(y *yaml.Node) expr.Value {
+	switch y.ShortTag() {
+	case "!!null":
+		return nil
+	case "!!bool":
+		var v bool
+		if y.Decode(&v) == nil {
+			return v
+		}
+	case "!!int":
+		var i int64
+		if y.Decode(&i) == nil {
+			return float64(i)
+		}
+		var u uint64
+		if y.Decode(&u) == nil {
+			return float64(u)
+		}
+	case "!!float":
+		var f float64
+		if y.Decode(&f) == nil {
+			return f
+		}
+	}
+	return y.Value
+}
+
+// node turns a YAML value into a Node, checking its expressions against what
+// may be used at that place.
+func (b *builder) node(y *yaml.Node, s scope) *Node {
+	y = resolve(y)
+	n := &Node{Line: y.Line, Column: y.Column}
+	switch y.Kind {
+	case yaml.SequenceNode:
+		n.Kind = Sequence
+		for _, item := range y.Content {
+			n.Items = append(n.Items, b.node(item, s))
+		}
+	case yaml.MappingNode:
+		n.Kind = Mapping
+		for _, p := range b.pairs(y) {
+			n.Entries = append(n.Entries, Entry{Key: p.key.Value, Line: p.key.Line, Column: p.key.Column, Value: b.node(p.value, s)})
+		}
+	default:
+		n.Raw = y.Value
+		n.Literal = literal(y)
+		if text, ok := n.Literal.(string); ok && strings.Contains(text, "${{") {
+			t, err := expr.ParseTemplate(text)
+			if err != nil {
+				b.exprError(y, err)
+				break
+			}
+			b.check(y, t, s)
+			n.Template = t
+		}
+	}
+	return n
+}
+
+// exprError reports a mistake in an expression in the runner's words, at the
+// place of the string it stands in.
+func (b *builder) exprError(y *yaml.Node, err error) {
+	b.errorf(y, "%s", err.Error())
+}
+
+var specialFunctions = []struct {
+	name, written string
+	status        bool
+}{
+	{"success", "success", true},
+	{"failure", "failure", true},
+	{"cancelled", "cancelled", true},
+	{"always", "always", true},
+	{"hashfiles", "hashFiles", false},
+}
+
+// check reports the names and functions an expression uses that are not
+// there at its place.
+func (b *builder) check(y *yaml.Node, t *expr.Template, s scope) {
+	for _, name := range t.NamedValues() {
+		known := false
+		for _, allowed := range s.names {
+			if strings.EqualFold(name, allowed) {
+				known = true
+				break
+			}
+		}
+		if !known {
+			b.errorf(y, "Unrecognized named-value: '%s'. Located within expression: %s", name, strings.TrimSpace(t.Src))
+		}
+	}
+	for _, f := range specialFunctions {
+		allowed := s.hashFiles
+		if f.status {
+			allowed = s.status
+		}
+		if !allowed && t.UsesFunction(f.name) {
+			b.errorf(y, "Unrecognized function: '%s'. Located within expression: %s", f.written, strings.TrimSpace(t.Src))
+		}
+	}
+}
+
+// condition reads the value of an if key.
+func (b *builder) condition(y *yaml.Node, s scope) *expr.Template {
+	y = resolve(y)
+	if y.Kind != yaml.ScalarNode {
+		b.errorf(y, "A string was expected")
+		return success()
+	}
+	t, err := expr.ParseCondition(y.Value)
+	if err != nil {
+		b.exprError(y, err)
+		return success()
+	}
+	b.check(y, t, s)
+	return t
+}
+
+func success() *expr.Template {
+	t, err := expr.ParseCondition("")
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+// The kinds of value a key may hold when it is not an expression.
+const (
+	wantString = iota
+	wantBool
+	wantNumber
+)
+
+// scalar reads a key that holds one value of a kind, or an expression.
+func (b *builder) scalar(y *yaml.Node, s scope, want int) *Node {
+	y = resolve(y)
+	if y.Kind != yaml.ScalarNode {
+		b.errorf(y, "%s", [...]string{"A string was expected", "A boolean was expected", "A number was expected"}[want])
+		return nil
+	}
+	n := b.node(y, s)
+	if n.Template != nil {
+		return n
+	}
+	switch _, isBool := n.Literal.(bool); {
+	case want == wantBool && !isBool:
+		b.errorf(y, "A boolean was expected")
+	case want == wantNumber && expr.KindOf(n.Literal) != expr.KindNumber:
+		b.errorf(y, "A number was expected")
+	}
+	return n
+}
+
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+
+func (b *builder) identifier(y *yaml.Node) (string, bool) {
+	id, ok := b.plain(y)
+	if !ok {
+		return "", false
+	}
+	if !identifier.MatchString(id) {
+		b.errorf(y, "The identifier '%s' is invalid. IDs may only contain alphanumeric characters, '_', and '-'. IDs must start with a letter or '_'", id)
+		return "", false
+	}
+	return id, true
+}
+
+func (b *builder) missing(y *yaml.Node, key string) {
+	b.errorf(y, "Required property is missing: %s", key)
+}
+
+func (b *builder) workflow(w *Workflow, y *yaml.Node) {
+	y = resolve(y)
+	if y.Kind != yaml.MappingNode {
+		b.errorf(y, "A mapping was expected")
+		return
+	}
+	var on, jobs bool
+	for _, p := range b.pairs(y) {
+		switch p.key.Value {
+		case "name":
+			w.Name, _ = b.plain(p.value)
+		case "run-name":
+			w.RunName = b.scalar(p.value, scopeRunName, wantString)
+		case "on":
+			on = true
+			b.on(w, p.value)
+		case "env":
+			w.Env = b.env(p.value, scopeTopEnv)
+		case "defaults":
+			w.Defaults = b.defaults(p.value, scopeNone)
+		case "jobs":
+			jobs = true
+			b.jobs(w, p.value)
+		case "permissions", "concurrency":
+			// Read by GitHub, not by a run on this machine.
+		default:
+			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
+		}
+	}
+	if !on {
+		b.missing(y, "on")
+	}
+	if !jobs {
+		b.missing(y, "jobs")
+	}
+}
+
+func (b *builder) on(w *Workflow, y *yaml.Node) {
+	y = resolve(y)
+	switch y.Kind {
+	case yaml.ScalarNode:
+		if name, ok := b.plain(y); ok {
+			w.Events = []string{name}
+		}
+	case yaml.SequenceNode:
+		for _, item := range b.items(y) {
+			if name, ok := b.plain(item); ok {
+				w.Events = append(w.Events, name)
+			}
+		}
+	default:
+		for _, p := range b.pairs(y) {
+			w.Events = append(w.Events, p.key.Value)
+			if p.key.Value == "workflow_dispatch" && p.value.Kind == yaml.MappingNode {
+				for _, q := range b.pairs(p.value) {
+					if q.key.Value == "inputs" && q.value.Kind == yaml.MappingNode {
+						b.inputs(w, q.value)
+					}
+				}
+			}
+		}
+	}
+}
+
+func (b *builder) inputs(w *Workflow, y *yaml.Node) {
+	for _, p := range b.pairs(y) {
+		in := Input{Name: p.key.Value, Type: "string"}
+		if p.value.Kind == yaml.MappingNode {
+			for _, q := range b.pairs(p.value) {
+				switch q.key.Value {
+				case "description":
+					in.Description, _ = b.plain(q.value)
+				case "deprecationMessage":
+				case "required":
+					if n := b.scalar(q.value, scopeNone, wantBool); n != nil {
+						in.Required, _ = n.Literal.(bool)
+					}
+				case "default":
+					in.Default = b.scalar(q.value, scopeNone, wantString)
+				case "type":
+					in.Type, _ = b.plain(q.value)
+					switch in.Type {
+					case "string", "boolean", "number", "choice", "environment":
+					default:
+						b.errorf(q.value, "Unexpected value '%s'", in.Type)
+					}
+				case "options":
+					for _, item := range b.items(q.value) {
+						if option, ok := b.plain(item); ok {
+							in.Options = append(in.Options, option)
+						}
+					}
+				default:
+					b.errorf(q.key, "Unexpected value '%s'", q.key.Value)
+				}
+			}
+		} else if p.value.ShortTag() != "!!null" {
+			b.errorf(p.value, "A mapping was expected")
+		}
+		w.Inputs = append(w.Inputs, in)
+	}
+}
+
+// env reads an env key: a mapping of names to values, or one expression that
+// gives such a mapping.
+func (b *builder) env(y *yaml.Node, s scope) *Node {
+	y = resolve(y)
+	if y.Kind == yaml.ScalarNode && strings.Contains(y.Value, "${{") {
+		return b.node(y, s)
+	}
+	if y.Kind != yaml.MappingNode {
+		b.errorf(y, "A mapping was expected")
+		return nil
+	}
+	for i := 1; i < len(y.Content); i += 2 {
+		if v := resolve(y.Content[i]); v.Kind != yaml.ScalarNode {
+			b.errorf(v, "A string was expected")
+		}
+	}
+	return b.node(y, s)
+}
+
+func (b *builder) defaults(y *yaml.Node, s scope) Defaults {
+	var d Defaults
+	for _, p := range b.pairs(y) {
+		if p.key.Value != "run" {
+			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
+			continue
+		}
+		for _, q := range b.pairs(p.value) {
+			switch q.key.Value {
+			case "shell":
+				d.Shell = b.scalar(q.value, s, wantString)
+			case "working-directory":
+				d.WorkingDirectory = b.scalar(q.value, s, wantString)
+			default:
+				b.errorf(q.key, "Unexpected value '%s'", q.key.Value)
+			}
+		}
+	}
+	return d
+}
+
+func (b *builder) jobs(w *Workflow, y *yaml.Node) {
+	y = resolve(y)
+	jobKeys := map[string]*yaml.Node{}
+	for _, p := range b.pairs(y) {
+		id, ok := b.identifier(p.key)
+		if !ok {
+			continue
+		}
+		job := &Job{ID: id, Line: p.key.Line, If: success()}
+		jobKeys[id] = p.key
+		b.job(job, p.key, p.value)
+		w.Jobs = append(w.Jobs, job)
+	}
+	if y.Kind == yaml.MappingNode && len(y.Content) == 0 {
+		b.errorf(y, "The workflow must contain at least one job")
+	}
+
+	for _, job := range w.Jobs {
+		for _, need := range job.Needs {
+			if w.Job(need) == nil {
+				b.errorf(jobKeys[job.ID], "Job '%s' depends on unknown job '%s'", job.ID, need)
+			}
+		}
+	}
+	if cycle := findCycle(w); cycle != nil {
+		b.errorf(jobKeys[cycle.ID], "Job '%s' depends on itself through its needs: the jobs form a cycle", cycle.ID)
+	}
+}
+
+// findCycle gives a job that can never start because it waits, through its
+// needs, for itself.
+func findCycle(w *Workflow) *Job {
+	done := map[string]bool{}
+	for progress := true; progress; {
+		progress = false
+		for _, job := range w.Jobs {
+			if done[job.ID] {
+				continue
+			}
+			ready := true
+			for _, need := range job.Needs {
+				if w.Job(need) != nil && !done[need] {
+					ready = false
+				}
+			}
+			if ready {
+				done[job.ID] = true
+				progress = true
+			}
+		}
+	}
+	for _, job := range w.Jobs {
+		if !done[job.ID] {
+			return job
+		}
+	}
+	return nil
+}
+
+func (b *builder) job(job *Job, key, y *yaml.Node) {
+	var runsOn, steps, uses *yaml.Node
+	for _, p := range b.pairs(y) {
+		switch p.key.Value {
+		case "name":
+			job.Name = b.scalar(p.value, scopeJob, wantString)
+		case "needs":
+			if p.value.Kind == yaml.ScalarNode {
+				if id, ok := b.plain(p.value); ok {
+					job.Needs = []string{id}
+				}
+				break
+			}
+			for _, item := range b.items(p.value) {
+				if id, ok := b.plain(item); ok {
+					job.Needs = append(job.Needs, id)
+				}
+			}
+		case "if":
+			job.If = b.condition(p.value, scopeJobIf)
+		case "runs-on":
+			runsOn = p.value
+			job.RunsOn = b.node(p.value, scopeJob)
+		case "env":
+			job.Env = b.env(p.value, scopeJobEnv)
+		case "defaults":
+			job.Defaults = b.defaults(p.value, scopeDefaults)
+		case "outputs":
+			for _, q := range b.pairs(p.value) {
+				if value := b.scalar(q.value, scopeOutputs, wantString); value != nil {
+					job.Outputs = append(job.Outputs, Output{Name: q.key.Value, Value: value})
+				}
+			}
+		case "strategy":
+			b.strategy(job, p.value)
+		case "continue-on-error":
+			job.ContinueOnError = b.scalar(p.value, scopeJob, wantBool)
+		case "timeout-minutes":
+			job.TimeoutMinutes = b.scalar(p.value, scopeJob, wantNumber)
+		case "steps":
+			steps = p.value
+			b.steps(job, p.value)
+		case "uses":
+			uses = p.value
+			job.Unsupported = append(job.Unsupported, Unsupported{
+				Feature: "reusable-workflow",
+				Line:    p.key.Line,
+				Reason:  "The job calls a reusable workflow, and ions does not run those yet.",
+			})
+		case "container":
+			job.Unsupported = append(job.Unsupported, Unsupported{
+				Feature: "container",
+				Line:    p.key.Line,
+				Reason:  "The job runs in a container, and ions runs steps on this machine only.",
+			})
+		case "services":
+			job.Unsupported = append(job.Unsupported, Unsupported{
+				Feature: "services",
+				Line:    p.key.Line,
+				Reason:  "The job needs service containers, and ions does not start those yet.",
+			})
+		case "with", "secrets", "permissions", "environment", "concurrency":
+			// Read by GitHub, or part of a call of a reusable workflow.
+		default:
+			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
+		}
+	}
+	if uses != nil {
+		return
+	}
+	if runsOn == nil {
+		b.missing(key, "runs-on")
+	}
+	if steps == nil {
+		b.missing(key, "steps")
+	}
+	// The services come before the steps in the file as a rule, but the
+	// reasons read better in the order a run would meet them.
+	sort.SliceStable(job.Unsupported, func(i, j int) bool {
+		return rank(job.Unsupported[i].Feature) < rank(job.Unsupported[j].Feature)
+	})
+}
+
+func rank(feature string) int {
+	switch feature {
+	case "reusable-workflow":
+		return 0
+	case "container":
+		return 1
+	case "services":
+		return 2
+	}
+	return 3
+}
+
+func (b *builder) strategy(job *Job, y *yaml.Node) {
+	for _, p := range b.pairs(y) {
+		switch p.key.Value {
+		case "fail-fast":
+			job.Strategy.FailFast = b.scalar(p.value, scopeStrategy, wantBool)
+		case "max-parallel":
+			job.Strategy.MaxParallel = b.scalar(p.value, scopeStrategy, wantNumber)
+		case "matrix":
+			job.Strategy.Matrix = b.matrix(p.value)
+		default:
+			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
+		}
+	}
+}
+
+// matrix reads a matrix: an expression, or a mapping whose keys hold a list
+// or an expression. What the expressions give is checked when the matrix is
+// expanded.
+func (b *builder) matrix(y *yaml.Node) *Node {
+	y = resolve(y)
+	isExpression := func(v *yaml.Node) bool {
+		return v.Kind == yaml.ScalarNode && strings.Contains(v.Value, "${{")
+	}
+	if isExpression(y) {
+		return b.node(y, scopeStrategy)
+	}
+	if y.Kind != yaml.MappingNode {
+		b.errorf(y, "A mapping was expected")
+		return nil
+	}
+	for i := 1; i < len(y.Content); i += 2 {
+		v := resolve(y.Content[i])
+		if v.Kind != yaml.SequenceNode && !isExpression(v) {
+			b.errorf(v, "A sequence was expected")
+		}
+	}
+	return b.node(y, scopeStrategy)
+}
+
+func (b *builder) steps(job *Job, y *yaml.Node) {
+	y = resolve(y)
+	items := b.items(y)
+	if y.Kind == yaml.SequenceNode && len(items) == 0 {
+		b.errorf(y, "A job must contain at least one step")
+	}
+	ids := map[string]bool{}
+	for i, item := range items {
+		step := &Step{Index: i, Line: item.Line, If: success()}
+		var run, uses *yaml.Node
+		for _, p := range b.pairs(item) {
+			switch p.key.Value {
+			case "id":
+				id, ok := b.identifier(p.value)
+				if !ok {
+					break
+				}
+				if ids[strings.ToUpper(id)] {
+					b.errorf(p.value, "The identifier '%s' may not be used more than once within the same scope", id)
+				}
+				ids[strings.ToUpper(id)] = true
+				step.ID = id
+			case "name":
+				step.Name = b.scalar(p.value, scopeStep, wantString)
+			case "if":
+				step.If = b.condition(p.value, scopeStepIf)
+			case "run":
+				run = p.value
+				step.Run = b.scalar(p.value, scopeStep, wantString)
+			case "uses":
+				uses = p.value
+				step.Uses, _ = b.plain(p.value)
+			case "with":
+				step.With = b.env(p.value, scopeStep)
+			case "shell":
+				step.Shell = b.scalar(p.value, scopeStep, wantString)
+			case "working-directory":
+				step.WorkingDirectory = b.scalar(p.value, scopeStep, wantString)
+			case "env":
+				step.Env = b.env(p.value, scopeStep)
+			case "continue-on-error":
+				step.ContinueOnError = b.scalar(p.value, scopeStep, wantBool)
+			case "timeout-minutes":
+				step.TimeoutMinutes = b.scalar(p.value, scopeStep, wantNumber)
+			default:
+				b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
+			}
+		}
+		switch {
+		case run != nil && uses != nil:
+			b.errorf(item, "A step cannot have both 'run' and 'uses'")
+		case run == nil && uses == nil:
+			if item.Kind == yaml.MappingNode {
+				b.errorf(item, "A step must have 'run' or 'uses'")
+			}
+		case uses != nil:
+			job.Unsupported = append(job.Unsupported, Unsupported{
+				Feature: "uses",
+				Line:    uses.Line,
+				Reason:  fmt.Sprintf("Step %d uses the action %s, and ions runs only run steps yet.", i+1, step.Uses),
+			})
+		}
+		job.Steps = append(job.Steps, step)
+	}
+}
