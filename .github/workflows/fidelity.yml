@@ -81,7 +81,7 @@ jobs:
           sed 's/^/=> /' <<'EOT'
           strategy ${{ toJSON(strategy) }}
           matrix ${{ toJSON(matrix) }}
-          job ${{ toJSON(job) }}
+          job ${{ job.status }} ${{ job.workflow_ref }} ${{ job.workflow_repository }} ${{ job.workflow_file_path }} ${{ github.workflow_ref }}
           steps ${{ toJSON(steps) }}
           needs ${{ toJSON(needs) }}
           env ${{ toJSON(env) }}
