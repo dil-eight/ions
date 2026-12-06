@@ -36,6 +36,8 @@ type actionRun struct {
 	// contextName is the github.action of the steps of the action.
 	contextName string
 	registered  bool
+	// image is the image built from the Dockerfile of the action.
+	image string
 }
 
 // contextNameOf gives the github.action of a step that uses an action and has
@@ -107,8 +109,11 @@ func (j *jobRun) setUp() string {
 			case err != nil:
 				return fail("Step %d: %v", step.Index+1, err)
 			case ref.Kind == action.Docker:
-				in.annotate(0, "error", "The step runs the image "+ref.Image+", and ions does not run Docker images yet.")
-				return event.NotSupported
+				if msg := r.dockerProblem(); msg != "" {
+					in.annotate(0, "error", "The step runs the image "+ref.Image+": "+msg)
+					return event.NotSupported
+				}
+				continue
 			case ref.Kind == action.Local:
 				continue
 			case isCheckout(step.Uses):
@@ -128,8 +133,10 @@ func (j *jobRun) setUp() string {
 				in.annotate(0, "notice", note)
 			}
 			if la.action.Runs.Using == workflow.UsingDocker {
-				in.annotate(0, "error", "The action "+ref.Raw+" runs in Docker, and ions does not run those yet.")
-				return event.NotSupported
+				if msg := r.dockerProblem(); msg != "" {
+					in.annotate(0, "error", "The action "+ref.Raw+" runs in Docker: "+msg)
+					return event.NotSupported
+				}
 			}
 			if la.action.Runs.Using == workflow.UsingComposite {
 				if c := walk(la.action.Runs.Steps); c != "" {
@@ -165,6 +172,12 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 			return nil, err
 		}
 		la = &loaded{ref: ref, dir: dir, action: a}
+	case action.Docker:
+		la = &loaded{ref: ref, dir: j.workspace, action: &workflow.Action{
+			Name:   ref.Image,
+			Inputs: []workflow.ActionInput{{Name: "entrypoint"}, {Name: "args"}},
+			Runs:   workflow.ActionRuns{Using: workflow.UsingDocker, Image: "docker://" + ref.Image},
+		}}
 	case action.Remote:
 		if la = r.remote(step.Uses); la == nil {
 			if !isCheckout(step.Uses) {
@@ -192,7 +205,12 @@ func (j *jobRun) pre() {
 			continue
 		}
 		la := j.in.r.remote(step.Uses)
-		if la == nil || !la.action.Runs.IsNode() || la.action.Runs.Pre == "" {
+		if la == nil {
+			continue
+		}
+		runs := la.action.Runs
+		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != ""
+		if !hasPre {
 			continue
 		}
 		act, err := j.actionFor(j.root, step)
@@ -258,8 +276,14 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 		return s.executeNode(la, file, inputs, env)
 	case runs.Using == workflow.UsingComposite:
 		return s.executeComposite(la, inputs, env)
+	case runs.Using == workflow.UsingDocker:
+		if s.phase == phaseMain && runs.PostEntrypoint != "" && !act.registered {
+			act.registered = true
+			j.posts = append(j.posts, act)
+		}
+		return s.executeDocker(la, inputs, env)
 	}
-	return fail("The action %s runs in Docker, and ions does not run those yet.", s.step.Uses)
+	return fail("The action %s runs using '%s', which ions does not know.", s.step.Uses, runs.Using)
 }
 
 // inputs gives the inputs of the action for this step: what the step gives
@@ -324,6 +348,33 @@ func (s *stepRun) inputs(la *loaded) (*expr.Object, error) {
 	return out, nil
 }
 
+// actionEnv gives what the runner adds to the environment of a step that
+// uses an action: its inputs, what its earlier phases saved, where it
+// comes from, and the services of the runner.
+func (s *stepRun) actionEnv(la *loaded, inputs *expr.Object) [][2]string {
+	j, r := s.j, s.j.in.r
+	var extra [][2]string
+	for _, name := range inputs.Keys() {
+		value, _ := inputs.Get(name)
+		extra = append(extra, [2]string{"INPUT_" + strings.ToUpper(strings.ReplaceAll(name, " ", "_")), expr.ToString(value)})
+	}
+	if s.phase == phasePost || s.phase == phaseMain {
+		var names []string
+		for name := range s.act.state {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			extra = append(extra, [2]string{"STATE_" + name, s.act.state[name]})
+		}
+	}
+	if la.ref.Kind == action.Remote {
+		extra = append(extra, [2]string{"GITHUB_ACTION_REPOSITORY", la.ref.Repository()}, [2]string{"GITHUB_ACTION_REF", la.ref.Version})
+	}
+	extra = append(extra, r.services(j)...)
+	return extra
+}
+
 // executeNode runs a file of a JavaScript action with Node.
 func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object) (string, *int) {
 	j, in := s.j, s.j.in
@@ -344,25 +395,7 @@ func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object)
 		in.annotate(s.number, "notice", note)
 	}
 
-	var extra [][2]string
-	for _, name := range inputs.Keys() {
-		value, _ := inputs.Get(name)
-		extra = append(extra, [2]string{"INPUT_" + strings.ToUpper(strings.ReplaceAll(name, " ", "_")), expr.ToString(value)})
-	}
-	if s.phase == phasePost || s.phase == phaseMain {
-		var names []string
-		for name := range s.act.state {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			extra = append(extra, [2]string{"STATE_" + name, s.act.state[name]})
-		}
-	}
-	if la.ref.Kind == action.Remote {
-		extra = append(extra, [2]string{"GITHUB_ACTION_REPOSITORY", la.ref.Repository()}, [2]string{"GITHUB_ACTION_REF", la.ref.Version})
-	}
-	extra = append(extra, r.services(j)...)
+	extra := s.actionEnv(la, inputs)
 
 	return s.supervise(env, extra, func(ctx context.Context, penv []string) (int, error) {
 		return host.Exec{

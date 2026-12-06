@@ -287,21 +287,6 @@ jobs:
 	}
 }
 
-func TestDockerActionIsNotSupported(t *testing.T) {
-	h := prepare(t, `on: push
-jobs:
-  a:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: docker://alpine:3
-`)
-	withActions(t, h, nil)
-	r := h.run(context.Background())
-	if r.jobs() == "a=success" {
-		t.Errorf("a docker step succeeded without docker: %s", r.jobs())
-	}
-}
-
 // gitRepo makes a repository in a new folder with a commit, and some
 // changes that are not committed.
 func gitRepo(t *testing.T, dir string) {

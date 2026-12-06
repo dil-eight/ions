@@ -104,6 +104,11 @@ type run struct {
 	// the uses key.
 	actionsMu     sync.Mutex
 	loadedActions map[string]*loaded
+
+	// dockerOnce and dockerMsg tell once whether Docker can run containers:
+	// dockerMsg is why not, or "".
+	dockerOnce sync.Once
+	dockerMsg  string
 }
 
 func newRun(o Options) (*run, error) {
