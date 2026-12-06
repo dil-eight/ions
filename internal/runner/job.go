@@ -55,7 +55,7 @@ func (in *instance) run() {
 		if job.TimeoutMinutes != nil {
 			v, err := job.TimeoutMinutes.Eval(&expr.Context{Named: j.named})
 			if minutes := expr.ToNumber(v); err == nil && !math.IsNaN(minutes) && minutes > 0 {
-				timeout = time.Duration(minutes * float64(time.Minute))
+				timeout = r.o.minutes(minutes)
 			}
 		}
 		timer := time.AfterFunc(timeout, func() {

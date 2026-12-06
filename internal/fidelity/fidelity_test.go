@@ -60,7 +60,10 @@ func compare(t *testing.T, rec Recording) {
 		Workspace:  t.TempDir(),
 		Event:      "workflow_dispatch",
 		HostLabels: []string{"ubuntu-latest"},
-		GitHub:     map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000"},
+		// The scenarios hold timeouts of a minute, which is as short as
+		// GitHub takes them.
+		Minute: time.Second,
+		GitHub: map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000"},
 		Emit: func(e event.Event) {
 			mu.Lock()
 			defer mu.Unlock()

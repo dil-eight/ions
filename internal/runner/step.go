@@ -209,7 +209,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 			return fail("The time limit of the step: %v", err)
 		}
 		if minutes := expr.ToNumber(v); !math.IsNaN(minutes) && minutes > 0 {
-			timeout = time.Duration(minutes * float64(time.Minute))
+			timeout = r.o.minutes(minutes)
 		}
 	}
 

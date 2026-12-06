@@ -54,6 +54,10 @@ type Options struct {
 	// never.
 	Hard context.Context
 
+	// Minute is how long one minute of timeout-minutes lasts. Zero means a
+	// minute; a test that compares timeouts with GitHub makes it shorter.
+	Minute time.Duration
+
 	// For tests.
 	goos, goarch                   string
 	now                            func() time.Time
@@ -201,6 +205,15 @@ func objectOf(m map[string]string) *expr.Object {
 		o.Set(k, m[k])
 	}
 	return o
+}
+
+// minutes turns a number of timeout-minutes into a time.
+func (o *Options) minutes(n float64) time.Duration {
+	unit := o.Minute
+	if unit <= 0 {
+		unit = time.Minute
+	}
+	return time.Duration(n * float64(unit))
 }
 
 // readInputs fills the inputs context from the inputs of workflow_dispatch,
