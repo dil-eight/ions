@@ -12,10 +12,17 @@ type Error struct {
 	// Pos is the byte offset in the expression the mistake is at.
 	Pos int
 	Msg string
+	// Expr is the expression, or the whole string it stands in when only
+	// that is known. It may be empty.
+	Expr string
 }
 
 func (e *Error) Error() string {
-	return fmt.Sprintf("%s. Located at position %d within expression", e.Msg, e.Pos+1)
+	s := fmt.Sprintf("%s. Located at position %d within expression", e.Msg, e.Pos+1)
+	if e.Expr != "" {
+		s += ": " + e.Expr
+	}
+	return s
 }
 
 func errorAt(pos int, format string, args ...any) *Error {

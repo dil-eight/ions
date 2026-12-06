@@ -28,6 +28,7 @@ func init() {
 		"failure":    {0, 0, status(func(s Status) bool { return s == StatusFailure })},
 		"cancelled":  {0, 0, status(func(s Status) bool { return s == StatusCancelled })},
 		"always":     {0, 0, status(func(Status) bool { return true })},
+		"hashfiles":  {1, 255, fnHashFiles},
 	}
 }
 

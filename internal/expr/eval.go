@@ -32,7 +32,11 @@ func EvalString(src string, c *Context) (Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Eval(n, c)
+	v, err := Eval(n, c)
+	if e, ok := err.(*Error); ok && e.Expr == "" {
+		e.Expr = src
+	}
+	return v, err
 }
 
 // Eval evaluates a parsed expression.

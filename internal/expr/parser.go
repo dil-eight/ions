@@ -64,6 +64,14 @@ func (n *Call) Pos() int    { return n.At }
 
 // Parse reads an expression: the text between ${{ and }}, without them.
 func Parse(src string) (Node, error) {
+	n, err := parse(src)
+	if e, ok := err.(*Error); ok {
+		e.Expr = src
+	}
+	return n, err
+}
+
+func parse(src string) (Node, error) {
 	if len(src) > maxLength {
 		return nil, errorAt(0, "Exceeded max expression length %d", maxLength)
 	}
