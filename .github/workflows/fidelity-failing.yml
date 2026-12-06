@@ -81,23 +81,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "=> ${{ needs.ff.result }}"
+  # GitHub takes no notice of a part of a minute: with timeout-minutes 0.05
+  # these scripts ran to their end. So the timeouts are a whole minute.
   step_timeout:
     runs-on: ubuntu-latest
     steps:
       - id: slow
-        timeout-minutes: 0.05
-        run: sleep 120
+        timeout-minutes: 1
+        run: sleep 100
+      - run: echo "=> never"
       - if: always()
         run: echo "=> ${{ steps.slow.outcome }} ${{ steps.slow.conclusion }} ${{ job.status }}"
+      - if: failure()
+        run: echo "=> failure"
+      - if: cancelled()
+        run: echo "=> cancelled"
   job_timeout:
     runs-on: ubuntu-latest
-    timeout-minutes: 0.05
+    timeout-minutes: 1
     steps:
       - id: slow
-        run: sleep 120
+        run: sleep 100
       - run: echo "=> never"
       - if: always()
         run: echo "=> always ${{ steps.slow.outcome }} ${{ job.status }}"
+      - if: failure()
+        run: echo "=> failure"
       - if: cancelled()
         run: echo "=> cancelled"
   after_job_timeout:
@@ -106,3 +115,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "=> ${{ needs.job_timeout.result }}"
+  after_step_timeout:
+    needs: step_timeout
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ needs.step_timeout.result }}"
