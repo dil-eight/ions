@@ -103,6 +103,9 @@ func TestMatchFiles(t *testing.T) {
 	}
 
 	for _, c := range cases {
+		if runtime.GOOS == "windows" && strings.Contains(c.patterns, `\`) {
+			continue // there a backslash is a separator, and escapes nothing
+		}
 		files, err := matchFiles(root, strings.Split(c.patterns, "\n"), false)
 		if err != nil {
 			t.Errorf("%q: %v", c.patterns, err)
