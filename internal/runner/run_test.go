@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -33,9 +32,6 @@ type harness struct {
 // on a machine that answers to ubuntu labels.
 func prepare(t *testing.T, src string) *harness {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("steps do not run on Windows yet")
-	}
 	w, err := workflow.Parse("ci.yml", []byte(src))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)

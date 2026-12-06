@@ -54,6 +54,9 @@ func (s Script) Run(ctx context.Context) (int, error) {
 	cmd.Dir = s.Dir
 	cmd.Env = s.Env
 	ownGroup(cmd)
+	if s.Shell.Verbatim {
+		verbatim(cmd, args)
+	}
 
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -66,6 +69,8 @@ func (s Script) Run(ctx context.Context) (int, error) {
 		return -1, err
 	}
 	w.Close()
+	group := newGroup(cmd)
+	defer group.close()
 
 	read := make(chan struct{})
 	go func() {
@@ -89,19 +94,19 @@ func (s Script) Run(ctx context.Context) (int, error) {
 		if terminate == 0 {
 			terminate = 2500 * time.Millisecond
 		}
-		signalGroup(cmd, sigInterrupt)
+		group.signal(sigInterrupt)
 		select {
 		case <-exited:
 			return
 		case <-time.After(interrupt):
 		}
-		signalGroup(cmd, sigTerminate)
+		group.signal(sigTerminate)
 		select {
 		case <-exited:
 			return
 		case <-time.After(terminate):
 		}
-		signalGroup(cmd, sigKill)
+		group.signal(sigKill)
 	}()
 
 	waitErr := cmd.Wait()
@@ -109,7 +114,7 @@ func (s Script) Run(ctx context.Context) (int, error) {
 	<-stopped
 	if ctx.Err() != nil {
 		// What the script left running would keep its output open.
-		signalGroup(cmd, sigKill)
+		group.signal(sigKill)
 	}
 
 	select {
@@ -135,8 +140,11 @@ func (s Script) write() (string, error) {
 		return "", err
 	}
 	file := filepath.Join(s.TempDir, hex.EncodeToString(name)+s.Shell.Extension)
-	body := strings.ReplaceAll(s.Body, "\r\n", "\n")
-	if err := os.WriteFile(file, []byte(s.Shell.Prefix+body+s.Shell.Suffix), 0o700); err != nil {
+	body := s.Shell.Prefix + strings.ReplaceAll(s.Body, "\r\n", "\n") + s.Shell.Suffix
+	if s.Shell.CRLF {
+		body = strings.ReplaceAll(body, "\n", "\r\n")
+	}
+	if err := os.WriteFile(file, []byte(body), 0o700); err != nil {
 		return "", err
 	}
 	return file, nil

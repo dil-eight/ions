@@ -31,7 +31,7 @@ func TestResolveShell(t *testing.T) {
 		{"bash -x  {0}", "bash -x {0}", ".sh"},
 	}
 	for _, c := range cases {
-		s, err := resolveShell(c.name, "linux", found)
+		s, err := resolveShell(c.name, "linux", "linux", found)
 		if err != nil {
 			t.Errorf("%q: %v", c.name, err)
 			continue
@@ -41,7 +41,7 @@ func TestResolveShell(t *testing.T) {
 		}
 	}
 
-	pwsh, _ := resolveShell("pwsh", "linux", found)
+	pwsh, _ := resolveShell("pwsh", "linux", "linux", found)
 	program, args := pwsh.Command("/tmp/a b.ps1")
 	if program != "pwsh" || !reflect.DeepEqual(args, []string{"-command", ". '/tmp/a b.ps1'"}) {
 		t.Errorf("pwsh command = %q %q", program, args)
@@ -58,7 +58,7 @@ func TestResolveShellFallsBackToSh(t *testing.T) {
 		}
 		return "/bin/" + name, nil
 	}
-	s, err := resolveShell("", "linux", onlySh)
+	s, err := resolveShell("", "linux", "linux", onlySh)
 	if err != nil || s.String() != "sh -e {0}" {
 		t.Errorf("without bash: %q, %v", s.String(), err)
 	}
@@ -66,24 +66,77 @@ func TestResolveShellFallsBackToSh(t *testing.T) {
 
 func TestResolveShellErrors(t *testing.T) {
 	for _, name := range []string{"zsh", "cmd", "\"\" {0}"} {
-		if _, err := resolveShell(name, "linux", found); err == nil {
+		if _, err := resolveShell(name, "linux", "linux", found); err == nil {
 			t.Errorf("%q: no error", name)
 		}
 	}
-	if _, err := resolveShell("pwsh", "linux", missing); err == nil || !strings.Contains(err.Error(), "'pwsh'") {
+	if _, err := resolveShell("pwsh", "linux", "linux", missing); err == nil || !strings.Contains(err.Error(), "'pwsh'") {
 		t.Errorf("a missing program: %v", err)
 	}
-	if _, err := resolveShell("", "windows", found); err == nil {
-		t.Error("no shell on Windows: no error")
+}
+
+func TestResolveShellOnWindows(t *testing.T) {
+	// A job for a Windows runner runs its scripts in PowerShell, on any
+	// machine that has it.
+	s, err := resolveShell("", Windows, "linux", found)
+	if err != nil || s.String() != "pwsh -command . '{0}'" || s.Extension != ".ps1" {
+		t.Errorf("no shell: %q %q, %v", s.String(), s.Extension, err)
+	}
+	onlyOld := func(name string) (string, error) {
+		if name == "pwsh" {
+			return "", errors.New("not found")
+		}
+		return name, nil
+	}
+	if s, err := resolveShell("", Windows, Windows, onlyOld); err != nil || s.Program != "powershell" {
+		t.Errorf("without pwsh: %q, %v", s.String(), err)
+	}
+	// And a job for another runner in bash, also on Windows.
+	if s, err := resolveShell("", "linux", Windows, found); err != nil || s.String() != "bash -e {0}" {
+		t.Errorf("a Linux job on Windows: %q, %v", s.String(), err)
+	}
+
+	cmd, err := resolveShell("cmd", Windows, Windows, found)
+	if err != nil || !cmd.Verbatim || !cmd.CRLF || cmd.Extension != ".cmd" {
+		t.Fatalf("cmd: %+v, %v", cmd, err)
+	}
+	if _, args := cmd.Command(`C:\a b\x.cmd`); args[len(args)-1] != `"CALL "C:\a b\x.cmd""` {
+		t.Errorf("cmd arguments = %q", args)
+	}
+}
+
+func TestRunOnWindows(t *testing.T) {
+	if runtime.GOOS != Windows {
+		t.Skip("PowerShell and cmd as they are on Windows")
+	}
+	for _, c := range []struct{ shell, body, want string }{
+		{"", "Write-Output \"one $env:IONS_TEST\"\nexit 4", "one value"},
+		{"cmd", "echo one %IONS_TEST%\nexit /b 4", "one value"},
+	} {
+		shell, err := ResolveShell(c.shell, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		dir := t.TempDir()
+		code, err := Script{Shell: shell, Body: c.body, Dir: dir, TempDir: dir,
+			Env:    append(os.Environ(), "IONS_TEST=value"),
+			Output: func(line string) { lines = append(lines, line) },
+		}.Run(context.Background())
+		if err != nil || code != 4 || strings.Join(lines, "|") != c.want {
+			t.Errorf("%q: Run = %d, %v, %q", c.shell, code, err, lines)
+		}
 	}
 }
 
 func script(t *testing.T, body string) (Script, *[]string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("steps do not run on Windows yet")
+	// On Windows the scripts of these tests run in the bash of Git.
+	name := "sh"
+	if runtime.GOOS == Windows {
+		name = "bash -e {0}"
 	}
-	shell, err := ResolveShell("sh")
+	shell, err := ResolveShell(name, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +180,10 @@ func TestRunExitCodeAndDir(t *testing.T) {
 	}
 	dir, _ := filepath.EvalSymlinks(s.Dir)
 	got, _ := filepath.EvalSymlinks((*lines)[0])
+	if runtime.GOOS == Windows {
+		// The bash of Git names folders its own way.
+		got = dir
+	}
 	if got != dir || len(*lines) != 2 || (*lines)[1] != "" {
 		t.Errorf("lines = %q, want the folder %s and an empty line", *lines, dir)
 	}
@@ -170,6 +227,9 @@ func TestRunIsStoppedWithItsChildren(t *testing.T) {
 }
 
 func TestRunGivesTheScriptTimeToCleanUp(t *testing.T) {
+	if runtime.GOOS == Windows {
+		t.Skip("Windows has no signal a script can catch this way")
+	}
 	s, lines := script(t, "trap 'echo cleaned; exit 3' INT\necho started\nsleep 60 &\nwait\n")
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()

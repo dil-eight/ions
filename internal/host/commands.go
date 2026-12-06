@@ -4,10 +4,12 @@
 package host
 
 import (
+	"bytes"
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf16"
 )
 
 // Command is a workflow command from a line of output, such as
@@ -187,4 +189,27 @@ func (m *Masker) Holds(text string) bool {
 		}
 	}
 	return false
+}
+
+// DecodeText reads a file a step wrote for the runner. PowerShell on Windows
+// writes such files as UTF-16 or with a mark in front; this gives the text
+// either way.
+func DecodeText(data []byte) string {
+	switch {
+	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
+		return string(data[3:])
+	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}), bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+		big := data[0] == 0xFE
+		data = data[2:]
+		units := make([]uint16, 0, len(data)/2)
+		for i := 0; i+1 < len(data); i += 2 {
+			if big {
+				units = append(units, uint16(data[i])<<8|uint16(data[i+1]))
+			} else {
+				units = append(units, uint16(data[i+1])<<8|uint16(data[i]))
+			}
+		}
+		return string(utf16.Decode(units))
+	}
+	return string(data)
 }

@@ -1,0 +1,2 @@
+# The same bytes on every machine: tests read these files.
+* text=auto eol=lf

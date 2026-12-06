@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -188,7 +189,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	if err != nil {
 		return fail("The shell of the step: %v", err)
 	}
-	shell, err := host.ResolveShell(shellName)
+	shell, err := host.ResolveShell(shellName, shellFamily(in.runsOn, r.o.goos))
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -374,7 +375,7 @@ func (s *stepRun) summary() string {
 	if err != nil {
 		return ""
 	}
-	return s.j.in.r.mask(string(data))
+	return s.j.in.r.mask(host.DecodeText(data))
 }
 
 // readFiles takes in what the step wrote to GITHUB_ENV, GITHUB_OUTPUT and
@@ -386,7 +387,7 @@ func (s *stepRun) readFiles(files commandFiles) error {
 		if err != nil {
 			return nil, err
 		}
-		pairs, err := host.ParseEnvFile(string(data))
+		pairs, err := host.ParseEnvFile(host.DecodeText(data))
 		if err != nil {
 			return nil, fmt.Errorf("Unable to process file command '%s' successfully: %v", command, err)
 		}
@@ -413,7 +414,7 @@ func (s *stepRun) readFiles(files commandFiles) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range host.ParsePathFile(string(data)) {
+	for _, p := range host.ParsePathFile(host.DecodeText(data)) {
 		j.paths = append([]string{p}, j.paths...)
 	}
 	return nil
@@ -424,13 +425,22 @@ func (s *stepRun) readFiles(files commandFiles) error {
 func (j *jobRun) processEnv(env *expr.Object, files commandFiles, action string) []string {
 	in := j.in
 	r := in.r
-	values := map[string]string{}
+	// Windows does not tell Path from PATH, so there a name stands for all
+	// its spellings, and the last one written is the one that is kept.
+	key := func(name string) string {
+		if runtime.GOOS == "windows" {
+			return strings.ToUpper(name)
+		}
+		return name
+	}
+	values, names := map[string]string{}, map[string]string{}
 	var order []string
 	set := func(name, value string) {
-		if _, ok := values[name]; !ok {
-			order = append(order, name)
+		k := key(name)
+		if _, ok := values[k]; !ok {
+			order = append(order, k)
 		}
-		values[name] = value
+		values[k], names[k] = value, name
 	}
 	for _, kv := range r.o.Env {
 		if name, value, ok := strings.Cut(kv, "="); ok && name != "" {
@@ -484,8 +494,8 @@ func (j *jobRun) processEnv(env *expr.Object, files commandFiles, action string)
 	}
 
 	out := make([]string, 0, len(order))
-	for _, name := range order {
-		out = append(out, name+"="+values[name])
+	for _, k := range order {
+		out = append(out, names[k]+"="+values[k])
 	}
 	return out
 }

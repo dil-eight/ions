@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -21,9 +20,6 @@ import (
 // TestAgainstGitHub runs every recorded scenario with ions and compares the
 // result with what GitHub did.
 func TestAgainstGitHub(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("steps do not run on Windows yet")
-	}
 	files, err := filepath.Glob(filepath.Join("testdata", "*.json"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no recordings: %v", err)

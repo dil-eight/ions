@@ -19,8 +19,14 @@ func ownGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-func signalGroup(cmd *exec.Cmd, sig syscall.Signal) {
-	if cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, sig)
-	}
-}
+// verbatim is for cmd, which is not here.
+func verbatim(cmd *exec.Cmd, args []string) {}
+
+// group is a started script with everything it started.
+type group struct{ pid int }
+
+func newGroup(cmd *exec.Cmd) *group { return &group{pid: cmd.Process.Pid} }
+
+func (g *group) signal(sig syscall.Signal) { _ = syscall.Kill(-g.pid, sig) }
+
+func (g *group) close() {}

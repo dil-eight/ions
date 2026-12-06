@@ -19,22 +19,39 @@ type Shell struct {
 	Extension string
 	// Prefix and Suffix are put around the script in the file.
 	Prefix, Suffix string
+	// CRLF: the lines of the file end the way Windows ends them.
+	CRLF bool
+	// Verbatim: the arguments make up the command line as they are, without
+	// the quoting a Windows program expects. For cmd.
+	Verbatim bool
 }
+
+// Windows as the family of ResolveShell: the runner the job asks for is a
+// Windows one.
+const Windows = "windows"
 
 // ResolveShell works out how to run a script for the shell key of a step.
-// With no shell it is bash, or sh on a machine without bash, as on GitHub's
-// runners for Linux and macOS.
-func ResolveShell(name string) (Shell, error) {
-	return resolveShell(name, runtime.GOOS, exec.LookPath)
+// family says which runner the job asks for, Windows or another; "" means
+// this machine. With no shell key it is PowerShell on Windows, and bash
+// elsewhere, or sh on a machine without bash, as on GitHub's runners.
+func ResolveShell(name, family string) (Shell, error) {
+	if family == "" {
+		family = runtime.GOOS
+	}
+	return resolveShell(name, family, runtime.GOOS, exec.LookPath)
 }
 
-func resolveShell(name, goos string, lookPath func(string) (string, error)) (Shell, error) {
+func resolveShell(name, family, goos string, lookPath func(string) (string, error)) (Shell, error) {
 	s := Shell{Name: name}
 	var command string
 	switch name {
 	case "":
-		if goos == "windows" {
-			return s, fmt.Errorf("a step without a shell runs in PowerShell on Windows, and ions does not run steps on Windows yet")
+		if family == Windows {
+			command = `pwsh -command ". '{0}'"`
+			if _, err := lookPath("pwsh"); err != nil {
+				command = `powershell -command ". '{0}'"`
+			}
+			break
 		}
 		command = "bash -e {0}"
 		if _, err := lookPath("bash"); err != nil {
@@ -49,7 +66,17 @@ func resolveShell(name, goos string, lookPath func(string) (string, error)) (She
 	case "python":
 		command = "python {0}"
 	case "cmd":
-		return s, fmt.Errorf("the shell cmd exists on Windows only")
+		if goos != Windows {
+			return s, fmt.Errorf("the shell cmd exists on Windows only")
+		}
+		// cmd takes its command line as it is, quotes inside quotes.
+		s.Program, s.Args = "cmd", []string{"/D", "/E:ON", "/V:OFF", "/S", "/C", `"CALL "{0}""`}
+		s.Verbatim, s.CRLF = true, true
+		s.Extension, s.Prefix = ".cmd", "@echo off\n"
+		if _, err := lookPath(s.Program); err != nil {
+			return s, fmt.Errorf("the shell needs the program '%s', and it was not found on this machine", s.Program)
+		}
+		return s, nil
 	default:
 		if !strings.Contains(name, "{0}") {
 			return s, fmt.Errorf("invalid shell '%s': it must be one of bash, sh, pwsh, powershell, python, cmd, or a command with {0} where the script file goes", name)

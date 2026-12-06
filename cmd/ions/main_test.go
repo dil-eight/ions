@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -43,9 +42,6 @@ func write(t *testing.T, files map[string]string) string {
 
 func ions(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("steps do not run on Windows yet")
-	}
 	var stdout, stderr bytes.Buffer
 	code := cli(args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()

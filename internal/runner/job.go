@@ -11,6 +11,7 @@ import (
 
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/host"
 	"github.com/dil-eight/ions/internal/workflow"
 )
 
@@ -177,6 +178,23 @@ func addEnv(env *expr.Object, node *workflow.Node, ctx *expr.Context) error {
 		return fmt.Errorf("line %d: env must be a mapping", node.Line)
 	}
 	return nil
+}
+
+// shellFamily says which kind of runner a job asks for with its labels, for
+// the shell of a step that names none: PowerShell for a Windows runner and
+// bash for another, wherever ions runs. Labels that do not tell, such as
+// self-hosted alone, mean this machine.
+func shellFamily(labels []string, goos string) string {
+	for _, label := range labels {
+		label = strings.ToLower(label)
+		switch {
+		case strings.HasPrefix(label, "windows"):
+			return host.Windows
+		case strings.HasPrefix(label, "ubuntu"), strings.HasPrefix(label, "macos"), label == "linux":
+			return "linux"
+		}
+	}
+	return goos
 }
 
 func runnerOS(goos string) string {
