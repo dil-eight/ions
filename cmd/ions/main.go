@@ -9,10 +9,12 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"syscall"
 
+	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
 	"github.com/dil-eight/ions/internal/runner"
@@ -57,6 +59,13 @@ Flags:
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
   --temp DIR             keep the files of the run in this folder
+  --cache DIR            where downloaded actions and Node are kept between runs
+                         (default: the user cache folder, in ions)
+  --offline              use only what the cache has: download no action and no Node
+  --node PATH            run JavaScript actions with this Node, whatever version they ask for
+
+Actions from GitHub are downloaded with the token in GITHUB_TOKEN or GH_TOKEN, if
+there is one; it is sent to api.github.com and nowhere else.
 
 Exit codes:
   0  success       1  failure       2  wrong usage or an invalid workflow file
@@ -100,6 +109,25 @@ func version() string {
 	return "dev"
 }
 
+// tokenFromEnv gives the token for downloading actions, or "".
+func tokenFromEnv() string {
+	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// defaultCache is the folder that keeps actions and Node between runs.
+func defaultCache() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "ions")
+}
+
 func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	fail := func(format string, a ...any) int {
 		fmt.Fprintf(stderr, "ions: "+format+"\n", a...)
@@ -119,6 +147,9 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		parallel    = fs.Int("parallel", 1, "")
 		events      = fs.String("events", "text", "")
 		temp        = fs.String("temp", "", "")
+		cache       = fs.String("cache", "", "")
+		offline     = fs.Bool("offline", false, "")
+		node        = fs.String("node", "", "")
 
 		jobs, inputs, secrets, vars, github list
 	)
@@ -159,6 +190,13 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		Secrets:  map[string]string{},
 		Vars:     map[string]string{},
 		GitHub:   map[string]string{},
+	}
+	if *cache != "" || *offline || *node != "" || tokenFromEnv() != "" {
+		store := &action.Store{Dir: *cache, Offline: *offline, NodeBinary: *node, Token: tokenFromEnv()}
+		if store.Dir == "" {
+			store.Dir = defaultCache()
+		}
+		o.Actions = store
 	}
 	for _, label := range strings.Split(*hostLabels, ",") {
 		if label = strings.TrimSpace(label); label != "" {
