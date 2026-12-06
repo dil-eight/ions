@@ -35,6 +35,13 @@ type Store struct {
 	Client *http.Client
 	// Offline says never to ask the network: only what is in the cache.
 	Offline bool
+	// NodeURL is where Node is downloaded from; "" means
+	// https://nodejs.org/dist. NodeBinary, when set, is the program that
+	// runs JavaScript actions whatever they ask for.
+	NodeURL, NodeBinary string
+
+	// lookPath finds a program on PATH; nil means exec.LookPath.
+	lookPath func(string) (string, error)
 
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
