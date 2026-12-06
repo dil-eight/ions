@@ -24,10 +24,32 @@ In scope:
 
 Out of scope for the first milestone, reported as not supported when a workflow needs them:
 
-- `uses:` actions (local, composite, JavaScript, Docker), reusable workflows;
+- `uses:` actions (local, composite, JavaScript, Docker), reusable workflows: the second milestone, below;
 - `container:` and `services:`;
 - runner labels other than the machine ions runs on;
 - choosing which workflows an event would start (the caller picks the workflow and gives the event payload).
+
+## Second milestone: actions
+
+Agreed 2026-12-06. The second milestone runs `uses`, on macOS, Linux and Windows from the start: every piece is tested on the three in CI.
+
+**A folder of its own for every job.** As on GitHub, a job starts in an empty workspace that ions makes for it, and nothing but outputs and artifacts passes between jobs. The folder the run was started from is read, never written. `--in-place` keeps the way of the first milestone: steps run in that folder itself.
+
+**Checkout.** `actions/checkout` of the repository the run is for does not go to GitHub. ions fills the workspace from the local repository: the commit that is checked out, with what is changed and not committed over it, and without ignored files. With `--in-place` the step does nothing, because the folder is already there. A checkout of another repository runs the real action.
+
+**Where actions come from.** `owner/repo[/path]@ref` is downloaded from GitHub as an archive and kept in a cache; a full commit SHA is kept for good, a branch or tag is asked for again on every run and taken from the cache when it has not changed or GitHub cannot be reached. `./path` is read from the workspace.
+
+**Kinds**, in the order they are built:
+
+1. Composite actions: their steps run as part of the step that uses them, with their own `inputs` and `steps` contexts.
+2. JavaScript actions, with `pre` and `post`: all `pre` before the first step of the job, `post` after the last, in reverse order. Node is the `node` on `PATH` when it is new enough for the action; otherwise ions downloads the official build from nodejs.org into its cache and checks it against the published checksum. `--node` names a binary to use instead.
+3. Reusable workflows: a job with `uses` runs the jobs of the called workflow under its name.
+4. Docker actions and `docker://` steps, through the `docker` command. Without it the job is reported as not supported, with that reason.
+5. The cache and artifact services that `actions/cache`, `actions/upload-artifact` and `actions/download-artifact` talk to, kept on this machine.
+
+`container:` and `services:` of a job are not `uses` and stay for a later milestone.
+
+**What stays between runs** is in the cache folder of ions (`--cache`, by default the user's cache folder): downloaded actions, Node, the tool cache (`RUNNER_TOOL_CACHE`) and the entries of the cache service. The workspaces of a run are removed when it ends, unless `--temp` names a folder to keep them in.
 
 ## Events
 
