@@ -20,40 +20,107 @@ import (
 	"github.com/dil-eight/ions/internal/workflow"
 )
 
+// Phases of a step that uses an action: the step itself, and the pre and post
+// of the action, which run before the first step and after the last.
+const (
+	phaseMain = ""
+	phasePre  = "pre"
+	phasePost = "post"
+)
+
 // stepRun is one step while it runs.
 type stepRun struct {
-	j      *jobRun
-	step   *workflow.Step
-	number int
-	name   string
-	action string
-	ctx    *expr.Context
+	j *jobRun
+	f *frame
+	// outer is the step that uses the composite action this step is a part
+	// of, or nil.
+	outer *stepRun
+	step  *workflow.Step
+	phase string
+	// act is the action of a step that uses one.
+	act *actionRun
+	// number is the number the events of the step carry; a step of a
+	// composite action has that of the step that uses it. uid is
+	// different for every step that runs, and names its files.
+	number, uid int
+	name        string
+	action      string
+	ctx         *expr.Context
 
 	mu      sync.Mutex
 	outputs *expr.Object
+	// saved is what the step asked to keep for the post of its action.
+	saved map[string]string
 	// stopToken is set while the step has switched workflow commands off;
 	// the same token as a command switches them on again.
 	stopToken string
+	// errored is set once the step has reported an error.
+	errored bool
+}
+
+// emits reports whether the step has events of its own: those of a composite
+// action are told as lines of the step that uses it.
+func (s *stepRun) emits() bool { return s.outer == nil }
+
+// statusOf is what success(), failure() and cancelled() answer from for a
+// step of a frame.
+func (j *jobRun) statusOf(f *frame) expr.Status {
+	switch {
+	case j.in.soft.Err() != nil:
+		return expr.StatusCancelled
+	case f.failed:
+		return expr.StatusFailure
+	}
+	return expr.StatusSuccess
+}
+
+// runSteps runs the pre of the actions, the steps, and the post of the
+// actions.
+func (j *jobRun) runSteps() {
+	j.pre()
+	for _, step := range j.in.js.job.Steps {
+		j.runStep(j.root, step, nil, phaseMain, nil)
+	}
+	j.post()
 }
 
 // runStep runs a step, or skips it, and records its result in the steps
-// context.
-func (j *jobRun) runStep(step *workflow.Step) {
+// context of its frame.
+func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase string, act *actionRun) {
 	in, r := j.in, j.in.r
 	start := r.o.now()
-	status := j.status()
-	j.job.Set("status", statusText(status))
+	// The pre and post of an action answer to the state of the job.
+	status := j.statusOf(f)
+	if phase != phaseMain {
+		status = j.statusOf(j.root)
+	}
+	if f == j.root || phase != phaseMain {
+		j.job.Set("status", statusText(j.statusOf(j.root)))
+	}
 
-	s := &stepRun{j: j, step: step, number: step.Index + 1, outputs: expr.NewObject()}
+	j.seq++
+	s := &stepRun{j: j, f: f, outer: outer, step: step, phase: phase, act: act, uid: j.seq, outputs: expr.NewObject()}
+	switch {
+	case outer != nil:
+		s.number = outer.number
+	case phase != phaseMain:
+		j.extra++
+		s.number = len(in.js.job.Steps) + j.extra
+	default:
+		s.number = step.Index + 1
+	}
 
 	// The env of the step is worked out before its name and its condition,
 	// which may read it.
-	env := copyObject(j.env)
-	named := copyObject(j.named)
+	env := copyObject(f.env)
+	named := copyObject(f.named)
 	named.Set("env", env)
 	github := expr.NewObject()
 	if g, ok := named.Get("github"); ok {
 		github = copyObject(g.(*expr.Object))
+	}
+	if f.actionPath != "" {
+		github.Set("action_path", f.actionPath)
 	}
 	named.Set("github", github)
 	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace}
@@ -65,24 +132,43 @@ func (j *jobRun) runStep(step *workflow.Step) {
 		script, scriptErr = step.Run.Text(s.ctx)
 	}
 	s.name = s.displayName(script, scriptErr)
+	switch phase {
+	case phasePre:
+		s.name = "Pre " + s.name
+	case phasePost:
+		s.name = "Post " + s.name
+	}
 
-	// github.action is the id of the step; a run step without one is __run,
-	// and the next ones __run_2, __run_3.
-	s.action = step.ID
-	if s.action == "" && step.Run != nil {
-		j.actions++
-		s.action = "__run"
-		if j.actions > 1 {
-			s.action += "_" + strconv.Itoa(j.actions)
-		}
+	// github.action is the id of the step; a step without one is __run, then
+	// __run_2, __run_3, or a name made of the action it uses.
+	switch {
+	case act != nil && act.contextName != "":
+		s.action = act.contextName
+	case step.ID != "":
+		s.action = step.ID
+	case step.Run != nil:
+		s.action = f.contextName("__run")
+	default:
+		s.action = f.contextName(contextNameOf(step.Uses))
+	}
+	if act != nil && act.contextName == "" {
+		act.contextName = s.action
 	}
 	github.Set("action", s.action)
 	if step.Run != nil && readsGitHub(step.Run) {
 		script, scriptErr = step.Run.Text(s.ctx)
 	}
 
+	cond := step.If
+	switch {
+	case phase == phasePre && act != nil:
+		cond = act.loaded.action.Runs.PreIf
+	case phase == phasePost && act != nil:
+		cond = act.loaded.action.Runs.PostIf
+	}
+
 	outcome, exitCode := "", (*int)(nil)
-	holds, err := step.If.Holds(s.ctx)
+	holds, err := cond.Holds(s.ctx)
 	switch {
 	case envErr != nil:
 		outcome = s.fail("The env of the step: " + r.mask(envErr.Error()))
@@ -90,12 +176,14 @@ func (j *jobRun) runStep(step *workflow.Step) {
 		outcome = s.fail("The condition of the step: " + r.mask(err.Error()))
 	case !holds:
 		outcome = event.Skipped
-		r.emit(event.Event{Kind: event.StepFinished, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: step.ID,
-			Name: s.name, Conclusion: event.Skipped, Outcome: event.Skipped})
+		if s.emits() {
+			r.emit(event.Event{Kind: event.StepFinished, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: step.ID,
+				Name: s.name, Conclusion: event.Skipped, Outcome: event.Skipped})
+		}
 	case scriptErr != nil:
 		outcome = s.fail(r.mask(scriptErr.Error()))
 	default:
-		r.emit(event.Event{Kind: event.StepStarted, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: step.ID, Name: s.name})
+		s.begin()
 		outcome, exitCode = s.execute(script, env)
 	}
 
@@ -106,24 +194,49 @@ func (j *jobRun) runStep(step *workflow.Step) {
 		}
 	}
 	if conclusion == event.Failure {
-		j.failed = true
+		f.failed = true
+	}
+	if outcome == event.Cancelled {
+		f.cancelled = true
 	}
 
 	ms := r.o.now().Sub(start).Milliseconds()
 	if outcome != event.Skipped {
-		finished := event.Event{Kind: event.StepFinished, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: step.ID,
-			Name: s.name, Conclusion: conclusion, Outcome: outcome, ExitCode: exitCode, DurationMS: &ms}
-		finished.Outputs, finished.StepSummary = s.maskedOutputs(), s.summary()
-		r.emit(finished)
+		s.end(conclusion, outcome, exitCode, ms)
 	}
-	in.steps = append(in.steps, event.StepSummary{Step: s.number, StepID: step.ID, Name: s.name,
-		Conclusion: conclusion, Outcome: outcome, ExitCode: exitCode, DurationMS: ms})
-	if step.ID != "" {
-		j.steps.Set(step.ID, expr.NewObject().
+	if s.emits() {
+		in.steps = append(in.steps, event.StepSummary{Step: s.number, StepID: step.ID, Name: s.name,
+			Conclusion: conclusion, Outcome: outcome, ExitCode: exitCode, DurationMS: ms})
+	}
+	if step.ID != "" && phase == phaseMain {
+		f.steps.Set(step.ID, expr.NewObject().
 			Set("outputs", s.outputs).
 			Set("outcome", outcome).
 			Set("conclusion", conclusion))
 	}
+}
+
+// begin tells that the step starts.
+func (s *stepRun) begin() {
+	in := s.j.in
+	if s.emits() {
+		in.r.emit(event.Event{Kind: event.StepStarted, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: s.step.ID, Name: s.name})
+		return
+	}
+	in.r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Step: s.number, Line: s.name, Group: "start"})
+}
+
+// end tells how the step ended.
+func (s *stepRun) end(conclusion, outcome string, exitCode *int, ms int64) {
+	in, r := s.j.in, s.j.in.r
+	if !s.emits() {
+		r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Step: s.number, Group: "end"})
+		return
+	}
+	finished := event.Event{Kind: event.StepFinished, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: s.step.ID,
+		Name: s.name, Conclusion: conclusion, Outcome: outcome, ExitCode: exitCode, DurationMS: &ms}
+	finished.Outputs, finished.StepSummary = s.maskedOutputs(), s.summary()
+	r.emit(finished)
 }
 
 // readsGitHub reports whether a value reads the github context.
@@ -156,12 +269,19 @@ func (s *stepRun) displayName(script string, scriptErr error) string {
 	return r.mask("Run " + firstLine(script))
 }
 
-// fail reports a step that fails before its script starts.
+// fail reports a step that fails before it starts.
 func (s *stepRun) fail(message string) string {
-	in := s.j.in
-	in.r.emit(event.Event{Kind: event.StepStarted, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: s.step.ID, Name: s.name})
-	in.annotate(s.number, "error", message)
+	s.begin()
+	s.annotateError(message)
 	return event.Failure
+}
+
+// annotateError reports an error of the step.
+func (s *stepRun) annotateError(message string) {
+	s.mu.Lock()
+	s.errored = true
+	s.mu.Unlock()
+	s.j.in.annotate(s.number, "error", message)
 }
 
 // text evaluates a key of the step that falls back to the defaults of the
@@ -175,13 +295,16 @@ func (s *stepRun) text(nodes ...*workflow.Node) (string, error) {
 	return "", nil
 }
 
-// execute runs the script of the step. It gives the outcome and, when the
-// script ran to its end, its exit code.
+// execute runs the step. It gives the outcome and, when a process ran to its
+// end, its exit code.
 func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
+	if s.step.Run == nil {
+		return s.executeUses(env)
+	}
 	j, in := s.j, s.j.in
 	r, job, step := in.r, in.js.job, s.step
 	fail := func(format string, args ...any) (string, *int) {
-		in.annotate(s.number, "error", r.mask(fmt.Sprintf(format, args...)))
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
 	}
 
@@ -203,6 +326,32 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fail("The working directory '%s' does not exist.", dir)
 	}
+	return s.supervise(env, nil, func(ctx context.Context, penv []string) (int, error) {
+		return host.Script{
+			Shell:          shell,
+			Body:           script,
+			Dir:            dir,
+			Env:            penv,
+			TempDir:        j.files,
+			Output:         s.output,
+			InterruptGrace: r.o.interruptGrace,
+			TerminateGrace: r.o.terminateGrace,
+		}.Run(ctx)
+	}, "Process completed with exit code %d.")
+}
+
+// supervise runs what a step starts with the limits of the step: its time,
+// the cancelling of the job, and the files for the runner. start runs the
+// process with the environment it is given. It gives the outcome and, when
+// the process ran to its end, its exit code.
+func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx context.Context, penv []string) (int, error), exitText string) (string, *int) {
+	j, in := s.j, s.j.in
+	r, step := in.r, s.step
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+
 	var timeout time.Duration
 	if step.TimeoutMinutes != nil {
 		v, err := step.TimeoutMinutes.Eval(s.ctx)
@@ -214,7 +363,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 		}
 	}
 
-	files, err := j.commandFiles(s.number)
+	files, err := j.commandFiles(s.uid)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -235,39 +384,36 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 		defer timer.Stop()
 	}
 
-	code, runErr := host.Script{
-		Shell:          shell,
-		Body:           script,
-		Dir:            dir,
-		Env:            j.processEnv(env, files, s.action),
-		TempDir:        j.files,
-		Output:         s.output,
-		InterruptGrace: r.o.interruptGrace,
-		TerminateGrace: r.o.terminateGrace,
-	}.Run(ctx)
+	code, runErr := start(ctx, j.processEnv(s, env, files, extra))
 
 	outcome, exitCode := event.Success, (*int)(nil)
 	switch {
 	case timedOut.Load():
 		outcome = event.Failure
-		in.annotate(s.number, "error", fmt.Sprintf("The action '%s' has timed out after %s.", s.name, minutesText(timeout)))
+		s.annotateError(fmt.Sprintf("The action '%s' has timed out after %s.", s.name, minutesText(timeout)))
 	case errors.Is(runErr, context.Canceled):
 		outcome = event.Cancelled
-		in.annotate(s.number, "error", "The operation was canceled.")
+		s.annotateError("The operation was canceled.")
 	case runErr != nil:
 		outcome = event.Failure
-		in.annotate(s.number, "error", r.mask(runErr.Error()))
+		s.annotateError(r.mask(runErr.Error()))
 	default:
 		exitCode = &code
 		if code != 0 {
 			outcome = event.Failure
-			in.annotate(s.number, "error", fmt.Sprintf("Process completed with exit code %d.", code))
+			s.mu.Lock()
+			said := s.errored
+			s.mu.Unlock()
+			// An action tells why it failed; a script only that it did.
+			if !said || s.step.Run != nil {
+				s.annotateError(fmt.Sprintf(exitText, code))
+			}
 		}
 	}
 
 	// What the step wrote for the runner counts also when it failed.
 	if err := s.readFiles(files); err != nil {
-		in.annotate(s.number, "error", r.mask(err.Error()))
+		s.annotateError(r.mask(err.Error()))
 		if outcome == event.Success {
 			outcome = event.Failure
 		}
@@ -275,7 +421,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	return outcome, exitCode
 }
 
-// output takes a line the script wrote: a workflow command, or a line of
+// output takes a line the process wrote: a workflow command, or a line of
 // the log.
 func (s *stepRun) output(line string) {
 	in := s.j.in
@@ -308,6 +454,9 @@ func (s *stepRun) output(line string) {
 			n, _ := strconv.Atoi(cmd.Props[key])
 			return n
 		}
+		if cmd.Name == "error" {
+			s.errored = true
+		}
 		r.emit(event.Event{Kind: event.Annotation, Job: in.js.job.ID, Key: in.key, Step: s.number,
 			Level: cmd.Name, Message: r.mask(cmd.Message), Title: r.mask(cmd.Props["title"]), File: cmd.Props["file"],
 			StartLine: number("line"), EndLine: number("endLine"), StartCol: number("col"), EndCol: number("endColumn")})
@@ -326,9 +475,15 @@ func (s *stepRun) output(line string) {
 		r.masker.Add(cmd.Message)
 	case "stop-commands":
 		s.stopToken = cmd.Message
-	case "echo", "save-state":
-		// Nothing to do here: commands are not echoed, and state is for
-		// actions.
+	case "echo":
+		// Commands are not echoed.
+	case "save-state":
+		if name := cmd.Props["name"]; name != "" {
+			if s.saved == nil {
+				s.saved = map[string]string{}
+			}
+			s.saved[name] = cmd.Message
+		}
 	case "set-output":
 		if name := cmd.Props["name"]; name != "" {
 			s.outputs.Set(name, cmd.Message)
@@ -356,12 +511,12 @@ type commandFiles struct {
 	env, output, path, summary, state string
 }
 
-func (j *jobRun) commandFiles(step int) (commandFiles, error) {
+func (j *jobRun) commandFiles(uid int) (commandFiles, error) {
 	var f commandFiles
 	for name, target := range map[string]*string{
 		"set_env": &f.env, "set_output": &f.output, "add_path": &f.path, "step_summary": &f.summary, "save_state": &f.state,
 	} {
-		*target = filepath.Join(j.files, fmt.Sprintf("%s_%d", name, step))
+		*target = filepath.Join(j.files, fmt.Sprintf("%s_%d", name, uid))
 		if err := os.WriteFile(*target, nil, 0o600); err != nil {
 			return f, err
 		}
@@ -371,15 +526,15 @@ func (j *jobRun) commandFiles(step int) (commandFiles, error) {
 
 // stepSummaries keeps what the steps wrote to GITHUB_STEP_SUMMARY.
 func (s *stepRun) summary() string {
-	data, err := os.ReadFile(filepath.Join(s.j.files, fmt.Sprintf("step_summary_%d", s.number)))
+	data, err := os.ReadFile(filepath.Join(s.j.files, fmt.Sprintf("step_summary_%d", s.uid)))
 	if err != nil {
 		return ""
 	}
 	return s.j.in.r.mask(host.DecodeText(data))
 }
 
-// readFiles takes in what the step wrote to GITHUB_ENV, GITHUB_OUTPUT and
-// GITHUB_PATH.
+// readFiles takes in what the step wrote to GITHUB_ENV, GITHUB_OUTPUT,
+// GITHUB_PATH and GITHUB_STATE.
 func (s *stepRun) readFiles(files commandFiles) error {
 	j := s.j
 	read := func(file, command string) ([]host.Pair, error) {
@@ -399,7 +554,7 @@ func (s *stepRun) readFiles(files commandFiles) error {
 		return err
 	}
 	for _, p := range env {
-		j.env.Set(p.Name, p.Value)
+		s.f.setEnv(p.Name, p.Value)
 	}
 	outputs, err := read(files.output, "output")
 	if err != nil {
@@ -408,6 +563,23 @@ func (s *stepRun) readFiles(files commandFiles) error {
 	s.mu.Lock()
 	for _, p := range outputs {
 		s.outputs.Set(p.Name, p.Value)
+	}
+	s.mu.Unlock()
+	state, err := read(files.state, "save-state")
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	for _, p := range state {
+		if s.saved == nil {
+			s.saved = map[string]string{}
+		}
+		s.saved[p.Name] = p.Value
+	}
+	if s.act != nil {
+		for name, value := range s.saved {
+			s.act.state[name] = value
+		}
 	}
 	s.mu.Unlock()
 	data, err := os.ReadFile(files.path)
@@ -420,9 +592,10 @@ func (s *stepRun) readFiles(files commandFiles) error {
 	return nil
 }
 
-// processEnv is the environment of the script of a step: that of ions, the
-// variables GitHub sets, the env context, and PATH with what steps added.
-func (j *jobRun) processEnv(env *expr.Object, files commandFiles, action string) []string {
+// processEnv is the environment of a process of a step: that of ions, the
+// variables GitHub sets, the env context, what the step is given besides,
+// and PATH with what steps added.
+func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, extra [][2]string) []string {
 	in := j.in
 	r := in.r
 	// Windows does not tell Path from PATH, so there a name stands for all
@@ -468,7 +641,10 @@ func (j *jobRun) processEnv(env *expr.Object, files commandFiles, action string)
 		set(name, github(key))
 	}
 	set("GITHUB_REF_PROTECTED", "false")
-	set("GITHUB_ACTION", action)
+	set("GITHUB_ACTION", s.action)
+	if s.f.actionPath != "" {
+		set("GITHUB_ACTION_PATH", s.f.actionPath)
+	}
 	set("GITHUB_ENV", files.env)
 	set("GITHUB_OUTPUT", files.output)
 	set("GITHUB_PATH", files.path)
@@ -479,16 +655,19 @@ func (j *jobRun) processEnv(env *expr.Object, files commandFiles, action string)
 	set("RUNNER_ARCH", runnerArch(r.o.goarch))
 	set("RUNNER_ENVIRONMENT", "self-hosted")
 	set("RUNNER_TEMP", j.temp)
-	set("RUNNER_TOOL_CACHE", filepath.Join(r.temp, "tool-cache"))
+	set("RUNNER_TOOL_CACHE", filepath.Join(r.cacheDir(), "tool-cache"))
 
 	for _, name := range env.Keys() {
 		v, _ := env.Get(name)
 		set(name, expr.ToString(v))
 	}
+	for _, kv := range extra {
+		set(kv[0], kv[1])
+	}
 	if len(j.paths) > 0 {
 		list := append([]string{}, j.paths...)
-		if values["PATH"] != "" {
-			list = append(list, values["PATH"])
+		if values[key("PATH")] != "" {
+			list = append(list, values[key("PATH")])
 		}
 		set("PATH", strings.Join(list, string(os.PathListSeparator)))
 	}

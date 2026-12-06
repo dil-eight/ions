@@ -28,6 +28,9 @@ func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err 
 	if s.NodeBinary != "" {
 		return s.NodeBinary, "", nil
 	}
+	l := s.lock("node")
+	l.Lock()
+	defer l.Unlock()
 	look := s.lookPath
 	if look == nil {
 		look = exec.LookPath

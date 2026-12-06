@@ -50,12 +50,44 @@ func (s Script) Run(ctx context.Context) (int, error) {
 	defer os.Remove(file)
 
 	program, args := s.Shell.Command(file)
-	cmd := exec.Command(program, args...)
-	cmd.Dir = s.Dir
-	cmd.Env = s.Env
+	return Exec{
+		Program:        program,
+		Args:           args,
+		Verbatim:       s.Shell.Verbatim,
+		Dir:            s.Dir,
+		Env:            s.Env,
+		Output:         s.Output,
+		InterruptGrace: s.InterruptGrace,
+		TerminateGrace: s.TerminateGrace,
+	}.Run(ctx)
+}
+
+// Exec is one program to run, such as node with the file of an action.
+type Exec struct {
+	Program string
+	Args    []string
+	// Verbatim says that Args make up the command line as they are, which
+	// cmd needs on Windows.
+	Verbatim bool
+	// Dir is the folder it runs in, and Env its whole environment.
+	Dir string
+	Env []string
+	// Output is called for every line the program writes to its output or
+	// its error output, in the order they are written.
+	Output func(line string)
+
+	// InterruptGrace and TerminateGrace are as for Script.
+	InterruptGrace, TerminateGrace time.Duration
+}
+
+// Run runs the program as Script.Run does.
+func (e Exec) Run(ctx context.Context) (int, error) {
+	cmd := exec.Command(e.Program, e.Args...)
+	cmd.Dir = e.Dir
+	cmd.Env = e.Env
 	ownGroup(cmd)
-	if s.Shell.Verbatim {
-		verbatim(cmd, args)
+	if e.Verbatim {
+		verbatim(cmd, e.Args)
 	}
 
 	r, w, err := os.Pipe()
@@ -75,7 +107,7 @@ func (s Script) Run(ctx context.Context) (int, error) {
 	read := make(chan struct{})
 	go func() {
 		defer close(read)
-		s.lines(r)
+		lines(r, e.Output)
 	}()
 
 	exited := make(chan struct{})
@@ -87,7 +119,7 @@ func (s Script) Run(ctx context.Context) (int, error) {
 			return
 		case <-ctx.Done():
 		}
-		interrupt, terminate := s.InterruptGrace, s.TerminateGrace
+		interrupt, terminate := e.InterruptGrace, e.TerminateGrace
 		if interrupt == 0 {
 			interrupt = 7500 * time.Millisecond
 		}
@@ -113,7 +145,7 @@ func (s Script) Run(ctx context.Context) (int, error) {
 	close(exited)
 	<-stopped
 	if ctx.Err() != nil {
-		// What the script left running would keep its output open.
+		// What the program left running would keep its output open.
 		group.signal(sigKill)
 	}
 
@@ -150,16 +182,16 @@ func (s Script) write() (string, error) {
 	return file, nil
 }
 
-// lines calls Output for every line read, however long.
-func (s Script) lines(r io.Reader) {
+// lines calls output for every line read, however long.
+func lines(r io.Reader, output func(string)) {
 	reader := bufio.NewReader(r)
 	for {
 		line, err := reader.ReadString('\n')
 		if line != "" || err == nil {
 			line = strings.TrimSuffix(line, "\n")
 			line = strings.TrimSuffix(line, "\r")
-			if s.Output != nil && (line != "" || err == nil) {
-				s.Output(line)
+			if output != nil && (line != "" || err == nil) {
+				output(line)
 			}
 		}
 		if err != nil {

@@ -498,8 +498,8 @@ on: push
 jobs:
   checkout:
     runs-on: ubuntu-latest
+    container: node:22
     steps:
-      - uses: actions/checkout@v7
       - run: echo never
   windows:
     runs-on: windows-latest
@@ -526,7 +526,7 @@ jobs:
 
 	checkout := r.find(event.JobPlanned, "checkout")[0]
 	if !checkout.Skipped || checkout.Reason != event.ReasonNotSupported || len(checkout.Unsupported) != 1 ||
-		checkout.Unsupported[0].Feature != "uses" || checkout.Unsupported[0].Line != 7 || !strings.Contains(checkout.Unsupported[0].Reason, "actions/checkout@v7") {
+		checkout.Unsupported[0].Feature != "container" || checkout.Unsupported[0].Line != 6 || !strings.Contains(checkout.Unsupported[0].Reason, "container") {
 		t.Errorf("job.planned of checkout = %+v", checkout)
 	}
 	windows := r.find(event.JobPlanned, "windows")[0]
@@ -1067,8 +1067,9 @@ jobs:
       - run: echo never
   action:
     runs-on: ubuntu-latest
+    container: node:22
     steps:
-      - uses: actions/checkout@v7
+      - run: echo never
   behind:
     needs: action
     runs-on: ubuntu-latest

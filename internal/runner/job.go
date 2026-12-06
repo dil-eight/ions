@@ -24,22 +24,24 @@ type jobRun struct {
 	// named are the contexts of the job; env, job and steps change as the
 	// steps run.
 	named *expr.Object
-	// env is the env context between steps: the env of the workflow and of
-	// the job, and what steps wrote to GITHUB_ENV.
-	env *expr.Object
-	// steps is the steps context, and job the job context.
-	steps, job *expr.Object
+	// root is the frame of the steps of the workflow; env and steps are its
+	// env and steps contexts, and job is the job context.
+	root       *frame
+	env, steps *expr.Object
+	job        *expr.Object
 	// paths are the folders steps added to PATH, the latest first.
 	paths []string
-	// failed is set once a step has failed and was not allowed to.
-	failed bool
+	// seq numbers the steps that run; extra the pre and post steps.
+	seq, extra int
+	// posts are the actions whose steps have run and that have a post.
+	posts []*actionRun
+	// acts are the actions the steps use, by step.
+	acts map[*workflow.Step]*actionRun
 	// workspace is the folder the steps run in: github.workspace.
 	workspace string
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
 	// GITHUB_ENV and the like are written.
 	temp, files string
-	// actions counts the run steps without an id, for github.action.
-	actions int
 }
 
 var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -51,7 +53,7 @@ func (in *instance) run() {
 	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
 	defer in.cancel()
 
-	j := &jobRun{in: in, steps: expr.NewObject()}
+	j := &jobRun{in: in, acts: map[*workflow.Step]*actionRun{}}
 	conclusion := in.prepare(j)
 	if conclusion == "" {
 		timeout := defaultJobTimeout
@@ -65,9 +67,7 @@ func (in *instance) run() {
 			in.timedOut.Store(true)
 			in.cancel()
 		})
-		for _, step := range job.Steps {
-			j.runStep(step)
-		}
+		j.runSteps()
 		timer.Stop()
 
 		switch {
@@ -76,7 +76,7 @@ func (in *instance) run() {
 			if in.timedOut.Load() {
 				in.annotate(0, "error", fmt.Sprintf("The job has exceeded the maximum execution time of %s.", minutesText(timeout)))
 			}
-		case j.failed:
+		case j.root.failed:
 			conclusion = event.Failure
 		default:
 			conclusion = event.Success
@@ -122,7 +122,7 @@ func (in *instance) prepare(j *jobRun) string {
 		// of the folder for the name of the project.
 		j.workspace = filepath.Join(base, "work", r.repositoryName())
 	}
-	for _, dir := range []string{j.workspace, j.temp, j.files, filepath.Join(r.temp, "tool-cache")} {
+	for _, dir := range []string{j.workspace, j.temp, j.files, filepath.Join(r.cacheDir(), "tool-cache")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fail("%v", err)
 		}
@@ -134,7 +134,7 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("os", runnerOS(r.o.goos)).
 		Set("arch", runnerArch(r.o.goarch)).
 		Set("temp", j.temp).
-		Set("tool_cache", filepath.Join(r.temp, "tool-cache")).
+		Set("tool_cache", filepath.Join(r.cacheDir(), "tool-cache")).
 		Set("environment", "self-hosted"))
 	github := expr.NewObject()
 	if g, ok := j.named.Get("github"); ok {
@@ -154,11 +154,11 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("workflow_file_path", r.workflowFile()).
 		Set("status", event.Success)
 	j.named.Set("job", j.job)
-	j.named.Set("steps", j.steps)
+	j.root = newFrame(nil, j.named)
+	j.env, j.steps = j.root.env, j.root.steps
 
 	// The env of the workflow, then that of the job over it. Neither can
 	// read the env context.
-	j.env = expr.NewObject()
 	for _, layer := range []struct {
 		what string
 		node *workflow.Node
@@ -167,8 +167,7 @@ func (in *instance) prepare(j *jobRun) string {
 			return fail("%s: %s", layer.what, r.mask(err.Error()))
 		}
 	}
-	j.named.Set("env", j.env)
-	return ""
+	return j.setUp()
 }
 
 // addEnv evaluates an env key and puts its names over the ones in env.
@@ -234,13 +233,7 @@ func runnerArch(goarch string) string {
 
 // status is the state of the job between steps.
 func (j *jobRun) status() expr.Status {
-	switch {
-	case j.in.soft.Err() != nil:
-		return expr.StatusCancelled
-	case j.failed:
-		return expr.StatusFailure
-	}
-	return expr.StatusSuccess
+	return j.statusOf(j.root)
 }
 
 func statusText(s expr.Status) string {

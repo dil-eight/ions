@@ -24,8 +24,9 @@ jobs:
       - run: echo "${{ secrets.TOKEN }} ${{ secrets.FROM_ENV }} ${{ vars.COLOR }} ${{ vars.SIZE }} ${{ github.event.number }}"
   action:
     runs-on: self-hosted
+    container: node:22
     steps:
-      - uses: actions/checkout@v7
+      - run: echo never
 `
 
 // write puts files into a new folder and gives the folder.
@@ -124,7 +125,7 @@ func TestPlanCommand(t *testing.T) {
 	if code != exitSuccess {
 		t.Fatalf("exit code %d: %s", code, errOut)
 	}
-	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] not run: not supported by ions\n[action]   line 17: Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet.\n"
+	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] not run: not supported by ions\n[action]   line 16: The job runs in a container, and ions runs steps on this machine only.\n"
 	if out != want {
 		t.Errorf("plan:\n%s\nwant:\n%s", out, want)
 	}

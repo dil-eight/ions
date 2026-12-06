@@ -1,0 +1,414 @@
+package runner
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/dil-eight/ions/internal/action"
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/host"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// loaded is an action that has been found and read.
+type loaded struct {
+	ref action.Ref
+	// dir is the folder of the action, with its action.yml.
+	dir string
+	// sha is the commit of a remote action.
+	sha    string
+	action *workflow.Action
+}
+
+// actionRun is a step that uses an action, from its pre to its post. The
+// three share what the action asks to keep between them.
+type actionRun struct {
+	step   *workflow.Step
+	f      *frame
+	loaded *loaded
+	// state is what the action saved, which its later runs get as STATE_*.
+	state map[string]string
+	// contextName is the github.action of the steps of the action.
+	contextName string
+	registered  bool
+}
+
+// contextNameOf gives the github.action of a step that uses an action and has
+// no id.
+func contextNameOf(uses string) string {
+	ref, err := action.ParseRef(uses)
+	if err != nil {
+		return "__run"
+	}
+	return ref.ContextName()
+}
+
+// store is where actions and Node are kept.
+func (r *run) store() *action.Store { return r.o.Actions }
+
+// cacheDir is the folder that keeps things between runs.
+func (r *run) cacheDir() string { return r.o.Actions.Dir }
+
+// loadRemote downloads an action from GitHub, or finds it in the cache, and
+// reads its action.yml. The same action is read once in a run.
+func (r *run) loadRemote(ctx context.Context, ref action.Ref) (*loaded, string, error) {
+	r.actionsMu.Lock()
+	defer r.actionsMu.Unlock()
+	if la := r.loadedActions[ref.Raw]; la != nil {
+		return la, "", nil
+	}
+	fetched, err := r.store().Fetch(ctx, ref)
+	if err != nil {
+		return nil, "", err
+	}
+	a, err := workflow.LoadAction(fetched.Dir)
+	if err != nil {
+		return nil, "", fmt.Errorf("The action %s: %v", ref.Raw, err)
+	}
+	la := &loaded{ref: ref, dir: fetched.Dir, sha: fetched.SHA, action: a}
+	r.loadedActions[ref.Raw] = la
+	return la, fetched.Note, nil
+}
+
+// remote gives an action that setting up the job has loaded, or nil.
+func (r *run) remote(uses string) *loaded {
+	r.actionsMu.Lock()
+	defer r.actionsMu.Unlock()
+	return r.loadedActions[uses]
+}
+
+// setUp loads the actions of the steps from GitHub, as the runner does before
+// the first step: those of the job, and those the composite actions among them
+// use in turn. Local actions wait for their step, since the repository is
+// not there before a checkout. It gives a conclusion when the job cannot run.
+func (j *jobRun) setUp() string {
+	in := j.in
+	r := in.r
+	fail := func(format string, args ...any) string {
+		in.annotate(0, "error", r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure
+	}
+
+	seen := map[string]bool{}
+	var walk func(steps []*workflow.Step) string
+	walk = func(steps []*workflow.Step) string {
+		for _, step := range steps {
+			if step.Uses == "" || seen[step.Uses] {
+				continue
+			}
+			seen[step.Uses] = true
+			ref, err := action.ParseRef(step.Uses)
+			switch {
+			case err != nil:
+				return fail("Step %d: %v", step.Index+1, err)
+			case ref.Kind == action.Docker:
+				in.annotate(0, "error", "The step runs the image "+ref.Image+", and ions does not run Docker images yet.")
+				return event.NotSupported
+			case ref.Kind == action.Local:
+				continue
+			case ref.IsWorkflow():
+				return fail("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
+			}
+			la, note, err := r.loadRemote(in.soft, ref)
+			if err != nil {
+				return fail("%v", err)
+			}
+			r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Line: fmt.Sprintf("Download action repository '%s' (SHA:%s)", ref.Raw, la.sha)})
+			if note != "" {
+				in.annotate(0, "notice", note)
+			}
+			if la.action.Runs.Using == workflow.UsingDocker {
+				in.annotate(0, "error", "The action "+ref.Raw+" runs in Docker, and ions does not run those yet.")
+				return event.NotSupported
+			}
+			if la.action.Runs.Using == workflow.UsingComposite {
+				if c := walk(la.action.Runs.Steps); c != "" {
+					return c
+				}
+			}
+		}
+		return ""
+	}
+	return walk(in.js.job.Steps)
+}
+
+// actionFor gives the action a step uses. A local one is read from the
+// workspace now.
+func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
+	if act := j.acts[step]; act != nil {
+		return act, nil
+	}
+	r := j.in.r
+	ref, err := action.ParseRef(step.Uses)
+	if err != nil {
+		return nil, err
+	}
+	var la *loaded
+	switch ref.Kind {
+	case action.Local:
+		dir := filepath.Join(j.workspace, filepath.FromSlash(ref.Dir))
+		a, err := workflow.LoadAction(dir)
+		if err != nil {
+			if _, statErr := os.Stat(dir); statErr != nil || strings.Contains(err.Error(), "neither action.yml") {
+				return nil, fmt.Errorf("Can't find 'action.yml', 'action.yaml' or 'Dockerfile' under '%s'. Did you forget to run actions/checkout before running your local action?", dir)
+			}
+			return nil, err
+		}
+		la = &loaded{ref: ref, dir: dir, action: a}
+	case action.Remote:
+		if la = r.remote(step.Uses); la == nil {
+			return nil, fmt.Errorf("The action %s was not set up with the job.", step.Uses)
+		}
+	default:
+		return nil, fmt.Errorf("%s is not an action ions can run.", step.Uses)
+	}
+	act := &actionRun{step: step, f: f, loaded: la, state: map[string]string{}}
+	j.acts[step] = act
+	return act, nil
+}
+
+// pre runs the pre of the actions the steps use, in the order of the steps,
+// before the first step. Only actions from GitHub have one: a local action is
+// not there yet.
+func (j *jobRun) pre() {
+	for _, step := range j.in.js.job.Steps {
+		if step.Uses == "" {
+			continue
+		}
+		la := j.in.r.remote(step.Uses)
+		if la == nil || !la.action.Runs.IsNode() || la.action.Runs.Pre == "" {
+			continue
+		}
+		act, err := j.actionFor(j.root, step)
+		if err != nil {
+			continue
+		}
+		j.runStep(j.root, step, nil, phasePre, act)
+	}
+}
+
+// post runs the post of the actions whose steps have run, the last first.
+func (j *jobRun) post() {
+	for i := len(j.posts) - 1; i >= 0; i-- {
+		act := j.posts[i]
+		j.runStep(act.f, act.step, nil, phasePost, act)
+	}
+}
+
+// executeUses runs a step that uses an action.
+func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
+	j := s.j
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(j.in.r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	act := s.act
+	if act == nil {
+		var err error
+		if act, err = j.actionFor(s.f, s.step); err != nil {
+			return fail("%v", err)
+		}
+		s.act = act
+	}
+	if act.contextName == "" {
+		act.contextName = s.action
+	}
+	la := act.loaded
+	runs := la.action.Runs
+
+	inputs, err := s.inputs(la)
+	if err != nil {
+		return fail("%v", err)
+	}
+	switch {
+	case runs.IsNode():
+		file := runs.Main
+		switch s.phase {
+		case phasePre:
+			file = runs.Pre
+		case phasePost:
+			file = runs.Post
+		default:
+			if runs.Post != "" && !act.registered {
+				act.registered = true
+				j.posts = append(j.posts, act)
+			}
+		}
+		return s.executeNode(la, file, inputs, env)
+	case runs.Using == workflow.UsingComposite:
+		return s.executeComposite(la, inputs, env)
+	}
+	return fail("The action %s runs in Docker, and ions does not run those yet.", s.step.Uses)
+}
+
+// inputs gives the inputs of the action for this step: what the step gives
+// with, and the default of what it does not.
+func (s *stepRun) inputs(la *loaded) (*expr.Object, error) {
+	given := expr.NewObject()
+	if s.step.With != nil {
+		v, err := s.step.With.Eval(s.ctx)
+		if err != nil {
+			return nil, fmt.Errorf("The inputs of the step: %v", err)
+		}
+		if obj, ok := v.(*expr.Object); ok {
+			for _, name := range obj.Keys() {
+				value, _ := obj.Get(name)
+				given.Set(name, expr.ToString(value))
+			}
+		}
+	}
+
+	declared := expr.NewObject()
+	for _, in := range la.action.Inputs {
+		declared.Set(in.Name, true)
+	}
+	if s.phase == phaseMain {
+		var unexpected, valid []string
+		for _, name := range given.Keys() {
+			if _, ok := declared.Get(name); !ok {
+				unexpected = append(unexpected, name)
+			}
+		}
+		for _, in := range la.action.Inputs {
+			valid = append(valid, in.Name)
+		}
+		if len(unexpected) > 0 {
+			sort.Strings(valid)
+			s.j.in.annotate(s.number, "warning", fmt.Sprintf("Unexpected input(s) '%s', valid inputs are ['%s']",
+				strings.Join(unexpected, "', '"), strings.Join(valid, "', '")))
+		}
+	}
+
+	out := expr.NewObject()
+	for _, in := range la.action.Inputs {
+		value, has := given.Get(in.Name)
+		text := expr.ToString(value)
+		if !has && in.Default != nil {
+			var err error
+			if text, err = in.Default.Text(s.ctx); err != nil {
+				return nil, fmt.Errorf("The default of the input '%s': %v", in.Name, err)
+			}
+		}
+		if has && in.Deprecation != "" && s.phase == phaseMain {
+			s.j.in.annotate(s.number, "warning", fmt.Sprintf("Input '%s' has been deprecated with message: %s", in.Name, in.Deprecation))
+		}
+		out.Set(in.Name, text)
+	}
+	for _, name := range given.Keys() {
+		if _, ok := out.Get(name); !ok {
+			value, _ := given.Get(name)
+			out.Set(name, value)
+		}
+	}
+	return out, nil
+}
+
+// executeNode runs a file of a JavaScript action with Node.
+func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object) (string, *int) {
+	j, in := s.j, s.j.in
+	r := in.r
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	script := filepath.Join(la.dir, filepath.FromSlash(file))
+	if info, err := os.Stat(script); err != nil || info.IsDir() {
+		return fail("File not found: '%s'", script)
+	}
+	node, note, err := r.store().NodeFor(in.soft, la.action.Runs.NodeVersion())
+	if err != nil {
+		return fail("%v", err)
+	}
+	if note != "" {
+		in.annotate(s.number, "notice", note)
+	}
+
+	var extra [][2]string
+	for _, name := range inputs.Keys() {
+		value, _ := inputs.Get(name)
+		extra = append(extra, [2]string{"INPUT_" + strings.ToUpper(strings.ReplaceAll(name, " ", "_")), expr.ToString(value)})
+	}
+	if s.phase == phasePost || s.phase == phaseMain {
+		var names []string
+		for name := range s.act.state {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			extra = append(extra, [2]string{"STATE_" + name, s.act.state[name]})
+		}
+	}
+	if la.ref.Kind == action.Remote {
+		extra = append(extra, [2]string{"GITHUB_ACTION_REPOSITORY", la.ref.Repository()}, [2]string{"GITHUB_ACTION_REF", la.ref.Version})
+	}
+	extra = append(extra, r.services(j)...)
+
+	return s.supervise(env, extra, func(ctx context.Context, penv []string) (int, error) {
+		return host.Exec{
+			Program:        node,
+			Args:           []string{script},
+			Dir:            j.workspace,
+			Env:            penv,
+			Output:         s.output,
+			InterruptGrace: r.o.interruptGrace,
+			TerminateGrace: r.o.terminateGrace,
+		}.Run(ctx)
+	}, "Node run failed with exit code %d.")
+}
+
+// executeComposite runs the steps of a composite action, which have contexts
+// of their own: the inputs it was given, and its own steps.
+func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string, *int) {
+	j := s.j
+	named := copyObject(s.ctx.Named)
+	named.Set("inputs", inputs)
+	f := newFrame(s.f, named)
+	for _, name := range env.Keys() {
+		v, _ := env.Get(name)
+		f.env.Set(name, v)
+	}
+	f.actionPath = la.dir
+
+	for _, inner := range la.action.Runs.Steps {
+		j.runStep(f, inner, s, phaseMain, nil)
+	}
+
+	github := copyObject(mustObject(named.Get("github")))
+	github.Set("action_path", la.dir)
+	named.Set("github", github)
+	ctx := &expr.Context{Named: named, Status: j.statusOf(f), Workspace: j.workspace}
+	for _, out := range la.action.Outputs {
+		if out.Value == nil {
+			continue
+		}
+		text, err := out.Value.Text(ctx)
+		if err != nil {
+			s.annotateError(j.in.r.mask(fmt.Sprintf("The output '%s': %v", out.Name, err)))
+			return event.Failure, nil
+		}
+		s.outputs.Set(out.Name, text)
+	}
+	switch {
+	case f.failed:
+		return event.Failure, nil
+	case f.cancelled:
+		return event.Cancelled, nil
+	}
+	return event.Success, nil
+}
+
+func mustObject(v expr.Value, _ bool) *expr.Object {
+	o, _ := v.(*expr.Object)
+	return o
+}
+
+// services are the environment variables an action reads to find the cache
+// and artifact services of the runner.
+func (r *run) services(j *jobRun) [][2]string {
+	return nil
+}

@@ -11,8 +11,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
 	"github.com/dil-eight/ions/internal/host"
@@ -53,6 +55,11 @@ type Options struct {
 	// TempDir is where the files of the run are kept. Empty means a new
 	// folder, removed at the end.
 	TempDir string
+	// Actions keeps the actions the steps use, Node, and what the steps
+	// keep between runs. Nil means a store in the cache folder of the
+	// user, which asks GitHub with no token.
+	Actions *action.Store
+
 	// Emit takes the events of the run.
 	Emit event.Sink
 	// Hard, when it is done, stops the run at once: also the jobs and steps
@@ -87,6 +94,11 @@ type run struct {
 	planOnly bool
 	// cancelled is set once the run is being cancelled.
 	cancelled bool
+
+	// loadedActions are the actions from GitHub that jobs have set up, by
+	// the uses key.
+	actionsMu     sync.Mutex
+	loadedActions map[string]*loaded
 }
 
 func newRun(o Options) (*run, error) {
@@ -127,7 +139,15 @@ func newRun(o Options) (*run, error) {
 		o.Event = defaultEvent(o.Workflow)
 	}
 
-	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}}
+	if o.Actions == nil {
+		dir, err := os.UserCacheDir()
+		if err != nil {
+			dir = os.TempDir()
+		}
+		o.Actions = &action.Store{Dir: filepath.Join(dir, "ions")}
+	}
+
+	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}, loadedActions: map[string]*loaded{}}
 	r.labels = hostLabels(o.goos, o.goarch, o.HostLabels)
 
 	var secretValues []string
