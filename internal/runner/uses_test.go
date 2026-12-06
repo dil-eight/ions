@@ -301,3 +301,116 @@ jobs:
 		t.Errorf("a docker step succeeded without docker: %s", r.jobs())
 	}
 }
+
+// gitRepo makes a repository in a new folder with a commit, and some
+// changes that are not committed.
+func gitRepo(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	writeFile(t, dir, ".gitignore", "ignored.txt\n")
+	writeFile(t, dir, "committed.txt", "committed\n")
+	writeFile(t, dir, "changed.txt", "old\n")
+	writeFile(t, dir, "removed.txt", "gone soon\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "first")
+	writeFile(t, dir, "changed.txt", "new\n")
+	writeFile(t, dir, "untracked.txt", "untracked\n")
+	writeFile(t, dir, "ignored.txt", "ignored\n")
+	if err := os.Remove(filepath.Join(dir, "removed.txt")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckoutFillsTheWorkspace(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test ! -e committed.txt && echo empty
+      - uses: actions/checkout@v7
+      - run: |
+          cat committed.txt changed.txt untracked.txt
+          test ! -e ignored.txt && echo no-ignored
+          test ! -e removed.txt && echo no-removed
+          git status --short
+`)
+	h.o.InPlace = false
+	gitRepo(t, h.o.Dir)
+	g := withActions(t, h, nil)
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success")
+	out := r.lines("a")
+	for _, want := range []string{"empty", "committed\nnew\nuntracked", "no-ignored", "no-removed", "M changed.txt", "D removed.txt"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+	if g.downloads.Load() != 0 {
+		t.Errorf("checkout of this repository downloaded the action")
+	}
+	// The folder of the repository itself is not touched by the steps.
+	if _, err := os.Stat(filepath.Join(h.o.Dir, ".git")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCheckoutInPlaceDoesNothing(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cat committed.txt
+`)
+	gitRepo(t, h.o.Dir)
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success")
+	if !strings.Contains(r.lines("a"), "committed") {
+		t.Errorf("log:\n%s", r.lines("a"))
+	}
+}
+
+func TestCheckoutOfAnotherRepositoryRunsTheAction(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: other/thing
+          path: elsewhere
+`)
+	h.o.InPlace = false
+	withActions(t, h, map[string]map[string]string{"actions/checkout": {"action.yml": `name: fake checkout
+inputs:
+  repository:
+    default: ''
+  path:
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "real checkout of ${{ inputs.repository }} into ${{ inputs.path }}"
+`}})
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success")
+	if !strings.Contains(r.lines("a"), "real checkout of other/thing into elsewhere") {
+		t.Errorf("log:\n%s", r.lines("a"))
+	}
+}

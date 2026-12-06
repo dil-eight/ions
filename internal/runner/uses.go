@@ -111,6 +111,11 @@ func (j *jobRun) setUp() string {
 				return event.NotSupported
 			case ref.Kind == action.Local:
 				continue
+			case isCheckout(step.Uses):
+				// Checking out the repository of the run is done here, and
+				// needs nothing from GitHub; the action is fetched only if
+				// the step asks for something else.
+				continue
 			case ref.IsWorkflow():
 				return fail("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
 			}
@@ -162,7 +167,13 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 		la = &loaded{ref: ref, dir: dir, action: a}
 	case action.Remote:
 		if la = r.remote(step.Uses); la == nil {
-			return nil, fmt.Errorf("The action %s was not set up with the job.", step.Uses)
+			if !isCheckout(step.Uses) {
+				return nil, fmt.Errorf("The action %s was not set up with the job.", step.Uses)
+			}
+			var err error
+			if la, _, err = r.loadRemote(j.in.soft, ref); err != nil {
+				return nil, err
+			}
 		}
 	default:
 		return nil, fmt.Errorf("%s is not an action ions can run.", step.Uses)
@@ -206,6 +217,11 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	fail := func(format string, args ...any) (string, *int) {
 		s.annotateError(j.in.r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
+	}
+	if s.phase == phaseMain && isCheckout(s.step.Uses) {
+		if handled, conclusion, code := s.ownCheckout(); handled {
+			return conclusion, code
+		}
 	}
 	act := s.act
 	if act == nil {
