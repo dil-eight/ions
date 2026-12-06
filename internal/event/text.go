@@ -13,9 +13,17 @@ import (
 // starts with the key of its job in brackets.
 func Text(w io.Writer) Sink {
 	var mu sync.Mutex
+	// said holds the jobs whose end was told when they were planned.
+	said := map[string]bool{}
 	return func(e Event) {
 		mu.Lock()
 		defer mu.Unlock()
+		switch {
+		case e.Kind == JobPlanned && e.Skipped:
+			said[e.Key] = true
+		case e.Kind == JobFinished && said[e.Key]:
+			return
+		}
 		for _, line := range textLines(e) {
 			fmt.Fprintln(w, line)
 		}
@@ -50,7 +58,12 @@ func textLines(e Event) []string {
 		return []string{fmt.Sprintf("[%s] started", e.Key)}
 	case JobFinished:
 		if e.DurationMS == nil {
-			return nil // said already, when it was planned
+			// It never started: stopped between being planned and its turn.
+			line := fmt.Sprintf("[%s] %s", e.Key, e.Conclusion)
+			if e.Detail != "" {
+				line += ": " + e.Detail
+			}
+			return []string{line}
 		}
 		return []string{fmt.Sprintf("[%s] %s in %s", e.Key, e.Conclusion, duration(e.DurationMS))}
 	case StepStarted:

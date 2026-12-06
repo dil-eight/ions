@@ -1,0 +1,108 @@
+# Scenarios that compare ions with GitHub where jobs fail, so a run of this
+# workflow is red on purpose. See .github/workflows/fidelity.yml.
+name: Fidelity (fails on purpose)
+on: workflow_dispatch
+permissions: {}
+jobs:
+  fail:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> before"
+      - id: broken
+        run: exit 3
+      - run: echo "=> never"
+      - if: failure()
+        run: echo "=> failure ${{ steps.broken.outcome }} ${{ steps.broken.conclusion }} ${{ job.status }}"
+      - if: always()
+        run: echo "=> always"
+      - if: success() || failure()
+        run: echo "=> either"
+      - if: ${{ !cancelled() }}
+        run: echo "=> not cancelled"
+  after_fail:
+    needs: fail
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo never
+  behind_after_fail:
+    needs: after_fail
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo never
+  always_after_fail:
+    needs: fail
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ needs.fail.result }}"
+  behind_always:
+    needs: always_after_fail
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ran behind a job that ran after a failed one"
+  on_failure:
+    needs: fail
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> on failure"
+  on_failure_far:
+    needs: after_fail
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> on failure, two jobs away"
+  report:
+    needs: [fail, after_fail]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ needs.fail.result }} ${{ needs.after_fail.result }}"
+  ff:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: test "${{ matrix.n }}" != 2
+  noff:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: test "${{ matrix.n }}" != 2
+  after_ff:
+    needs: ff
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ needs.ff.result }}"
+  step_timeout:
+    runs-on: ubuntu-latest
+    steps:
+      - id: slow
+        timeout-minutes: 0.05
+        run: sleep 120
+      - if: always()
+        run: echo "=> ${{ steps.slow.outcome }} ${{ steps.slow.conclusion }} ${{ job.status }}"
+  job_timeout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 0.05
+    steps:
+      - id: slow
+        run: sleep 120
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> always ${{ steps.slow.outcome }} ${{ job.status }}"
+      - if: cancelled()
+        run: echo "=> cancelled"
+  after_job_timeout:
+    needs: job_timeout
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ needs.job_timeout.result }}"

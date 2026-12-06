@@ -399,7 +399,8 @@ func (r *run) finishUnstarted(in *instance, conclusion, reason, detail string) {
 	in.finished = true
 	in.conclusion, in.reason, in.detail = conclusion, reason, detail
 	if !r.planOnly {
-		r.emit(event.Event{Kind: event.JobFinished, Job: in.js.job.ID, Key: in.key, Name: in.name, Conclusion: conclusion})
+		r.emit(event.Event{Kind: event.JobFinished, Job: in.js.job.ID, Key: in.key, Name: in.name,
+			Conclusion: conclusion, Reason: reason, Detail: detail})
 	}
 }
 

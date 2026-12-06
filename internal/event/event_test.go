@@ -59,6 +59,7 @@ func TestText(t *testing.T) {
 		{Kind: StepFinished, Job: "build", Key: "build", Step: 1, Conclusion: Failure, Outcome: Failure, ExitCode: &code, DurationMS: &short},
 		{Kind: StepFinished, Job: "build", Key: "build", Step: 2, Name: "After", Conclusion: Skipped, Outcome: Skipped},
 		{Kind: JobFinished, Job: "build", Key: "build", Name: "build", Conclusion: Failure, DurationMS: &ms},
+		{Kind: JobFinished, Job: "test", Key: "test[1]", Name: "test (mac)", Conclusion: Cancelled, Reason: ReasonCancelled, Detail: "another job of its matrix failed"},
 		{Kind: RunFinished, Conclusion: Failure, DurationMS: &ms},
 		{Kind: Summary, Conclusion: Failure},
 	} {
@@ -75,6 +76,7 @@ func TestText(t *testing.T) {
 [build] step 1: failure in 40ms
 [build] step 2: After: skipped
 [build] failure in 2.3s
+[test[1]] cancelled: another job of its matrix failed
 Run finished: failure in 2.3s
 `
 	if buf.String() != want {
