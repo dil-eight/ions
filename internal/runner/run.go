@@ -153,7 +153,7 @@ func (r *run) next() *instance {
 func (r *run) instanceDone(in *instance) {
 	js := in.js
 	in.finished = true
-	if in.conclusion == event.Failure && js.failFast {
+	if in.conclusion == event.Failure && !in.allowedFailure && js.failFast {
 		for _, other := range js.instances {
 			switch {
 			case other == in || other.finished:
@@ -205,15 +205,16 @@ func (r *run) summary() []event.JobSummary {
 	for _, js := range r.order {
 		for _, in := range js.instances {
 			s := event.JobSummary{
-				Job:        js.job.ID,
-				Key:        in.key,
-				Name:       in.name,
-				Conclusion: in.conclusion,
-				Reason:     in.reason,
-				Detail:     in.detail,
-				Outputs:    stringMap(in.outputs),
-				DurationMS: in.durationMS,
-				Steps:      in.steps,
+				Job:            js.job.ID,
+				Key:            in.key,
+				Name:           in.name,
+				Conclusion:     in.conclusion,
+				AllowedFailure: in.allowedFailure,
+				Reason:         in.reason,
+				Detail:         in.detail,
+				Outputs:        stringMap(in.outputs),
+				DurationMS:     in.durationMS,
+				Steps:          in.steps,
 			}
 			if in.matrix != nil {
 				s.Matrix = plain(in.matrix)

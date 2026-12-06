@@ -76,6 +76,8 @@ func (r *run) buildGitHub(eventPath string) {
 	g := expr.NewObject()
 	for _, kv := range [][2]string{
 		{"workflow", workflowName},
+		{"workflow_ref", repository + "/" + r.workflowFile() + "@" + ref},
+		{"workflow_sha", sha},
 		{"event_name", o.Event},
 		{"event_path", eventPath},
 		{"repository", repository},
@@ -109,6 +111,24 @@ func (r *run) buildGitHub(eventPath string) {
 		}
 	}
 	r.github = g
+}
+
+// workflowFile is the path of the workflow file in its repository, with
+// slashes: its path from the workspace, or from the .github folder it lies
+// in when that is elsewhere.
+func (r *run) workflowFile() string {
+	abs, err := filepath.Abs(r.w.Path)
+	if err != nil {
+		return filepath.ToSlash(r.w.Path)
+	}
+	if rel, err := filepath.Rel(r.o.Workspace, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return filepath.ToSlash(rel)
+	}
+	slashed := filepath.ToSlash(abs)
+	if i := strings.LastIndex(slashed, "/.github/"); i >= 0 {
+		return slashed[i+1:]
+	}
+	return filepath.ToSlash(r.w.Path)
 }
 
 // writePayload writes the payload of the event where GITHUB_EVENT_PATH

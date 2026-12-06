@@ -97,12 +97,16 @@ type Event struct {
 	StepID string `json:"step_id,omitempty"`
 
 	// job.finished, step.finished, run.finished
-	Conclusion  string            `json:"conclusion,omitempty"`
-	Outcome     string            `json:"outcome,omitempty"`
-	ExitCode    *int              `json:"exit_code,omitempty"`
-	Outputs     map[string]string `json:"outputs,omitempty"`
-	StepSummary string            `json:"step_summary,omitempty"`
-	DurationMS  *int64            `json:"duration_ms,omitempty"`
+	Conclusion string `json:"conclusion,omitempty"`
+	// AllowedFailure marks a job that failed with continue-on-error: its
+	// conclusion is failure, as GitHub shows it, but the run and the jobs
+	// that need it go on as after a success.
+	AllowedFailure bool              `json:"allowed_failure,omitempty"`
+	Outcome        string            `json:"outcome,omitempty"`
+	ExitCode       *int              `json:"exit_code,omitempty"`
+	Outputs        map[string]string `json:"outputs,omitempty"`
+	StepSummary    string            `json:"step_summary,omitempty"`
+	DurationMS     *int64            `json:"duration_ms,omitempty"`
 
 	// log
 	Line   string `json:"line,omitempty"`
@@ -135,16 +139,17 @@ type Unsupported struct {
 
 // JobSummary is a job in the summary at the end of the stream.
 type JobSummary struct {
-	Job        string            `json:"job"`
-	Key        string            `json:"key"`
-	Name       string            `json:"name"`
-	Matrix     any               `json:"matrix,omitempty"`
-	Conclusion string            `json:"conclusion"`
-	Reason     string            `json:"reason,omitempty"`
-	Detail     string            `json:"detail,omitempty"`
-	Outputs    map[string]string `json:"outputs,omitempty"`
-	DurationMS int64             `json:"duration_ms"`
-	Steps      []StepSummary     `json:"steps,omitempty"`
+	Job            string            `json:"job"`
+	Key            string            `json:"key"`
+	Name           string            `json:"name"`
+	Matrix         any               `json:"matrix,omitempty"`
+	Conclusion     string            `json:"conclusion"`
+	AllowedFailure bool              `json:"allowed_failure,omitempty"`
+	Reason         string            `json:"reason,omitempty"`
+	Detail         string            `json:"detail,omitempty"`
+	Outputs        map[string]string `json:"outputs,omitempty"`
+	DurationMS     int64             `json:"duration_ms"`
+	Steps          []StepSummary     `json:"steps,omitempty"`
 }
 
 // StepSummary is a step in the summary at the end of the stream.

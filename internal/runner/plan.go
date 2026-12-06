@@ -41,16 +41,21 @@ type instance struct {
 	total int
 	key   string
 	name  string
-	// matrix is nil for a job without one.
+	// matrix is nil for a job without one; label is what its name gets in
+	// brackets.
 	matrix *expr.Object
+	label  string
 	runsOn []string
 
 	started, finished bool
-	conclusion        string
-	reason, detail    string
-	outputs           *expr.Object
-	steps             []event.StepSummary
-	durationMS        int64
+	// conclusion is failure also for a job that may fail; allowedFailure
+	// tells that case apart.
+	allowedFailure bool
+	conclusion     string
+	reason, detail string
+	outputs        *expr.Object
+	steps          []event.StepSummary
+	durationMS     int64
 
 	// soft ends when the job is told to stop: the run is cancelled, its
 	// time is up, or another job of its matrix failed.
@@ -216,7 +221,7 @@ func (r *run) plan(js *jobState) {
 	js.survives, _ = job.If.Holds(cancelCtx)
 
 	// The matrix.
-	combos := []*expr.Object{nil}
+	combos := []sched.Combination{{}}
 	js.failFast, js.maxParallel = true, 1
 	if job.Strategy.Matrix != nil {
 		value, err := job.Strategy.Matrix.Eval(ctx)
@@ -249,8 +254,8 @@ func (r *run) plan(js *jobState) {
 	}
 
 	for i, combo := range combos {
-		in := &instance{r: r, js: js, index: i, total: len(combos), key: job.ID, matrix: combo}
-		if combo != nil {
+		in := &instance{r: r, js: js, index: i, total: len(combos), key: job.ID, matrix: combo.Values, label: combo.Label}
+		if in.matrix != nil {
 			in.key = fmt.Sprintf("%s[%d]", job.ID, i)
 		}
 		in.soft, in.cancel = context.WithCancel(context.Background())
@@ -259,8 +264,8 @@ func (r *run) plan(js *jobState) {
 		named := r.named(js, in)
 		in.name = r.displayName(js, in, named)
 		planned := event.Event{Kind: event.JobPlanned, Job: job.ID, Key: in.key, Name: in.name, Needs: job.Needs}
-		if combo != nil {
-			planned.Matrix = plain(combo)
+		if in.matrix != nil {
+			planned.Matrix = plain(in.matrix)
 		}
 
 		runsOn, err := job.RunsOn.Eval(&expr.Context{Named: named, Status: status})
@@ -361,8 +366,8 @@ func (r *run) staticName(js *jobState) string {
 }
 
 // displayName is the name GitHub shows for a job: its name key, or its id;
-// and for a job of a matrix whose name does not say which one it is, the
-// values of its combination in brackets.
+// and for a job of a matrix whose name holds no expression, the values of
+// the keys of its matrix in brackets.
 func (r *run) displayName(js *jobState, in *instance, named *expr.Object) string {
 	job := js.job
 	name := job.ID
@@ -375,10 +380,8 @@ func (r *run) displayName(js *jobState, in *instance, named *expr.Object) string
 			return r.mask(name)
 		}
 	}
-	if in.matrix != nil {
-		if label := sched.MatrixLabel(in.matrix); label != "" {
-			name += " (" + label + ")"
-		}
+	if in.label != "" {
+		name += " (" + in.label + ")"
 	}
 	return r.mask(name)
 }
@@ -406,12 +409,17 @@ func (r *run) finishUnstarted(in *instance, conclusion, reason, detail string) {
 
 // aggregate gives a job its result once all its jobs have finished: failure
 // if one failed, else cancelled if one was stopped, else not supported if
-// one was not run here, else skipped if none ran, else success.
+// one was not run here, else skipped if none ran, else success. A job that
+// failed and was allowed to counts as a success.
 func (r *run) aggregate(js *jobState) {
 	counts := map[string]int{}
 	for _, in := range js.instances {
 		if !in.finished {
 			return
+		}
+		if in.allowedFailure {
+			counts[event.Success]++
+			continue
 		}
 		counts[in.conclusion]++
 	}

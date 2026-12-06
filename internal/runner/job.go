@@ -26,8 +26,8 @@ type jobRun struct {
 	// env is the env context between steps: the env of the workflow and of
 	// the job, and what steps wrote to GITHUB_ENV.
 	env *expr.Object
-	// steps is the steps context.
-	steps *expr.Object
+	// steps is the steps context, and job the job context.
+	steps, job *expr.Object
 	// paths are the folders steps added to PATH, the latest first.
 	paths []string
 	// failed is set once a step has failed and was not allowed to.
@@ -81,15 +81,17 @@ func (in *instance) run() {
 		in.outputs = j.jobOutputs()
 	}
 
-	if conclusion == event.Failure && job.ContinueOnError != nil {
+	// A job that may fail still ends as a failure, as GitHub shows it; but
+	// it counts as a success for the run and for the jobs behind it.
+	if conclusion == event.Failure && job.ContinueOnError != nil && j.named != nil {
 		if v, err := job.ContinueOnError.Eval(&expr.Context{Named: j.named}); err == nil && expr.Truthy(v) {
-			conclusion = event.Success
+			in.allowedFailure = true
 		}
 	}
 	in.conclusion = conclusion
 	in.durationMS = r.o.now().Sub(start).Milliseconds()
-	r.emit(event.Event{Kind: event.JobFinished, Job: job.ID, Key: in.key, Name: in.name,
-		Conclusion: conclusion, Outputs: stringMap(in.outputs), DurationMS: &in.durationMS})
+	r.emit(event.Event{Kind: event.JobFinished, Job: job.ID, Key: in.key, Name: in.name, Conclusion: conclusion,
+		AllowedFailure: in.allowedFailure, Outputs: stringMap(in.outputs), DurationMS: &in.durationMS})
 }
 
 func minutesText(d time.Duration) string {
@@ -125,7 +127,19 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("temp", j.temp).
 		Set("tool_cache", filepath.Join(r.temp, "tool-cache")).
 		Set("environment", "self-hosted"))
-	j.named.Set("job", expr.NewObject().Set("status", event.Success))
+	github, _ := j.named.Get("github")
+	value := func(key string) string {
+		v, _ := github.(*expr.Object).Get(key)
+		return expr.ToString(v)
+	}
+	// GitHub also has check_run_id here, the id of the job in its API.
+	j.job = expr.NewObject().
+		Set("workflow_ref", value("workflow_ref")).
+		Set("workflow_sha", value("workflow_sha")).
+		Set("workflow_repository", value("repository")).
+		Set("workflow_file_path", r.workflowFile()).
+		Set("status", event.Success)
+	j.named.Set("job", j.job)
 	j.named.Set("steps", j.steps)
 
 	// The env of the workflow, then that of the job over it. Neither can
@@ -208,8 +222,8 @@ func statusText(s expr.Status) string {
 	return event.Success
 }
 
-// jobOutputs evaluates the outputs of the job. An output that holds a
-// secret is left out, as on GitHub.
+// jobOutputs evaluates the outputs of the job. An output that is empty or
+// holds a secret is left out, as on GitHub.
 func (j *jobRun) jobOutputs() *expr.Object {
 	in := j.in
 	outputs := expr.NewObject()
@@ -221,6 +235,8 @@ func (j *jobRun) jobOutputs() *expr.Object {
 			in.annotate(0, "error", fmt.Sprintf("The output '%s': %s", output.Name, in.r.mask(err.Error())))
 		case in.r.masker.Holds(text):
 			in.annotate(0, "warning", fmt.Sprintf("Skip output '%s' since it may contain secret.", output.Name))
+		case text == "":
+			// An output without a value is not there for the jobs behind.
 		default:
 			outputs.Set(output.Name, text)
 		}

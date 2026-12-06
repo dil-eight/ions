@@ -159,6 +159,7 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       text: ${{ steps.ver.outputs.text }}
       fixed: always-this
+      empty: ${{ steps.ver.outputs.nope }}
     steps:
       - id: ver
         run: |
@@ -218,6 +219,9 @@ job .`)
 	check(t, "name of a step without a name", finished[2].Name, `Run echo "$SHARED $STEP_ONLY."`)
 
 	job := r.find(event.JobFinished, "build")[0]
+	if _, has := job.Outputs["empty"]; has {
+		t.Errorf("an output without a value is there: %v", job.Outputs)
+	}
 	if job.Outputs["version"] != "1.2.3" || job.Outputs["fixed"] != "always-this" || job.Outputs["text"] != "two\nlines" {
 		t.Errorf("outputs of build = %v", job.Outputs)
 	}
@@ -341,9 +345,16 @@ jobs:
 `)
 	check(t, "steps", r.steps("steps"), "failure>success success failure")
 	check(t, "log", r.lines("steps"), "failure success success")
-	check(t, "jobs", r.jobs(), "steps=failure job=success after=success")
+	// A job that may fail ends as a failure, and counts as a success.
+	check(t, "jobs", r.jobs(), "steps=failure job=failure after=success")
 	check(t, "after log", r.lines("after"), "success")
 	check(t, "conclusion", r.conclusion, "failure")
+	if job := r.find(event.JobFinished, "job")[0]; !job.AllowedFailure {
+		t.Errorf("job.finished of job = %+v", job)
+	}
+	if steps := r.find(event.JobFinished, "steps")[0]; steps.AllowedFailure {
+		t.Errorf("job.finished of steps = %+v", steps)
+	}
 }
 
 func TestConditions(t *testing.T) {
@@ -429,7 +440,7 @@ jobs:
 	for _, e := range r.find(event.JobPlanned, "") {
 		names = append(names, e.Name)
 	}
-	check(t, "names", strings.Join(names, " | "), "test (ubuntu-latest, 20) | test (ubuntu-latest, 22, yes) | test (ubuntu-24.04, 22, yes) | Node 20 | after")
+	check(t, "names", strings.Join(names, " | "), "test (ubuntu-latest, 20) | test (ubuntu-latest, 22) | test (ubuntu-24.04, 22) | Node 20 | after")
 	planned := r.find(event.JobPlanned, "test[1]")[0]
 	if fmt.Sprintf("%s", planned.Matrix) != `{"os":"ubuntu-latest","node":22,"extra":"yes"}` || planned.Job != "test" {
 		t.Errorf("job.planned of test[1] = %+v, matrix %s", planned, planned.Matrix)
@@ -864,7 +875,8 @@ jobs:
 	h := prepare(t, src)
 	h.o.Event = ""
 	r := h.run(context.Background())
-	check(t, "defaults", r.lines("a"), "quiet\nworld 2 low false workflow_dispatch")
+	// An input with no value and no default is not there, but for a boolean.
+	check(t, "defaults", r.lines("a"), "quiet\nworld 2  false workflow_dispatch")
 
 	h = prepare(t, src)
 	h.o.Event = "workflow_dispatch"
@@ -898,7 +910,7 @@ jobs:
           test -d "$RUNNER_TEMP" && grep -c '"number": 7' "$GITHUB_EVENT_PATH"
           echo "$FROM_OUTSIDE"
       - run: echo "$GITHUB_ACTION ${{ github.action }}"
-      - run: echo "$GITHUB_ACTION"
+      - run: echo "$GITHUB_ACTION" # ${{ github.action }}
       - run: echo "${{ github.event.pull_request.title }} ${{ github.event.number }} ${{ github.repository }} ${{ github.job }} ${{ github.workspace == env.GITHUB_WORKSPACE }}"
 `)
 	payload, err := expr.ParseJSON(`{"number": 7, "pull_request": {"title": "Fix it"}}`)

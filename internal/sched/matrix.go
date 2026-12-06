@@ -12,13 +12,24 @@ import (
 // MaxCombinations is the most jobs one matrix may make.
 const MaxCombinations = 256
 
+// Combination is one job of a matrix.
+type Combination struct {
+	// Values is the matrix context of the job.
+	Values *expr.Object
+	// Label is what GitHub puts in brackets after the name of the job: the
+	// values of the keys of the matrix, without what include added to them.
+	// A combination that include made on its own is labelled by all its
+	// values.
+	Label string
+}
+
 // ExpandMatrix gives the combinations of a matrix, in the order GitHub lists
 // them: the keys with their lists multiplied out, the first key changing
 // slowest; without the combinations exclude describes; and with what include
 // adds. An include entry is added to every combination it fits without
 // changing a value of the original keys, and makes a combination of its own
 // when it fits none.
-func ExpandMatrix(matrix expr.Value) ([]*expr.Object, error) {
+func ExpandMatrix(matrix expr.Value) ([]Combination, error) {
 	m, ok := matrix.(*expr.Object)
 	if !ok {
 		return nil, fmt.Errorf("the matrix must be a mapping, and it is %s", describe(matrix))
@@ -60,7 +71,7 @@ func ExpandMatrix(matrix expr.Value) ([]*expr.Object, error) {
 		}
 	}
 
-	var combos []*expr.Object
+	var combos []Combination
 	used := make([]bool, len(include))
 	if len(keys) > 0 {
 		total := 1
@@ -105,12 +116,12 @@ func ExpandMatrix(matrix expr.Value) ([]*expr.Object, error) {
 					}
 				}
 			}
-			combos = append(combos, combo)
+			combos = append(combos, Combination{Values: combo, Label: MatrixLabel(original)})
 		}
 	}
 	for i, entry := range include {
 		if !used[i] {
-			combos = append(combos, copyOf(entry))
+			combos = append(combos, Combination{Values: copyOf(entry), Label: MatrixLabel(entry)})
 		}
 	}
 
@@ -226,8 +237,8 @@ func same(a, b expr.Value, partial bool) bool {
 	return a == b
 }
 
-// MatrixLabel is what GitHub puts in brackets after the name of a matrix
-// job: the values of its combination, without the empty ones.
+// MatrixLabel joins the values of a combination, without the empty ones,
+// the way GitHub writes them after the name of a matrix job.
 func MatrixLabel(combo *expr.Object) string {
 	var parts []string
 	var walk func(v expr.Value)

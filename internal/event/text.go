@@ -65,6 +65,9 @@ func textLines(e Event) []string {
 			}
 			return []string{line}
 		}
+		if e.AllowedFailure {
+			return []string{fmt.Sprintf("[%s] %s, which it is allowed to, in %s", e.Key, e.Conclusion, duration(e.DurationMS))}
+		}
 		return []string{fmt.Sprintf("[%s] %s in %s", e.Key, e.Conclusion, duration(e.DurationMS))}
 	case StepStarted:
 		return []string{fmt.Sprintf("[%s] step %d: %s", e.Key, e.Step, firstLine(e.Name))}

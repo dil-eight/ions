@@ -41,15 +41,30 @@ func (j *jobRun) runStep(step *workflow.Step) {
 	in, r := j.in, j.in.r
 	start := r.o.now()
 	status := j.status()
-	j.named.Set("job", expr.NewObject().Set("status", statusText(status)))
+	j.job.Set("status", statusText(status))
 
 	s := &stepRun{j: j, step: step, number: step.Index + 1, outputs: expr.NewObject()}
 
-	// The env of the step is worked out before its condition, which may
-	// read it.
+	// The env of the step is worked out before its name and its condition,
+	// which may read it.
 	env := copyObject(j.env)
 	named := copyObject(j.named)
 	named.Set("env", env)
+	github := expr.NewObject()
+	if g, ok := named.Get("github"); ok {
+		github = copyObject(g.(*expr.Object))
+	}
+	named.Set("github", github)
+	s.ctx = &expr.Context{Named: named, Status: status, Workspace: r.o.Workspace}
+	envErr := addEnv(env, step.Env, s.ctx)
+
+	// GitHub works the name out before the step has its github.action.
+	script, scriptErr := "", error(nil)
+	if step.Run != nil {
+		script, scriptErr = step.Run.Text(s.ctx)
+	}
+	s.name = s.displayName(script, scriptErr)
+
 	// github.action is the id of the step; a run step without one is __run,
 	// and the next ones __run_2, __run_3.
 	s.action = step.ID
@@ -60,17 +75,10 @@ func (j *jobRun) runStep(step *workflow.Step) {
 			s.action += "_" + strconv.Itoa(j.actions)
 		}
 	}
-	if g, ok := named.Get("github"); ok {
-		named.Set("github", copyObject(g.(*expr.Object)).Set("action", s.action))
-	}
-	s.ctx = &expr.Context{Named: named, Status: status, Workspace: r.o.Workspace}
-	envErr := addEnv(env, step.Env, s.ctx)
-
-	script, scriptErr := "", error(nil)
-	if step.Run != nil {
+	github.Set("action", s.action)
+	if step.Run != nil && readsGitHub(step.Run) {
 		script, scriptErr = step.Run.Text(s.ctx)
 	}
-	s.name = s.displayName(script, scriptErr)
 
 	outcome, exitCode := "", (*int)(nil)
 	holds, err := step.If.Holds(s.ctx)
@@ -115,6 +123,17 @@ func (j *jobRun) runStep(step *workflow.Step) {
 			Set("outcome", outcome).
 			Set("conclusion", conclusion))
 	}
+}
+
+// readsGitHub reports whether a value reads the github context.
+func readsGitHub(n *workflow.Node) bool {
+	found := false
+	n.Templates(func(n *workflow.Node) {
+		for _, name := range n.Template.NamedValues() {
+			found = found || strings.EqualFold(name, "github")
+		}
+	})
+	return found
 }
 
 // displayName is the name GitHub shows for a step: its name key, or "Run"

@@ -19,9 +19,31 @@ func expand(t *testing.T, matrix string) []string {
 	}
 	var out []string
 	for _, c := range combos {
-		out = append(out, strings.NewReplacer(" ", "", "\n", "").Replace(expr.ToJSON(c)))
+		out = append(out, strings.NewReplacer(" ", "", "\n", "").Replace(expr.ToJSON(c.Values)))
 	}
 	return out
+}
+
+func TestCombinationLabels(t *testing.T) {
+	// What GitHub showed for this matrix in the run recorded in
+	// internal/fidelity/testdata/fidelity.json.
+	v, err := expr.ParseJSON(`{"os": ["linux", "mac"], "v": [1.1, 2],
+		"exclude": [{"os": "mac", "v": 2}],
+		"include": [{"os": "linux", "extra": "yes"}, {"os": "win", "v": 3}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	combos, err := ExpandMatrix(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var labels []string
+	for _, c := range combos {
+		labels = append(labels, c.Label)
+	}
+	if got := strings.Join(labels, " | "); got != "linux, 1.1 | linux, 2 | mac, 1.1 | win, 3" {
+		t.Errorf("labels = %s", got)
+	}
 }
 
 func TestExpandMatrix(t *testing.T) {

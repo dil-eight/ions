@@ -203,57 +203,58 @@ func objectOf(m map[string]string) *expr.Object {
 	return o
 }
 
-// readInputs fills the inputs context from the inputs of workflow_dispatch:
-// what was given, else the default, in the type the input declares.
+// readInputs fills the inputs context from the inputs of workflow_dispatch,
+// the way GitHub does for a run started without a form: what was given,
+// else the default, as text; a boolean as a boolean, and false when there is
+// neither; and no key at all for any other input with neither.
 func (r *run) readInputs() error {
 	r.inputs = expr.NewObject()
 	known := map[string]bool{}
 	for _, in := range r.w.Inputs {
 		known[in.Name] = true
-		given, ok := r.o.Inputs[in.Name]
-		var value expr.Value
-		switch {
-		case ok:
-			value = given
-		case in.Default != nil:
-			value = in.Default.Literal
+		given, has := r.o.Inputs[in.Name]
+		var value expr.Value = given
+		if !has && in.Default != nil {
+			value, has = in.Default.Literal, true
+		}
+		if in.Required && !has && r.o.Event == "workflow_dispatch" {
+			return fmt.Errorf("the input '%s' is required", in.Name)
 		}
 		switch in.Type {
 		case "boolean":
-			switch v := value.(type) {
-			case nil:
+			if !has {
 				value = false
+			}
+			switch v := value.(type) {
+			case bool:
 			case string:
 				b, err := strconv.ParseBool(v)
 				if err != nil {
 					return fmt.Errorf("the input '%s' is a boolean, and '%s' is not one", in.Name, v)
 				}
 				value = b
+			default:
+				value = expr.Truthy(value)
 			}
+			has = true
 		case "number":
-			if s, isText := value.(string); isText {
-				f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-				if err != nil {
-					return fmt.Errorf("the input '%s' is a number, and '%s' is not one", in.Name, s)
-				}
-				value = f
+			text := expr.ToString(value)
+			if _, err := strconv.ParseFloat(strings.TrimSpace(text), 64); has && err != nil {
+				return fmt.Errorf("the input '%s' is a number, and '%s' is not one", in.Name, text)
 			}
+			value = text
 		case "choice":
-			s := expr.ToString(value)
-			if value == nil && len(in.Options) > 0 {
-				s = in.Options[0]
+			text := expr.ToString(value)
+			if has && len(in.Options) > 0 && !containsString(in.Options, text) {
+				return fmt.Errorf("the input '%s' must be one of %s, and it is '%s'", in.Name, strings.Join(in.Options, ", "), text)
 			}
-			if ok && len(in.Options) > 0 && !containsString(in.Options, s) {
-				return fmt.Errorf("the input '%s' must be one of %s, and it is '%s'", in.Name, strings.Join(in.Options, ", "), s)
-			}
-			value = s
+			value = text
 		default:
 			value = expr.ToString(value)
 		}
-		if in.Required && !ok && in.Default == nil && r.o.Event == "workflow_dispatch" {
-			return fmt.Errorf("the input '%s' is required", in.Name)
+		if has {
+			r.inputs.Set(in.Name, value)
 		}
-		r.inputs.Set(in.Name, value)
 	}
 	for name := range r.o.Inputs {
 		if !known[name] {
