@@ -46,6 +46,8 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	return w, nil
 }
 
+var leadingZeros = regexp.MustCompile(`^[-+]?0[0-9]+$`)
+
 var yamlLine = regexp.MustCompile(`^yaml: line (\d+): `)
 
 // yamlProblem takes the line out of an error of the YAML reader.
@@ -178,6 +180,12 @@ func literal(y *yaml.Node) expr.Value {
 			return v
 		}
 	case "!!int":
+		// GitHub reads a number with zeros in front as decimal: 010 is ten.
+		if leadingZeros.MatchString(y.Value) {
+			if f, err := strconv.ParseFloat(y.Value, 64); err == nil {
+				return f
+			}
+		}
 		var i int64
 		if y.Decode(&i) == nil {
 			return float64(i)
