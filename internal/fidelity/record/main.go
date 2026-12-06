@@ -103,7 +103,8 @@ func record(repo, ref, workflow, id, outDir string) error {
 		}
 		if len(job.Steps) > 0 {
 			// The log of one job: every line is a time and the text.
-			log, err := gh("api", fmt.Sprintf("repos/%s/actions/jobs/%d/logs", repo, job.DatabaseID))
+			// The log holds colour codes, which gh prints only when told to.
+			log, err := gh("api", "--allow-escape-sequences", fmt.Sprintf("repos/%s/actions/jobs/%d/logs", repo, job.DatabaseID))
 			if err != nil {
 				return fmt.Errorf("the log of the job %s: %v", job.Name, err)
 			}

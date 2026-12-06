@@ -1,0 +1,133 @@
+package fidelity
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/runner"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// TestAgainstGitHub runs every recorded scenario with ions and compares the
+// result with what GitHub did.
+func TestAgainstGitHub(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("steps do not run on Windows yet")
+	}
+	files, err := filepath.Glob(filepath.Join("testdata", "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no recordings: %v", err)
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rec Recording
+		if err := json.Unmarshal(data, &rec); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		t.Run(rec.Workflow, func(t *testing.T) {
+			t.Parallel()
+			compare(t, rec)
+		})
+	}
+}
+
+func compare(t *testing.T, rec Recording) {
+	w, err := workflow.Load(filepath.Join("..", "..", ".github", "workflows", rec.Workflow))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	jobs := map[string]*Job{} // by key
+	var order []string
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	conclusion, err := runner.Run(ctx, runner.Options{
+		Workflow:   w,
+		Workspace:  t.TempDir(),
+		Event:      "workflow_dispatch",
+		HostLabels: []string{"ubuntu-latest"},
+		GitHub:     map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000"},
+		Emit: func(e event.Event) {
+			mu.Lock()
+			defer mu.Unlock()
+			switch e.Kind {
+			case event.JobPlanned:
+				jobs[e.Key] = &Job{Name: e.Name}
+				order = append(order, e.Key)
+			case event.JobFinished:
+				jobs[e.Key].Conclusion = e.Conclusion
+			case event.StepFinished:
+				jobs[e.Key].Steps = append(jobs[e.Key].Steps, Step{Name: e.Name, Conclusion: e.Conclusion})
+			case event.Log:
+				if strings.HasPrefix(e.Line, Marker) && !e.Debug && e.Group == "" {
+					jobs[e.Key].Lines = append(jobs[e.Key].Lines, strings.TrimPrefix(e.Line, Marker))
+				}
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conclusion != rec.Conclusion {
+		t.Errorf("the run: %s, and on GitHub %s", conclusion, rec.Conclusion)
+	}
+
+	var ours []Job
+	for _, key := range order {
+		ours = append(ours, *jobs[key])
+	}
+	sort.SliceStable(ours, func(a, b int) bool { return ours[a].Name < ours[b].Name })
+
+	names := func(list []Job) string {
+		var out []string
+		for _, j := range list {
+			out = append(out, j.Name)
+		}
+		return strings.Join(out, " | ")
+	}
+	if names(ours) != names(rec.Jobs) {
+		t.Fatalf("the jobs:\n  %s\non GitHub:\n  %s", names(ours), names(rec.Jobs))
+	}
+	for i, theirs := range rec.Jobs {
+		mine := ours[i]
+		if mine.Conclusion != theirs.Conclusion {
+			t.Errorf("%s: %s, and on GitHub %s", mine.Name, mine.Conclusion, theirs.Conclusion)
+		}
+		steps := func(list []Step) string {
+			var out []string
+			for _, s := range list {
+				out = append(out, fmt.Sprintf("%s: %s", s.Conclusion, s.Name))
+			}
+			return strings.Join(out, "\n    ")
+		}
+		if steps(mine.Steps) != steps(theirs.Steps) {
+			t.Errorf("%s: the steps:\n    %s\n  on GitHub:\n    %s", mine.Name, steps(mine.Steps), steps(theirs.Steps))
+		}
+		for n := 0; n < len(mine.Lines) || n < len(theirs.Lines); n++ {
+			a, b := "(no line)", "(no line)"
+			if n < len(mine.Lines) {
+				a = mine.Lines[n]
+			}
+			if n < len(theirs.Lines) {
+				b = theirs.Lines[n]
+			}
+			if a != b {
+				t.Errorf("%s: line %d:\n    %s\n  on GitHub:\n    %s", mine.Name, n+1, a, b)
+			}
+		}
+	}
+}
