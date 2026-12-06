@@ -38,6 +38,9 @@ type actionRun struct {
 	registered  bool
 	// image is the image built from the Dockerfile of the action.
 	image string
+	// shortcut is set for a checkout of the repository of the run that ions
+	// did itself: its post does nothing.
+	shortcut bool
 }
 
 // contextNameOf gives the github.action of a step that uses an action and has
@@ -241,6 +244,9 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 			return conclusion, code
 		}
 	}
+	if s.act != nil && s.act.shortcut {
+		return event.Success, nil
+	}
 	act := s.act
 	if act == nil {
 		var err error
@@ -258,6 +264,12 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	inputs, err := s.inputs(la)
 	if err != nil {
 		return fail("%v", err)
+	}
+	if s.phase == phaseMain && la.ref.Kind == action.Local && !act.registered &&
+		(runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != "") {
+		// The repository is not there when the job is set up, so the pre of
+		// a local action cannot run; GitHub says so.
+		j.in.annotate(s.number, "warning", "`pre` execution is not supported for local action from '"+s.step.Uses+"'")
 	}
 	switch {
 	case runs.IsNode():
@@ -318,7 +330,6 @@ func (s *stepRun) inputs(la *loaded) (*expr.Object, error) {
 			valid = append(valid, in.Name)
 		}
 		if len(unexpected) > 0 {
-			sort.Strings(valid)
 			s.j.in.annotate(s.number, "warning", fmt.Sprintf("Unexpected input(s) '%s', valid inputs are ['%s']",
 				strings.Join(unexpected, "', '"), strings.Join(valid, "', '")))
 		}

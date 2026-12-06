@@ -95,6 +95,8 @@ func (r Ref) ContextName() string {
 		return "__" + r.Owner + "_" + r.Repo
 	case Docker:
 		return "__docker_" + sanitize(r.Image)
+	case Local:
+		return "__self"
 	}
 	return "__run"
 }

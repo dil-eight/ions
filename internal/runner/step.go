@@ -142,6 +142,10 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	// github.action is the id of the step; a step without one is __run, then
 	// __run_2, __run_3, or a name made of the action it uses.
 	switch {
+	case s.outer != nil:
+		// The steps of a composite action all have the name of the step that
+		// uses it.
+		s.action = s.outer.action
 	case act != nil && act.contextName != "":
 		s.action = act.contextName
 	case step.ID != "":

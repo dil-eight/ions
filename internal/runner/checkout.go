@@ -13,6 +13,7 @@ import (
 	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/workflow"
 )
 
 // isCheckout reports whether a uses value names actions/checkout, whatever
@@ -66,6 +67,7 @@ func (s *stepRun) ownCheckout() (handled bool, conclusion string, exitCode *int)
 
 	if r.o.InPlace {
 		s.output("The steps run in " + j.workspace + ", so there is nothing to check out.")
+		s.registerCheckoutPost()
 		return true, event.Success, nil
 	}
 	s.output("Syncing repository: " + repository)
@@ -74,7 +76,21 @@ func (s *stepRun) ownCheckout() (handled bool, conclusion string, exitCode *int)
 		s.annotateError(r.mask(err.Error()))
 		return true, event.Failure, nil
 	}
+	s.registerCheckoutPost()
 	return true, event.Success, nil
+}
+
+// registerCheckoutPost gives the step the post that the real checkout has,
+// which does nothing here: the steps of a job are the same as on GitHub.
+func (s *stepRun) registerCheckoutPost() {
+	always, _ := expr.ParseCondition("always()")
+	ref, _ := action.ParseRef(s.step.Uses)
+	act := &actionRun{
+		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, registered: true, shortcut: true,
+		loaded: &loaded{ref: ref, action: &workflow.Action{Runs: workflow.ActionRuns{Using: "node20", Post: "post", PreIf: always, PostIf: always}}},
+	}
+	s.j.acts[s.step] = act
+	s.j.posts = append(s.j.posts, act)
 }
 
 // fillWorkspace puts the repository in src into the folder dst: a clone of

@@ -87,9 +87,17 @@ func compare(t *testing.T, rec Recording) {
 		t.Errorf("the run: %s, and on GitHub %s", conclusion, rec.Conclusion)
 	}
 
+	// GitHub does not list a job that calls a reusable workflow, only the
+	// jobs of that workflow.
 	var ours []Job
 	for _, key := range order {
-		ours = append(ours, *jobs[key])
+		calls := false
+		for _, other := range order {
+			calls = calls || strings.HasPrefix(other, key+"/")
+		}
+		if !calls {
+			ours = append(ours, *jobs[key])
+		}
 	}
 	sort.SliceStable(ours, func(a, b int) bool { return ours[a].Name < ours[b].Name })
 
