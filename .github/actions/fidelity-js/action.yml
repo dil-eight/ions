@@ -1,0 +1,17 @@
+name: Fidelity JavaScript
+description: A JavaScript action with pre and post for the scenarios that compare ions with GitHub.
+inputs:
+  word:
+    description: A word to say.
+    default: main
+  unused:
+    description: An input nobody gives.
+    default: dflt
+outputs:
+  result:
+    description: What main made.
+runs:
+  using: node20
+  pre: pre.js
+  main: main.js
+  post: post.js

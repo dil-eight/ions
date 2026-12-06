@@ -1,0 +1,32 @@
+# Called by fidelity-actions.yml; it is not recorded on its own.
+name: Fidelity callee
+on:
+  workflow_call:
+    inputs:
+      who:
+        type: string
+        default: callee
+      n:
+        type: number
+        default: 1
+      flag:
+        type: boolean
+        default: false
+    outputs:
+      result:
+        value: ${{ jobs.inner.outputs.result }}
+jobs:
+  inner:
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.s.outputs.result }}
+    steps:
+      - id: s
+        run: |
+          echo "=> callee who=${{ inputs.who }} n=${{ inputs.n }} flag=${{ inputs.flag }} event=${{ github.event_name }} workflow=${{ github.workflow }}"
+          echo "result=from-callee-${{ inputs.who }}" >> "$GITHUB_OUTPUT"
+  second:
+    needs: inner
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> second needs=${{ needs.inner.outputs.result }} result=${{ needs.inner.result }}"

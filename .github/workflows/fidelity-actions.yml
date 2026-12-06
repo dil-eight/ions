@@ -1,0 +1,44 @@
+# Scenarios with actions and reusable workflows that compare ions with GitHub.
+# See fidelity.yml and docs/differences.md.
+name: Fidelity actions
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  composite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        uses: ./.github/actions/fidelity-composite
+        with:
+          who: ions
+      - uses: ./.github/actions/fidelity-composite
+      - run: |
+          echo "=> outputs said=${{ steps.a.outputs.said }} fromenv=${{ steps.a.outputs.fromenv }} env=$COMPOSITE_ENV"
+          echo "=> action=${{ github.action }}"
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> before"
+      - uses: actions/checkout@v4
+      - id: j
+        uses: ./.github/actions/fidelity-js
+        with:
+          word: custom
+          nope: ignored
+      - run: echo "=> result=${{ steps.j.outputs.result }}"
+
+  call:
+    uses: ./.github/workflows/fidelity-callee.yml
+    with:
+      who: ions
+      n: 5
+      flag: true
+
+  after:
+    needs: call
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after result=${{ needs.call.outputs.result }} call=${{ needs.call.result }}"

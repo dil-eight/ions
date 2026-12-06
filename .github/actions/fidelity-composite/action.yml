@@ -1,0 +1,36 @@
+name: Fidelity composite
+description: A composite action for the scenarios that compare ions with GitHub.
+inputs:
+  who:
+    description: Whom to greet.
+    default: world
+  num:
+    description: A number, as text.
+    default: '7'
+outputs:
+  said:
+    description: What was said.
+    value: ${{ steps.say.outputs.said }}
+  fromenv:
+    description: What an earlier step put in the environment.
+    value: ${{ steps.readenv.outputs.val }}
+runs:
+  using: composite
+  steps:
+    - id: say
+      shell: bash
+      run: |
+        echo "=> composite who=${{ inputs.who }} num=${{ inputs.num }}"
+        echo "said=hello ${{ inputs.who }}" >> "$GITHUB_OUTPUT"
+        echo "COMPOSITE_ENV=set-in-composite" >> "$GITHUB_ENV"
+        echo "=> action=${{ github.action }} GITHUB_ACTION=$GITHUB_ACTION path-set=$([ -n "$GITHUB_ACTION_PATH" ] && echo yes || echo no)"
+    - id: readenv
+      shell: bash
+      run: |
+        echo "=> env=$COMPOSITE_ENV said=${{ steps.say.outputs.said }}"
+        echo "val=$COMPOSITE_ENV" >> "$GITHUB_OUTPUT"
+    - shell: bash
+      if: inputs.who == 'skipme'
+      run: echo "=> never"
+    - shell: bash
+      run: echo "=> unnamed action=${{ github.action }} name=${{ github.job }}"

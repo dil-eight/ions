@@ -52,8 +52,10 @@ func compare(t *testing.T, rec Recording) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
-		Workflow:   w,
-		Dir:        t.TempDir(),
+		Workflow: w,
+		// The repository itself: the scenarios use its actions and its
+		// reusable workflow, after a checkout.
+		Dir:        filepath.Join("..", ".."),
 		Event:      "workflow_dispatch",
 		HostLabels: []string{"ubuntu-latest"},
 		// The scenarios hold timeouts of a minute, which is as short as
