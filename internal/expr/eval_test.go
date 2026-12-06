@@ -214,7 +214,7 @@ func TestEval(t *testing.T) {
 		{"join('single', '-')", `"single"`},
 		{"join(github.event, '-')", `""`},
 		{"join(fromJSON('[]'))", `""`},
-		{"join(fromJSON('[[1], \"a\"]'), '+')", `"+a"`},
+		{"join(fromJSON('[[1], \"a\"]'), '+')", `"Array+a"`},
 		{"join(list, list)", `"one,Two,3,true,"`},
 
 		// toJSON and fromJSON

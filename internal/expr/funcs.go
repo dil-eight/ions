@@ -130,9 +130,9 @@ func fnJoin(_ *Context, args []Value) (Value, error) {
 		if i > 0 {
 			b.WriteString(sep)
 		}
-		if isPrimitive(item) {
-			b.WriteString(ToString(item))
-		}
+		// An array or an object in the list is written as its kind, which
+		// is what GitHub does.
+		b.WriteString(ToString(item))
 	}
 	return b.String(), nil
 }
