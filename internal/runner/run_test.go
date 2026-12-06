@@ -39,7 +39,8 @@ func prepare(t *testing.T, src string) *harness {
 	h := &harness{t: t}
 	h.o = Options{
 		Workflow:       w,
-		Workspace:      t.TempDir(),
+		Dir:            t.TempDir(),
+		InPlace:        true,
 		Event:          "push",
 		GitHub:         map[string]string{"repository": "octo/demo", "sha": "abc123", "ref": "refs/heads/main"},
 		goos:           "linux",
@@ -699,8 +700,8 @@ jobs:
       - run: echo "$0" | grep -c '\.sh$'
 `)
 	// The steps see the workspace by its real path.
-	h.o.Workspace, _ = filepath.EvalSymlinks(h.o.Workspace)
-	sub := filepath.Join(h.o.Workspace, "sub")
+	h.o.Dir, _ = filepath.EvalSymlinks(h.o.Dir)
+	sub := filepath.Join(h.o.Dir, "sub")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -711,7 +712,7 @@ jobs:
 	check(t, "steps", r.steps("a"), "success failure>success success success failure>success failure>success")
 	check(t, "log", r.lines("a"), "sub\na pipe may fail without a shell key\nmarker\n+ cat marker.txt\nmarker")
 	notes := r.annotations("a")
-	for _, want := range []string{"invalid shell 'fish'", "The working directory '" + filepath.Join(h.o.Workspace, "nowhere") + "' does not exist."} {
+	for _, want := range []string{"invalid shell 'fish'", "The working directory '" + filepath.Join(h.o.Dir, "nowhere") + "' does not exist."} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("annotations do not mention %q:\n%s", want, notes)
 		}
@@ -1097,11 +1098,43 @@ jobs:
 
 func TestRunCannotStart(t *testing.T) {
 	h := prepare(t, "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: echo\n")
-	h.o.Workspace = filepath.Join(h.o.Workspace, "missing")
+	h.o.Dir = filepath.Join(h.o.Dir, "missing")
 	if _, err := Run(context.Background(), h.o); err == nil {
 		t.Error("a workspace that is not there: no error")
 	}
 	if _, err := Run(context.Background(), Options{}); err == nil {
 		t.Error("no workflow: no error")
+	}
+}
+
+func TestEveryJobHasItsOwnWorkspace(t *testing.T) {
+	h := prepare(t, `
+on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ls -A | wc -l | tr -d ' '
+          echo made > made-by-a
+          basename "$PWD"
+      - run: test "$(cat "${{ github.workspace }}/made-by-a")" = made && echo same folder in the next step
+  b:
+    needs: a
+    runs-on: ubuntu-latest
+    steps:
+      - run: test ! -e made-by-a && echo not here
+`)
+	h.o.InPlace = false
+	if err := os.WriteFile(filepath.Join(h.o.Dir, "in-the-repository"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success b=success")
+	// The workspace starts empty and is named after the repository.
+	check(t, "a", r.lines("a"), "0\ndemo\nsame folder in the next step")
+	check(t, "b", r.lines("b"), "not here")
+	if _, err := os.Stat(filepath.Join(h.o.Dir, "made-by-a")); err == nil {
+		t.Error("a step wrote to the folder of the repository")
 	}
 }

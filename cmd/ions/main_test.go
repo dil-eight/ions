@@ -56,7 +56,7 @@ func TestRunText(t *testing.T) {
 	})
 	t.Setenv("FROM_ENV", "from-env")
 	code, out, errOut := ions(t, "run", filepath.Join(dir, "ci.yml"),
-		"--workspace", dir, "--job", "hello", "--event", "workflow_dispatch",
+		"--dir", dir, "--job", "hello", "--event", "workflow_dispatch",
 		"--event-file", filepath.Join(dir, "event.json"),
 		"--input", "who=ions", "--github", "repository=octo/demo",
 		"--secrets-file", filepath.Join(dir, "secrets.json"), "--secret", "TOKEN=from-flag", "--secret", "FROM_ENV",
@@ -86,7 +86,7 @@ func TestRunJSONAndExitCodes(t *testing.T) {
 		"fail.yml": "on: push\njobs:\n  a:\n    runs-on: self-hosted\n    steps:\n      - run: exit 1\n",
 	})
 	// The flags may come before the file.
-	code, out, _ := ions(t, "run", "--events", "json", "--workspace", dir, filepath.Join(dir, "ci.yml"))
+	code, out, _ := ions(t, "run", "--events", "json", "--dir", dir, filepath.Join(dir, "ci.yml"))
 	if code != exitIncomplete {
 		t.Errorf("exit code %d, want %d", code, exitIncomplete)
 	}
@@ -113,14 +113,14 @@ func TestRunJSONAndExitCodes(t *testing.T) {
 		t.Errorf("kinds = %v", kinds)
 	}
 
-	if code, _, _ := ions(t, "run", filepath.Join(dir, "fail.yml"), "--workspace", dir); code != exitFailure {
+	if code, _, _ := ions(t, "run", filepath.Join(dir, "fail.yml"), "--dir", dir); code != exitFailure {
 		t.Errorf("a failed run: exit code %d", code)
 	}
 }
 
 func TestPlanCommand(t *testing.T) {
 	dir := write(t, map[string]string{"ci.yml": demo})
-	code, out, errOut := ions(t, "plan", filepath.Join(dir, "ci.yml"), "--workspace", dir)
+	code, out, errOut := ions(t, "plan", filepath.Join(dir, "ci.yml"), "--dir", dir)
 	if code != exitSuccess {
 		t.Fatalf("exit code %d: %s", code, errOut)
 	}
@@ -153,8 +153,8 @@ func TestUsageErrors(t *testing.T) {
 		{[]string{"run", ci, "--secrets-file", filepath.Join(dir, "missing.json")}, "missing.json"},
 		{[]string{"run", filepath.Join(dir, "missing.yml")}, "missing.yml"},
 		{[]string{"run", filepath.Join(dir, "bad.yml")}, "bad.yml:3:3: Required property is missing: runs-on"},
-		{[]string{"run", ci, "--workspace", dir, "--job", "nope"}, "the workflow has no job 'nope'"},
-		{[]string{"run", ci, "--workspace", dir, "--input", "nope=1"}, "the workflow has no input 'nope'"},
+		{[]string{"run", ci, "--dir", dir, "--job", "nope"}, "the workflow has no job 'nope'"},
+		{[]string{"run", ci, "--dir", dir, "--input", "nope=1"}, "the workflow has no input 'nope'"},
 	}
 	for _, c := range cases {
 		code, _, errOut := ions(t, c.args...)

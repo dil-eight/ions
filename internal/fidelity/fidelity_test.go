@@ -53,7 +53,7 @@ func compare(t *testing.T, rec Recording) {
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:   w,
-		Workspace:  t.TempDir(),
+		Dir:        t.TempDir(),
 		Event:      "workflow_dispatch",
 		HostLabels: []string{"ubuntu-latest"},
 		// The scenarios hold timeouts of a minute, which is as short as

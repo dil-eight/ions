@@ -36,7 +36,10 @@ Usage:
   ions version
 
 Flags:
-  --workspace DIR        the folder of the repository (default: the current folder)
+  --dir DIR              the folder of the repository (default: the current folder)
+  --in-place             run the steps in that folder itself. Without it every job
+                         gets an empty folder of its own, as on GitHub, which a
+                         checkout step fills from the repository
   --event NAME           the event that starts the run (default: the only event of the
                          workflow, or push)
   --event-file FILE      the payload of the event, as JSON: github.event
@@ -50,8 +53,7 @@ Flags:
   --github KEY=VALUE     a value of the github context, such as repository, ref, sha,
                          actor, head_ref, base_ref; may be repeated
   --host-labels A,B      runner labels this machine answers to besides its own
-  --parallel N           how many jobs may run at the same time (default 1: the jobs
-                         share one workspace)
+  --parallel N           how many jobs may run at the same time (default 1)
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
   --temp DIR             keep the files of the run in this folder
@@ -107,7 +109,8 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ions "+command, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var (
-		workspace   = fs.String("workspace", ".", "")
+		dir         = fs.String("dir", ".", "")
+		inPlace     = fs.Bool("in-place", false, "")
 		eventName   = fs.String("event", "", "")
 		eventFile   = fs.String("event-file", "", "")
 		secretsFile = fs.String("secrets-file", "", "")
@@ -146,15 +149,16 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	o := runner.Options{
-		Workspace: *workspace,
-		Event:     *eventName,
-		Jobs:      jobs,
-		Parallel:  *parallel,
-		TempDir:   *temp,
-		Inputs:    map[string]string{},
-		Secrets:   map[string]string{},
-		Vars:      map[string]string{},
-		GitHub:    map[string]string{},
+		Dir:      *dir,
+		InPlace:  *inPlace,
+		Event:    *eventName,
+		Jobs:     jobs,
+		Parallel: *parallel,
+		TempDir:  *temp,
+		Inputs:   map[string]string{},
+		Secrets:  map[string]string{},
+		Vars:     map[string]string{},
+		GitHub:   map[string]string{},
 	}
 	for _, label := range strings.Split(*hostLabels, ",") {
 		if label = strings.TrimSpace(label); label != "" {

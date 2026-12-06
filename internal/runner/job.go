@@ -33,6 +33,8 @@ type jobRun struct {
 	paths []string
 	// failed is set once a step has failed and was not allowed to.
 	failed bool
+	// workspace is the folder the steps run in: github.workspace.
+	workspace string
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
 	// GITHUB_ENV and the like are written.
 	temp, files string
@@ -114,7 +116,13 @@ func (in *instance) prepare(j *jobRun) string {
 
 	base := filepath.Join(r.temp, unsafeInPath.ReplaceAllString(in.key, "_"))
 	j.temp, j.files = filepath.Join(base, "temp"), filepath.Join(base, "files")
-	for _, dir := range []string{j.temp, j.files, filepath.Join(r.temp, "tool-cache")} {
+	j.workspace = r.o.Dir
+	if !r.o.InPlace {
+		// As on GitHub, where it is work/<name>/<name>: tools take the name
+		// of the folder for the name of the project.
+		j.workspace = filepath.Join(base, "work", r.repositoryName())
+	}
+	for _, dir := range []string{j.workspace, j.temp, j.files, filepath.Join(r.temp, "tool-cache")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fail("%v", err)
 		}
@@ -128,9 +136,14 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("temp", j.temp).
 		Set("tool_cache", filepath.Join(r.temp, "tool-cache")).
 		Set("environment", "self-hosted"))
-	github, _ := j.named.Get("github")
+	github := expr.NewObject()
+	if g, ok := j.named.Get("github"); ok {
+		github = copyObject(g.(*expr.Object))
+	}
+	github.Set("workspace", j.workspace)
+	j.named.Set("github", github)
 	value := func(key string) string {
-		v, _ := github.(*expr.Object).Get(key)
+		v, _ := github.Get(key)
 		return expr.ToString(v)
 	}
 	// GitHub also has check_run_id here, the id of the job in its API.
@@ -245,7 +258,7 @@ func statusText(s expr.Status) string {
 func (j *jobRun) jobOutputs() *expr.Object {
 	in := j.in
 	outputs := expr.NewObject()
-	ctx := &expr.Context{Named: j.named, Status: j.status(), Workspace: in.r.o.Workspace}
+	ctx := &expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace}
 	for _, output := range in.js.job.Outputs {
 		text, err := output.Value.Text(ctx)
 		switch {

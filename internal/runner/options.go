@@ -22,8 +22,14 @@ import (
 // Options say what to run and with what.
 type Options struct {
 	Workflow *workflow.Workflow
-	// Workspace is the folder of the repository the steps run in.
-	Workspace string
+	// Dir is the folder of the repository the run is for. It is read: what
+	// the workflow is, what git says about it, and what a checkout step
+	// puts into the workspace of a job.
+	Dir string
+	// InPlace makes Dir itself the workspace of every job, so the steps
+	// write to it, and a checkout of the repository does nothing. Without
+	// it every job gets an empty folder of its own, as on GitHub.
+	InPlace bool
 	// Event is the name of the event that starts the run, such as push.
 	Event string
 	// Payload is the payload of the event: github.event.
@@ -105,18 +111,18 @@ func newRun(o Options) (*run, error) {
 	if o.Hard == nil {
 		o.Hard = context.Background()
 	}
-	workspace, err := filepath.Abs(o.Workspace)
+	workspace, err := filepath.Abs(o.Dir)
 	if err != nil {
 		return nil, err
 	}
 	if info, err := os.Stat(workspace); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("the workspace %s is not a folder", workspace)
+		return nil, fmt.Errorf("%s is not a folder", workspace)
 	}
-	// A workspace behind a link is named by its real path, as a step sees it.
+	// A folder behind a link is named by its real path, as a step sees it.
 	if real, err := filepath.EvalSymlinks(workspace); err == nil {
 		workspace = real
 	}
-	o.Workspace = workspace
+	o.Dir = workspace
 	if o.Event == "" {
 		o.Event = defaultEvent(o.Workflow)
 	}

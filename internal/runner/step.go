@@ -56,7 +56,7 @@ func (j *jobRun) runStep(step *workflow.Step) {
 		github = copyObject(g.(*expr.Object))
 	}
 	named.Set("github", github)
-	s.ctx = &expr.Context{Named: named, Status: status, Workspace: r.o.Workspace}
+	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace}
 	envErr := addEnv(env, step.Env, s.ctx)
 
 	// GitHub works the name out before the step has its github.action.
@@ -198,7 +198,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 		return fail("The working directory of the step: %v", err)
 	}
 	if !filepath.IsAbs(dir) {
-		dir = filepath.Join(r.o.Workspace, dir)
+		dir = filepath.Join(j.workspace, dir)
 	}
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fail("The working directory '%s' does not exist.", dir)

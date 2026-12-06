@@ -23,20 +23,20 @@ func (r *run) buildGitHub(eventPath string) {
 
 	repository := get("repository", "")
 	if repository == "" {
-		repository = repositoryOf(git(o.Workspace, "remote", "get-url", "origin"))
+		repository = repositoryOf(git(o.Dir, "remote", "get-url", "origin"))
 	}
 	if repository == "" {
-		repository = "local/" + filepath.Base(o.Workspace)
+		repository = "local/" + filepath.Base(o.Dir)
 	}
 	owner, _, _ := strings.Cut(repository, "/")
 
 	sha := get("sha", "")
 	if sha == "" {
-		sha = git(o.Workspace, "rev-parse", "HEAD")
+		sha = git(o.Dir, "rev-parse", "HEAD")
 	}
 	ref := get("ref", "")
 	if ref == "" {
-		ref = git(o.Workspace, "symbolic-ref", "-q", "HEAD")
+		ref = git(o.Dir, "symbolic-ref", "-q", "HEAD")
 	}
 	refName, refType := ref, "branch"
 	switch {
@@ -97,7 +97,7 @@ func (r *run) buildGitHub(eventPath string) {
 		{"server_url", server},
 		{"api_url", get("api_url", "https://api.github.com")},
 		{"graphql_url", get("graphql_url", "https://api.github.com/graphql")},
-		{"workspace", o.Workspace},
+		{"workspace", ""},
 		{"token", expr.ToString(token)},
 	} {
 		g.Set(kv[0], kv[1])
@@ -113,15 +113,34 @@ func (r *run) buildGitHub(eventPath string) {
 	r.github = g
 }
 
+// repositoryName is the name of the repository without its owner.
+func (r *run) repositoryName() string {
+	repository, _ := r.github.Get("repository")
+	name := expr.ToString(repository)
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		name = name[i+1:]
+	}
+	name = strings.Map(func(c rune) rune {
+		if strings.ContainsRune(`/\:*?"<>|`, c) || c < ' ' {
+			return '_'
+		}
+		return c
+	}, name)
+	if strings.Trim(name, ". ") == "" {
+		return "workspace"
+	}
+	return name
+}
+
 // workflowFile is the path of the workflow file in its repository, with
-// slashes: its path from the workspace, or from the .github folder it lies
-// in when that is elsewhere.
+// slashes: its path from the folder of the repository, or from the .github
+// folder it lies in when that is elsewhere.
 func (r *run) workflowFile() string {
 	abs, err := filepath.Abs(r.w.Path)
 	if err != nil {
 		return filepath.ToSlash(r.w.Path)
 	}
-	if rel, err := filepath.Rel(r.o.Workspace, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if rel, err := filepath.Rel(r.o.Dir, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return filepath.ToSlash(rel)
 	}
 	slashed := filepath.ToSlash(abs)
