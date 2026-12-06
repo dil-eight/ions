@@ -30,6 +30,29 @@ func Text(w io.Writer) Sink {
 	}
 }
 
+// PlanText gives a sink for a plan: as Text, and with a line for every job
+// that would run.
+func PlanText(w io.Writer) Sink {
+	text := Text(w)
+	return func(e Event) {
+		if e.Kind != JobPlanned || e.Skipped {
+			text(e)
+			return
+		}
+		line := fmt.Sprintf("[%s] would run", e.Key)
+		if len(e.RunsOn) > 0 {
+			line += " on " + strings.Join(e.RunsOn, ", ")
+		}
+		if len(e.Needs) > 0 {
+			line += " after " + strings.Join(e.Needs, ", ")
+		}
+		if e.Name != e.Key {
+			line += ": " + e.Name
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
 func textLines(e Event) []string {
 	switch e.Kind {
 	case RunStarted:

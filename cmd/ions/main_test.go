@@ -128,7 +128,7 @@ func TestPlanCommand(t *testing.T) {
 	if code != exitSuccess {
 		t.Fatalf("exit code %d: %s", code, errOut)
 	}
-	want := "Run Demo on push\n[action] not run: not supported by ions\n[action]   line 17: Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet.\n"
+	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] not run: not supported by ions\n[action]   line 17: Step 1 uses the action actions/checkout@v7, and ions runs only run steps yet.\n"
 	if out != want {
 		t.Errorf("plan:\n%s\nwant:\n%s", out, want)
 	}

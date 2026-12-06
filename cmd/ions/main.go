@@ -164,6 +164,9 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	switch *events {
 	case "text":
 		o.Emit = event.Text(stdout)
+		if command == "plan" {
+			o.Emit = event.PlanText(stdout)
+		}
 	case "json":
 		o.Emit = event.JSONLines(stdout)
 	default:
