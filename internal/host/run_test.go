@@ -109,9 +109,14 @@ func TestRunOnWindows(t *testing.T) {
 	if runtime.GOOS != Windows {
 		t.Skip("PowerShell and cmd as they are on Windows")
 	}
-	for _, c := range []struct{ shell, body, want string }{
-		{"", "Write-Output \"one $env:IONS_TEST\"\nexit 4", "one value"},
-		{"cmd", "echo one %IONS_TEST%\nexit /b 4", "one value"},
+	// PowerShell started with -command, as GitHub starts it, ends with 1 for
+	// any exit code of the script but 0.
+	for _, c := range []struct {
+		shell, body, want string
+		code              int
+	}{
+		{"", "Write-Output \"one $env:IONS_TEST\"\nexit 4", "one value", 1},
+		{"cmd", "echo one %IONS_TEST%\nexit /b 4", "one value", 4},
 	} {
 		shell, err := ResolveShell(c.shell, "")
 		if err != nil {
@@ -123,7 +128,7 @@ func TestRunOnWindows(t *testing.T) {
 			Env:    append(os.Environ(), "IONS_TEST=value"),
 			Output: func(line string) { lines = append(lines, line) },
 		}.Run(context.Background())
-		if err != nil || code != 4 || strings.Join(lines, "|") != c.want {
+		if err != nil || code != c.code || strings.Join(lines, "|") != c.want {
 			t.Errorf("%q: Run = %d, %v, %q", c.shell, code, err, lines)
 		}
 	}

@@ -256,6 +256,10 @@ func parsePatterns(workspace string, lines []string) ([]globPattern, error) {
 		if text == "" {
 			return nil, fmt.Errorf("invalid pattern '%s': it is empty", strings.TrimSpace(line))
 		}
+		if filepath.Separator == '\\' {
+			// On Windows a backslash parts folders and escapes nothing.
+			text = strings.ReplaceAll(text, `\`, "/")
+		}
 		if strings.HasSuffix(text, "/") {
 			p.kind = matchFolder
 		}
@@ -268,8 +272,13 @@ func parsePatterns(workspace string, lines []string) ([]globPattern, error) {
 		}
 		prefix := base
 		switch {
+		case len(names) > 0 && filepath.VolumeName(names[0]) == names[0] && names[0] != "":
+			// A path with its drive, on Windows.
+			prefix, names = names[:1], names[1:]
 		case strings.HasPrefix(text, "/"):
-			prefix = []string{""}
+			// From the root: of the drive of the workspace, where there
+			// are drives.
+			prefix = base[:1]
 		case len(names) > 0 && names[0] == "~":
 			home, err := os.UserHomeDir()
 			if err != nil {

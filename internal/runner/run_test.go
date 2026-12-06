@@ -903,7 +903,7 @@ jobs:
           echo "$GITHUB_REPOSITORY $GITHUB_REPOSITORY_OWNER $GITHUB_SHA $GITHUB_REF $GITHUB_REF_NAME $GITHUB_REF_TYPE"
           echo "$GITHUB_EVENT_NAME $GITHUB_WORKFLOW $GITHUB_JOB $GITHUB_ACTION $GITHUB_ACTOR $CI $GITHUB_ACTIONS"
           echo "$RUNNER_OS $RUNNER_ARCH $GITHUB_HEAD_REF $GITHUB_BASE_REF"
-          test "$GITHUB_WORKSPACE" = "$PWD" && echo in the workspace
+          cd "$GITHUB_WORKSPACE" && test "$PWD" = "$OLDPWD" && echo in the workspace
           test -d "$RUNNER_TEMP" && grep -c '"number": 7' "$GITHUB_EVENT_PATH"
           echo "$FROM_OUTSIDE"
       - run: echo "$GITHUB_ACTION ${{ github.action }}"
