@@ -149,7 +149,7 @@ jobs:
           out ${{ steps.out.outputs.one }} ${{ steps.out.outputs.old }} ${{ toJSON(steps.out.outputs.multi) }}
           EOT
           echo "=> env $LAYER $NEW $FROM_JOB $STEP ${{ env.LAYER }} ${{ env.NEW }}"
-          echo "=> path $(basename "$(echo "$PATH" | cut -d: -f1)") $(basename "$(echo "$PATH" | cut -d: -f2)")"
+          echo "=> path $(echo "$PATH" | tr ':' '\n' | grep ions-fidelity | sed 's|.*/||' | paste -sd' ' -)"
       - env:
           LAYER: step
         run: echo "=> stepenv $LAYER ${{ env.LAYER }}"
