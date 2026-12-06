@@ -71,6 +71,11 @@ type Options struct {
 	// minute; a test that compares timeouts with GitHub makes it shorter.
 	Minute time.Duration
 
+	// callInputs are the inputs of a workflow that a job called, and depth
+	// how many workflows deep it is.
+	callInputs *expr.Object
+	depth      int
+
 	// For tests.
 	goos, goarch                   string
 	now                            func() time.Time
@@ -157,7 +162,9 @@ func newRun(o Options) (*run, error) {
 	r.masker = host.NewMasker(secretValues...)
 	r.secrets = objectOf(o.Secrets)
 	r.vars = objectOf(o.Vars)
-	if err := r.readInputs(); err != nil {
+	if o.callInputs != nil {
+		r.inputs = o.callInputs
+	} else if err := r.readInputs(); err != nil {
 		return nil, err
 	}
 

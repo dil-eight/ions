@@ -56,6 +56,8 @@ type instance struct {
 	outputs        *expr.Object
 	steps          []event.StepSummary
 	durationMS     int64
+	// nested are the jobs of the workflow a job calls, for the summary.
+	nested []event.JobSummary
 
 	// soft ends when the job is told to stop: the run is cancelled, its
 	// time is up, or another job of its matrix failed.
@@ -164,7 +166,7 @@ func refersToNeeds(job *workflow.Job) bool {
 		return false
 	}
 	found := uses(job.If)
-	for _, n := range []*workflow.Node{job.Strategy.Matrix, job.Strategy.FailFast, job.Strategy.MaxParallel, job.RunsOn, job.Name} {
+	for _, n := range []*workflow.Node{job.Strategy.Matrix, job.Strategy.FailFast, job.Strategy.MaxParallel, job.RunsOn, job.Name, job.With, job.Secrets} {
 		n.Templates(func(n *workflow.Node) {
 			found = found || uses(n.Template)
 		})
@@ -268,8 +270,15 @@ func (r *run) plan(js *jobState) {
 			planned.Matrix = plain(in.matrix)
 		}
 
-		runsOn, err := job.RunsOn.Eval(&expr.Context{Named: named, Status: status})
-		if err != nil {
+		var runsOn expr.Value
+		var err error
+		if job.Uses == "" {
+			runsOn, err = job.RunsOn.Eval(&expr.Context{Named: named, Status: status})
+		}
+		if job.Uses != "" {
+			// A job that calls a workflow runs nothing itself; the jobs of
+			// the workflow find their machines.
+		} else if err != nil {
 			in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "runs-on: "+r.mask(err.Error())
 		} else if in.runsOn = labelsOf(runsOn); len(in.runsOn) == 0 {
 			in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "runs-on names no runner"

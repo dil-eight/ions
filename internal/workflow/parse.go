@@ -88,9 +88,11 @@ var (
 	scopeJob      = names("github", "needs", "strategy", "matrix", "vars", "inputs")
 	scopeJobEnv   = scopeJob.with("secrets")
 	scopeDefaults = scopeJob.with("env")
-	scopeOutputs  = scopeJob.with("job", "runner", "env", "secrets", "steps")
-	scopeStep     = scope{names: scopeOutputs.names, hashFiles: true}
-	scopeStepIf   = scope{names: scopeJob.with("job", "runner", "env", "steps").names, status: true, hashFiles: true}
+	// What the outputs of a called workflow read: the jobs it ran.
+	scopeCallOutput = names("github", "jobs", "inputs", "vars")
+	scopeOutputs    = scopeJob.with("job", "runner", "env", "secrets", "steps")
+	scopeStep       = scope{names: scopeOutputs.names, hashFiles: true}
+	scopeStepIf     = scope{names: scopeJob.with("job", "runner", "env", "steps").names, status: true, hashFiles: true}
 )
 
 type builder struct {
@@ -400,18 +402,64 @@ func (b *builder) on(w *Workflow, y *yaml.Node) {
 	default:
 		for _, p := range b.pairs(y) {
 			w.Events = append(w.Events, p.key.Value)
-			if p.key.Value == "workflow_dispatch" && p.value.Kind == yaml.MappingNode {
+			switch {
+			case p.key.Value == "workflow_dispatch" && p.value.Kind == yaml.MappingNode:
 				for _, q := range b.pairs(p.value) {
 					if q.key.Value == "inputs" && q.value.Kind == yaml.MappingNode {
-						b.inputs(w, q.value)
+						w.Inputs = b.inputs(q.value)
 					}
 				}
+			case p.key.Value == "workflow_call":
+				w.Call = b.call(p.value)
 			}
 		}
 	}
 }
 
-func (b *builder) inputs(w *Workflow, y *yaml.Node) {
+// call reads the workflow_call trigger.
+func (b *builder) call(y *yaml.Node) *Call {
+	c := &Call{}
+	y = resolve(y)
+	if y.Kind != yaml.MappingNode {
+		return c
+	}
+	for _, p := range b.pairs(y) {
+		switch p.key.Value {
+		case "inputs":
+			if p.value.Kind == yaml.MappingNode {
+				c.Inputs = b.inputs(p.value)
+			}
+		case "outputs":
+			for _, q := range b.pairs(p.value) {
+				out := Output{Name: q.key.Value}
+				for _, r := range b.pairs(q.value) {
+					if r.key.Value == "value" {
+						out.Value = b.scalar(r.value, scopeCallOutput, wantString)
+					}
+				}
+				c.Outputs = append(c.Outputs, out)
+			}
+		case "secrets":
+			for _, q := range b.pairs(p.value) {
+				secret := CallSecret{Name: q.key.Value}
+				if q.value.Kind == yaml.MappingNode {
+					for _, r := range b.pairs(q.value) {
+						if r.key.Value == "required" {
+							if n := b.scalar(r.value, scopeNone, wantBool); n != nil {
+								secret.Required, _ = n.Literal.(bool)
+							}
+						}
+					}
+				}
+				c.Secrets = append(c.Secrets, secret)
+			}
+		}
+	}
+	return c
+}
+
+func (b *builder) inputs(y *yaml.Node) []Input {
+	var all []Input
 	for _, p := range b.pairs(y) {
 		in := Input{Name: p.key.Value, Type: "string"}
 		if p.value.Kind == yaml.MappingNode {
@@ -446,8 +494,9 @@ func (b *builder) inputs(w *Workflow, y *yaml.Node) {
 		} else if p.value.ShortTag() != "!!null" {
 			b.errorf(p.value, "A mapping was expected")
 		}
-		w.Inputs = append(w.Inputs, in)
+		all = append(all, in)
 	}
+	return all
 }
 
 // env reads an env key: a mapping of names to values, or one expression that
@@ -593,11 +642,8 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 			b.steps(job, p.value)
 		case "uses":
 			uses = p.value
-			job.Unsupported = append(job.Unsupported, Unsupported{
-				Feature: "reusable-workflow",
-				Line:    p.key.Line,
-				Reason:  "The job calls a reusable workflow, and ions does not run those yet.",
-			})
+			job.Uses, _ = b.plain(p.value)
+			job.UsesLine = p.key.Line
 		case "container":
 			job.Unsupported = append(job.Unsupported, Unsupported{
 				Feature: "container",
@@ -610,8 +656,16 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 				Line:    p.key.Line,
 				Reason:  "The job needs service containers, and ions does not start those yet.",
 			})
-		case "with", "secrets", "permissions", "environment", "concurrency":
-			// Read by GitHub, or part of a call of a reusable workflow.
+		case "with":
+			job.With = b.env(p.value, scopeJob)
+		case "secrets":
+			if v := resolve(p.value); v.Kind == yaml.ScalarNode && v.Value == "inherit" {
+				job.InheritSecrets = true
+			} else {
+				job.Secrets = b.env(p.value, scopeJobEnv)
+			}
+		case "permissions", "environment", "concurrency":
+			// Read by GitHub, and not acted on by ions.
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
 		}
@@ -634,8 +688,6 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 
 func rank(feature string) int {
 	switch feature {
-	case "reusable-workflow":
-		return 0
 	case "container":
 		return 1
 	case "services":

@@ -26,6 +26,16 @@ func Run(ctx context.Context, o Options) (string, error) {
 	start := r.o.now()
 	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event})
 
+	conclusion := r.execute(ctx)
+	ms := r.o.now().Sub(start).Milliseconds()
+	r.emit(event.Event{Kind: event.RunFinished, Conclusion: conclusion, DurationMS: &ms})
+	r.emit(event.Event{Kind: event.Summary, Conclusion: conclusion, DurationMS: &ms, Jobs: r.summary()})
+	return conclusion, nil
+}
+
+// execute runs the jobs until all have finished, and gives the conclusion of
+// the run.
+func (r *run) execute(ctx context.Context) string {
 	finished := make(chan *instance)
 	cancel := ctx.Done()
 	running := 0
@@ -56,11 +66,7 @@ func Run(ctx context.Context, o Options) (string, error) {
 		}
 	}
 
-	conclusion := r.conclusion()
-	ms := r.o.now().Sub(start).Milliseconds()
-	r.emit(event.Event{Kind: event.RunFinished, Conclusion: conclusion, DurationMS: &ms})
-	r.emit(event.Event{Kind: event.Summary, Conclusion: conclusion, DurationMS: &ms, Jobs: r.summary()})
-	return conclusion, nil
+	return r.conclusion()
 }
 
 // Plan works the jobs out without running them and reports each with
@@ -220,6 +226,7 @@ func (r *run) summary() []event.JobSummary {
 				s.Matrix = plain(in.matrix)
 			}
 			jobs = append(jobs, s)
+			jobs = append(jobs, in.nested...)
 		}
 	}
 	return jobs

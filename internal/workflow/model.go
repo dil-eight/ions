@@ -17,7 +17,10 @@ type Workflow struct {
 	// Events are the names of the events under on, in file order.
 	Events []string
 	// Inputs are the inputs of on.workflow_dispatch.
-	Inputs   []Input
+	Inputs []Input
+	// Call is what on.workflow_call says, or nil for a workflow that others
+	// cannot call.
+	Call     *Call
 	Env      *Node
 	Defaults Defaults
 	// Jobs are the jobs in file order.
@@ -34,7 +37,21 @@ func (w *Workflow) Job(id string) *Job {
 	return nil
 }
 
-// Input is an input of workflow_dispatch.
+// Call is the workflow_call trigger: what a workflow that others call takes
+// and gives.
+type Call struct {
+	Inputs  []Input
+	Outputs []Output
+	Secrets []CallSecret
+}
+
+// CallSecret is a secret a called workflow asks its caller for.
+type CallSecret struct {
+	Name     string
+	Required bool
+}
+
+// Input is an input of workflow_dispatch or workflow_call.
 type Input struct {
 	Name        string
 	Description string
@@ -69,6 +86,13 @@ type Job struct {
 	ContinueOnError *Node
 	TimeoutMinutes  *Node
 	Steps           []*Step
+	// Uses is the reusable workflow the job calls, or "" for a job with
+	// steps. With and Secrets are what it passes; InheritSecrets is
+	// secrets: inherit.
+	Uses           string
+	UsesLine       int
+	With, Secrets  *Node
+	InheritSecrets bool
 	// Unsupported lists what the job asks for that ions does not do. A job
 	// with anything in it is not run.
 	Unsupported []Unsupported
@@ -111,8 +135,7 @@ type Step struct {
 
 // Unsupported is something a job asks for that ions does not do.
 type Unsupported struct {
-	// Feature is a short stable name: "uses", "reusable-workflow",
-	// "container" or "services".
+	// Feature is a short stable name: "uses", "container" or "services".
 	Feature string
 	Line    int
 	// Reason is a sentence for a person.

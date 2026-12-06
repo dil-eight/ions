@@ -281,8 +281,9 @@ jobs:
       - uses: ./local
 `)
 	call, boxed := w.Job("call"), w.Job("boxed")
-	if len(call.Unsupported) != 1 || call.Unsupported[0].Feature != "reusable-workflow" || call.Unsupported[0].Line != 4 {
-		t.Errorf("call = %+v", call.Unsupported)
+	if len(call.Unsupported) != 0 || call.Uses != "./.github/workflows/other.yml" || call.UsesLine != 4 ||
+		!call.InheritSecrets || text(t, call.With.Get("a")) != "b" {
+		t.Errorf("call = %+v", call)
 	}
 	var features []string
 	for _, u := range boxed.Unsupported {
@@ -396,5 +397,55 @@ jobs:
 
 	if _, err := w.Jobs[0].Strategy.Matrix.Eval(&expr.Context{}); err == nil || !strings.Contains(err.Error(), "line 7") {
 		t.Errorf("an error of evaluation does not name the line: %v", err)
+	}
+}
+
+func TestParseWorkflowCall(t *testing.T) {
+	w := mustParse(t, `on:
+  workflow_call:
+    inputs:
+      who:
+        type: string
+        default: world
+      count:
+        type: number
+        required: true
+    outputs:
+      result:
+        value: ${{ jobs.build.outputs.value }}
+    secrets:
+      token:
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ steps.s.outputs.value }}
+    steps:
+      - id: s
+        run: echo "value=${{ inputs.who }}" >> "$GITHUB_OUTPUT"
+  call:
+    needs: build
+    uses: o/r/.github/workflows/x.yml@v1
+    with:
+      a: ${{ needs.build.outputs.value }}
+    secrets:
+      token: ${{ secrets.TOKEN }}
+`)
+	if w.Call == nil || len(w.Call.Inputs) != 2 || w.Call.Inputs[1].Type != "number" || !w.Call.Inputs[1].Required {
+		t.Fatalf("call = %+v", w.Call)
+	}
+	if len(w.Call.Outputs) != 1 || w.Call.Outputs[0].Name != "result" || w.Call.Outputs[0].Value == nil {
+		t.Errorf("outputs = %+v", w.Call.Outputs)
+	}
+	if len(w.Call.Secrets) != 1 || w.Call.Secrets[0].Name != "token" || !w.Call.Secrets[0].Required {
+		t.Errorf("secrets = %+v", w.Call.Secrets)
+	}
+	call := w.Job("call")
+	if call.Uses != "o/r/.github/workflows/x.yml@v1" || call.Secrets == nil || call.InheritSecrets || call.With == nil {
+		t.Errorf("job = %+v", call)
+	}
+	if w.Inputs != nil {
+		t.Errorf("a call has no dispatch inputs: %+v", w.Inputs)
 	}
 }

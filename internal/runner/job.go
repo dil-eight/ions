@@ -48,6 +48,10 @@ var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
 // run runs the steps of the job and reports them.
 func (in *instance) run() {
+	if in.js.job.Uses != "" {
+		in.runCall()
+		return
+	}
 	r, job := in.r, in.js.job
 	start := r.o.now()
 	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
