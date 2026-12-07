@@ -6,11 +6,14 @@ jobs:
     steps:
       - run: echo ok
   list:
-    runs-on: [self-hosted, linux]
+    runs-on: [ubuntu-latest]
     steps:
       - run: echo ok
-  group:
-    runs-on:
-      labels: ubuntu-latest
+  expression:
+    runs-on: ${{ 'ubuntu-latest' }}
+    steps:
+      - run: echo ok
+  versioned:
+    runs-on: ubuntu-22.04
     steps:
       - run: echo ok

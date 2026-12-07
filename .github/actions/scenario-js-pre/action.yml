@@ -1,0 +1,13 @@
+name: Scenario JS with pre
+description: A JavaScript action whose main step needs its pre step to have run. Used by the scenarios in internal/scenarios, from another workflow, as a remote action.
+inputs:
+  word:
+    description: what to give back
+    default: default
+outputs:
+  word:
+    description: the word that was given, or the default
+runs:
+  using: node20
+  pre: pre.js
+  main: main.js

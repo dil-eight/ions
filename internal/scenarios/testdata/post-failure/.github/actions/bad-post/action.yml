@@ -1,0 +1,6 @@
+name: bad post
+description: its post fails
+runs:
+  using: node20
+  main: main.js
+  post: post.js

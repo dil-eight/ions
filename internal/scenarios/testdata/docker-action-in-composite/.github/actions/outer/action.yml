@@ -1,0 +1,13 @@
+name: outer
+description: uses an action with a Dockerfile
+outputs:
+  value:
+    description: v
+    value: ${{ steps.say.outputs.value }}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/inner
+    - id: say
+      shell: bash
+      run: echo "value=done" >> "$GITHUB_OUTPUT"

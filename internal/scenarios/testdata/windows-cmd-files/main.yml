@@ -1,0 +1,16 @@
+name: GITHUB_ENV and GITHUB_PATH from cmd
+on: push
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - shell: cmd
+        run: |
+          echo CMD_VALUE=from cmd>> "%GITHUB_ENV%"
+          mkdir "%RUNNER_TEMP%\cmdbin"
+          echo @echo from-cmdtool> "%RUNNER_TEMP%\cmdbin\cmdtool.cmd"
+          echo %RUNNER_TEMP%\cmdbin>> "%GITHUB_PATH%"
+      - shell: cmd
+        run: |
+          if not "%CMD_VALUE%"=="from cmd" exit /b 1
+          cmdtool | findstr from-cmdtool

@@ -33,6 +33,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
-        runner: [ubuntu-latest, self-hosted]
+        runner: [ubuntu-latest, ubuntu-22.04]
     steps:
       - run: echo "${{ matrix.runner }}"

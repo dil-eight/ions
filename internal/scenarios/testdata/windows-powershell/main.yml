@@ -1,0 +1,22 @@
+name: Windows PowerShell as a shell
+on: push
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - shell: powershell
+        run: |
+          if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'not Windows PowerShell' }
+          "PS_VALUE=from powershell" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - shell: powershell
+        run: |
+          if ($env:PS_VALUE -ne 'from powershell') { throw "PS_VALUE is [$env:PS_VALUE]" }
+      - name: an error stops the script
+        id: stops
+        continue-on-error: true
+        shell: powershell
+        run: |
+          Write-Error "stop" 
+          Write-Output "never"
+      - shell: bash
+        run: test "${{ steps.stops.outcome }}" = failure

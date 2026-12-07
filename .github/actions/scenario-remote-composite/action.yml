@@ -1,0 +1,23 @@
+name: Scenario remote composite
+description: A composite action that uses an action with a pre step from its own repository. Used by the scenarios in internal/scenarios as a remote action.
+inputs:
+  word:
+    description: passed on
+    default: fallback
+outputs:
+  word:
+    description: what the inner action gave back
+    value: ${{ steps.inner.outputs.word }}
+  ref:
+    description: the ref this action was used at
+    value: ${{ steps.context.outputs.ref }}
+runs:
+  using: composite
+  steps:
+    - id: inner
+      uses: dil-eight/ions/.github/actions/scenario-js-pre@main
+      with:
+        word: ${{ inputs.word }}
+    - id: context
+      shell: bash
+      run: echo "ref=${{ github.action_ref }}" >> "$GITHUB_OUTPUT"

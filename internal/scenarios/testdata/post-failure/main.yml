@@ -1,0 +1,9 @@
+name: a post step that fails fails the job
+on: push
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/bad-post
+      - run: echo main steps are fine

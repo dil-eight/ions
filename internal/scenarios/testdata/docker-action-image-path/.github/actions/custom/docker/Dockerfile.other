@@ -1,0 +1,3 @@
+FROM alpine:3.20
+COPY check.sh /check.sh
+ENTRYPOINT ["/bin/sh", "/check.sh"]

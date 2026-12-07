@@ -1,0 +1,26 @@
+name: values written to GITHUB_ENV and GITHUB_OUTPUT
+on: push
+jobs:
+  values:
+    runs-on: ubuntu-latest
+    steps:
+      - id: w
+        run: |
+          echo 'EQ=a=b=c' >> "$GITHUB_ENV"
+          echo 'EMPTY=' >> "$GITHUB_ENV"
+          echo 'QUOTED="in quotes"' >> "$GITHUB_ENV"
+          echo 'SPACES=  padded  ' >> "$GITHUB_ENV"
+          {
+            echo 'HEREDOC<<custom_delimiter_1'
+            echo 'first=line'
+            echo 'second<<line'
+            echo 'custom_delimiter_1'
+          } >> "$GITHUB_ENV"
+          echo 'out=a=b' >> "$GITHUB_OUTPUT"
+      - run: |
+          test "$EQ" = 'a=b=c'
+          test "${EMPTY-unset}" = ''
+          test "$QUOTED" = '"in quotes"'
+          test "$SPACES" = '  padded  '
+          test "$(printf '%s' "$HEREDOC")" = "$(printf 'first=line\nsecond<<line')"
+          test "${{ steps.w.outputs.out }}" = 'a=b'

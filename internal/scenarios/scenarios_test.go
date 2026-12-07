@@ -52,6 +52,8 @@ type scenario struct {
 	// files are what the steps must have left in the workspace when the run
 	// is over: the content of each file, by its path.
 	files map[string]string
+	// absent are files that must not be there.
+	absent []string
 }
 
 func TestScenarios(t *testing.T) {
@@ -206,6 +208,11 @@ func run(t *testing.T, sc scenario, token, cache string) {
 		got, err := os.ReadFile(filepath.Join(work, filepath.FromSlash(name)))
 		if err != nil || string(got) != want {
 			t.Errorf("%s: %q, %v; want %q", name, got, err, want)
+		}
+	}
+	for _, name := range sc.absent {
+		if _, err := os.Stat(filepath.Join(work, filepath.FromSlash(name))); err == nil {
+			t.Errorf("%s is there, and must not be", name)
 		}
 	}
 	for _, text := range sc.hidden {

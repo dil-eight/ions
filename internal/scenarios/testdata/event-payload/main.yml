@@ -5,6 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          test "${{ github.event.head_commit.message }}" = "the message"
-          test "${{ github.event.pusher.name }}" = somebody
-          grep -q somebody "$GITHUB_EVENT_PATH"
+          test "${{ github.event.repository.full_name }}" = dil-eight/ions
+          test "${{ github.event.repository.owner.login }}" = dil-eight
+          grep -q '"full_name"' "$GITHUB_EVENT_PATH"

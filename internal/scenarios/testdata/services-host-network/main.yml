@@ -1,0 +1,11 @@
+name: a service on the host network
+on: push
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    services:
+      web:
+        image: nginx:alpine
+        options: --network host
+    steps:
+      - run: echo never

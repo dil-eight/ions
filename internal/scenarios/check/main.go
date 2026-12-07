@@ -24,9 +24,8 @@ import (
 
 const branch = "scenarios-check"
 
-// skipped are the scenarios that rely on what the test gives and a run on
-// GitHub does not: the values of the github context, secrets, a payload.
-var skipped = map[string]bool{"github-context": true, "secrets": true, "event-payload": true, "runs-on": true, "matrix-expression": true}
+// skipped are the scenarios that a run on GitHub cannot repeat.
+var skipped = map[string]bool{}
 
 type run struct {
 	Path       string `json:"path"`
