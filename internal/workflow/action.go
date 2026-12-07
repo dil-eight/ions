@@ -102,6 +102,11 @@ func LoadAction(dir string) (*Action, error) {
 		return ParseAction(path, data)
 	}
 	if os.IsNotExist(lastErr) {
+		// A folder with only a Dockerfile is an action that runs it, as on
+		// GitHub.
+		if info, err := os.Stat(dir + string(os.PathSeparator) + "Dockerfile"); err == nil && !info.IsDir() {
+			return &Action{Name: "Dockerfile", Runs: ActionRuns{Using: UsingDocker, Image: "Dockerfile"}}, nil
+		}
 		return nil, fmt.Errorf("neither action.yml nor action.yaml is in %s", dir)
 	}
 	return nil, lastErr

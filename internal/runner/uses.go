@@ -514,6 +514,9 @@ func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string
 		f.env.Set(name, v)
 	}
 	f.actionPath = la.dir
+	if la.ref.Kind == action.Remote {
+		f.actionRepo, f.actionRef = la.ref.Repository(), la.ref.Version
+	}
 
 	for _, inner := range la.action.Runs.Steps {
 		j.runStep(f, inner, s, phaseMain, nil)

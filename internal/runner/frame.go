@@ -23,6 +23,10 @@ type frame struct {
 	// actionPath is github.action_path: the folder of the composite action
 	// whose steps these are. It is "" for the steps of the workflow.
 	actionPath string
+	// actionRepo and actionRef are github.action_repository and
+	// github.action_ref: the repository and the version of the composite
+	// action from GitHub whose steps these are, and "" for the others.
+	actionRepo, actionRef string
 	// counts numbers the steps without an id, per name, for github.action.
 	counts map[string]int
 }

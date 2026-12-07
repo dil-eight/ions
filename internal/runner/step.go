@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
 	"github.com/dil-eight/ions/internal/host"
@@ -146,6 +147,8 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	if f.actionPath != "" {
 		github.Set("action_path", f.actionPath)
 	}
+	github.Set("action_repository", f.actionRepo)
+	github.Set("action_ref", f.actionRef)
 	named.Set("github", github)
 	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace}
 	envErr := addEnv(env, step.Env, s.ctx)
@@ -207,7 +210,17 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	}
 
 	outcome, exitCode := "", (*int)(nil)
-	holds, err := cond.Holds(s.ctx)
+	condCtx := s.ctx
+	if (phase == phasePre || phase == phasePost) && act != nil {
+		// The condition of the pre and the post of an action reads the
+		// inputs of the action.
+		if inputs, ierr := s.inputs(act.loaded); ierr == nil {
+			named := copyObject(s.ctx.Named)
+			named.Set("inputs", inputs)
+			condCtx = &expr.Context{Named: named, Status: s.ctx.Status, Workspace: s.ctx.Workspace}
+		}
+	}
+	holds, err := cond.Holds(condCtx)
 	switch {
 	case envErr != nil:
 		outcome = s.fail("The env of the step: " + r.mask(envErr.Error()))
@@ -234,9 +247,17 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	}
 	if conclusion == event.Failure {
 		f.failed = true
+		if phase != phaseMain {
+			// A pre or post of an action that failed fails the job, whatever
+			// action it was a step of.
+			j.root.failed = true
+		}
 	}
 	if outcome == event.Cancelled {
 		f.cancelled = true
+		if phase != phaseMain {
+			j.root.cancelled = true
+		}
 	}
 
 	ms := r.o.now().Sub(start).Milliseconds()
@@ -772,6 +793,13 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	if s.f.actionPath != "" {
 		set("GITHUB_ACTION_PATH", s.f.actionPath)
 	}
+	// Where the action of the step is from, for those from GitHub.
+	actionRepo, actionRef := s.f.actionRepo, s.f.actionRef
+	if s.act != nil && s.act.loaded != nil && s.act.loaded.ref.Kind == action.Remote {
+		actionRepo, actionRef = s.act.loaded.ref.Repository(), s.act.loaded.ref.Version
+	}
+	set("GITHUB_ACTION_REPOSITORY", actionRepo)
+	set("GITHUB_ACTION_REF", actionRef)
 	set("GITHUB_ENV", files.env)
 	set("GITHUB_OUTPUT", files.output)
 	set("GITHUB_PATH", files.path)
