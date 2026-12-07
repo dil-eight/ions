@@ -26,6 +26,9 @@ const (
 	phaseMain = ""
 	phasePre  = "pre"
 	phasePost = "post"
+	// phasePull is the step that pulls the image of a container action
+	// before the first step.
+	phasePull = "pull"
 )
 
 // stepRun is one step while it runs.
@@ -137,6 +140,8 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		s.name = "Pre " + s.name
 	case phasePost:
 		s.name = "Post " + s.name
+	case phasePull:
+		s.name = "Pull " + strings.TrimPrefix(act.loaded.action.Runs.Image, "docker://")
 	}
 
 	// github.action is the id of the step; a step without one is __run, then
@@ -169,6 +174,8 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		cond = act.loaded.action.Runs.PreIf
 	case phase == phasePost && act != nil:
 		cond = act.loaded.action.Runs.PostIf
+	case phase == phasePull:
+		cond, _ = expr.ParseCondition("success()")
 	}
 
 	outcome, exitCode := "", (*int)(nil)
@@ -266,7 +273,7 @@ func (s *stepRun) displayName(script string, scriptErr error) string {
 	}
 	switch {
 	case step.Run == nil:
-		return "Run " + step.Uses
+		return "Run " + strings.TrimPrefix(step.Uses, "docker://")
 	case scriptErr != nil:
 		return "Run " + firstLine(step.Run.Raw)
 	}

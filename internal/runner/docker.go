@@ -40,6 +40,36 @@ func (r *run) dockerProblem() string {
 	return r.dockerMsg
 }
 
+// pull is the step that fetches the image of an action before the first step.
+func (s *stepRun) pull() (string, *int) {
+	j, in := s.j, s.j.in
+	r := in.r
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	if msg := r.dockerProblem(); msg != "" {
+		return fail("Docker is needed for this step: %s", msg)
+	}
+	image := strings.TrimPrefix(s.act.loaded.action.Runs.Image, "docker://")
+	code, err := host.Exec{
+		Program:        "docker",
+		Args:           []string{"pull", image},
+		Dir:            j.workspace,
+		Env:            r.o.Env,
+		Output:         s.output,
+		InterruptGrace: r.o.interruptGrace,
+		TerminateGrace: r.o.terminateGrace,
+	}.Run(in.soft)
+	switch {
+	case err != nil:
+		return fail("%v", err)
+	case code != 0:
+		return fail("Docker pull failed with exit code %d.", code)
+	}
+	return event.Success, nil
+}
+
 // executeDocker runs an action that runs in a container, or a step that
 // uses docker://image. The folders the action reads and writes are mounted
 // where GitHub mounts them, under /github.
@@ -81,7 +111,7 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 		v, _ := inputs.Get("entrypoint")
 		entrypoint = expr.ToString(v)
 		v, _ = inputs.Get("args")
-		args = shellSplit(expr.ToString(v))
+		args = splitArgs(expr.ToString(v))
 	} else {
 		for _, node := range runs.Args {
 			text, err := node.Text(actx)
@@ -281,34 +311,39 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// shellSplit cuts a string into words the way a shell does, with quotes and
-// backslashes, for the args of a docker:// step.
-func shellSplit(s string) []string {
+// splitArgs cuts the args of a docker:// step into words the way GitHub's
+// runner does, which is the way .NET reads a command line: a space ends a
+// word, a double quote groups, a backslash before a double quote escapes
+// it, and nothing else is special. A single quote is a character.
+func splitArgs(s string) []string {
 	var words []string
 	var cur strings.Builder
-	inWord := false
-	var quote rune
+	inWord, inQuote := false, false
 	runes := []rune(s)
 	for i := 0; i < len(runes); i++ {
 		c := runes[i]
 		switch {
-		case quote != 0:
-			switch {
-			case c == quote:
-				quote = 0
-			case c == '\\' && quote == '"' && i+1 < len(runes) && strings.ContainsRune(`"\$`+"`", runes[i+1]):
-				i++
-				cur.WriteRune(runes[i])
-			default:
-				cur.WriteRune(c)
+		case c == '\\':
+			n := 0
+			for i+n < len(runes) && runes[i+n] == '\\' {
+				n++
 			}
-		case c == '\'' || c == '"':
-			quote, inWord = c, true
-		case c == '\\' && i+1 < len(runes):
-			i++
-			cur.WriteRune(runes[i])
 			inWord = true
-		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			if i+n < len(runes) && runes[i+n] == '"' {
+				cur.WriteString(strings.Repeat("\\", n/2))
+				if n%2 == 1 {
+					cur.WriteRune('"')
+					i += n
+				} else {
+					i += n - 1
+				}
+			} else {
+				cur.WriteString(strings.Repeat("\\", n))
+				i += n - 1
+			}
+		case c == '"':
+			inQuote, inWord = !inQuote, true
+		case !inQuote && (c == ' ' || c == '\t' || c == '\n' || c == '\r'):
 			if inWord {
 				words = append(words, cur.String())
 				cur.Reset()

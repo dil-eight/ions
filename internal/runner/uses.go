@@ -207,20 +207,35 @@ func (j *jobRun) pre() {
 		if step.Uses == "" {
 			continue
 		}
-		la := j.in.r.remote(step.Uses)
+		var la *loaded
+		if ref, err := action.ParseRef(step.Uses); err == nil && ref.Kind == action.Docker {
+			act, err := j.actionFor(j.root, step)
+			if err != nil {
+				continue
+			}
+			la = act.loaded
+		} else {
+			la = j.in.r.remote(step.Uses)
+		}
 		if la == nil {
 			continue
 		}
 		runs := la.action.Runs
+		pulls := runs.Using == workflow.UsingDocker && strings.HasPrefix(runs.Image, "docker://")
 		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != ""
-		if !hasPre {
+		if !pulls && !hasPre {
 			continue
 		}
 		act, err := j.actionFor(j.root, step)
 		if err != nil {
 			continue
 		}
-		j.runStep(j.root, step, nil, phasePre, act)
+		if pulls {
+			j.runStep(j.root, step, nil, phasePull, act)
+		}
+		if hasPre {
+			j.runStep(j.root, step, nil, phasePre, act)
+		}
 	}
 }
 
@@ -246,6 +261,9 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	}
 	if s.act != nil && s.act.shortcut {
 		return event.Success, nil
+	}
+	if s.phase == phasePull {
+		return s.pull()
 	}
 	act := s.act
 	if act == nil {

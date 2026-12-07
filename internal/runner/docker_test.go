@@ -27,18 +27,20 @@ func needDocker(t *testing.T) {
 	}
 }
 
-func TestShellSplit(t *testing.T) {
+func TestSplitArgs(t *testing.T) {
 	cases := map[string][]string{
 		``:                       nil,
 		`a b  c`:                 {"a", "b", "c"},
 		`-c "echo hi there"`:     {"-c", "echo hi there"},
-		`'one two' three\ four`:  {"one two", "three four"},
+		`'one two' three`:        {"'one", "two'", "three"},
 		`say "a \"quoted\" one"`: {"say", `a "quoted" one`},
 		`empty "" end`:           {"empty", "", "end"},
+		`path C:\dir\ file`:      {"path", `C:\dir\`, "file"},
+		`"a\\" b`:                {`a\`, "b"},
 	}
 	for in, want := range cases {
-		if got := shellSplit(in); !reflect.DeepEqual(got, want) {
-			t.Errorf("shellSplit(%q) = %q, want %q", in, got, want)
+		if got := splitArgs(in); !reflect.DeepEqual(got, want) {
+			t.Errorf("splitArgs(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
@@ -58,7 +60,7 @@ jobs:
           FROM_STEP: st
         with:
           entrypoint: sh
-          args: -c 'echo "hello $FROM_STEP $FROM_WORKFLOW $GITHUB_REPOSITORY"; echo "made=yes" >> "$GITHUB_OUTPUT"; echo from-container > /github/workspace/written.txt; test -z "$SECRET_HOST_VAR" && echo no-host-env'
+          args: -c "echo \"hello $FROM_STEP $FROM_WORKFLOW $GITHUB_REPOSITORY\"; echo made=yes >> $GITHUB_OUTPUT; echo from-container > /github/workspace/written.txt; test -z \"$SECRET_HOST_VAR\" && echo no-host-env"
       - run: echo "output ${{ steps.d.outputs.made }}"; cat written.txt
 `)
 	h.o.InPlace = false

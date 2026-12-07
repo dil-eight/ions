@@ -23,11 +23,15 @@ jobs:
   docker-image:
     runs-on: ubuntu-latest
     steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: echo
+          args: => split a "b c" 'd e' f\ g "h \"i\""
       - id: i
         uses: docker://alpine:3
         env:
           FROM_STEP: step-env
         with:
           entrypoint: sh
-          args: -c 'echo "=> image env=$FROM_STEP cwd=$(pwd) event=$GITHUB_EVENT_NAME in=$INPUT_ARGS"; echo "made=yes" >> "$GITHUB_OUTPUT"'
+          args: -c "echo \"=> image env=$FROM_STEP cwd=$(pwd) event=$GITHUB_EVENT_NAME\"; echo made=yes >> $GITHUB_OUTPUT"
       - run: echo "=> image output=${{ steps.i.outputs.made }} action=${{ github.action }}"
