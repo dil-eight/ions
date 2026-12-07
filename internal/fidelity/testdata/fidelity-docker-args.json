@@ -1,0 +1,98 @@
+{
+  "workflow": "fidelity-docker-args.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47764976064",
+  "recorded": "2026-12-07",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "entrypoint-with-flag",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "failure"
+        }
+      ]
+    },
+    {
+      "name": "no-shell-for-pipe",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a | grep b"
+      ]
+    },
+    {
+      "name": "shell-dashes",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "shell-double",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "shell-single",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "failure"
+        }
+      ]
+    },
+    {
+      "name": "words",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a b c 'd e' f\\ g"
+      ]
+    }
+  ]
+}

@@ -80,14 +80,16 @@ func (s scope) with(more ...string) scope {
 // The scopes follow the table "Context availability" of GitHub's
 // documentation.
 var (
-	scopeNone     = names()
-	scopeRunName  = names("github", "inputs", "vars")
-	scopeTopEnv   = names("github", "secrets", "inputs", "vars")
-	scopeStrategy = names("github", "needs", "vars", "inputs")
-	scopeJobIf    = scope{names: scopeStrategy.names, status: true}
-	scopeJob      = names("github", "needs", "strategy", "matrix", "vars", "inputs")
-	scopeJobEnv   = scopeJob.with("secrets")
-	scopeDefaults = scopeJob.with("env")
+	scopeNone    = names()
+	scopeRunName = names("github", "inputs", "vars")
+	// The default of an input may be an expression too.
+	scopeInputDefault = names("github", "inputs", "vars")
+	scopeTopEnv       = names("github", "secrets", "inputs", "vars")
+	scopeStrategy     = names("github", "needs", "vars", "inputs")
+	scopeJobIf        = scope{names: scopeStrategy.names, status: true}
+	scopeJob          = names("github", "needs", "strategy", "matrix", "vars", "inputs")
+	scopeJobEnv       = scopeJob.with("secrets")
+	scopeDefaults     = scopeJob.with("env")
 	// What the outputs of a called workflow read: the jobs it ran.
 	scopeCallOutput = names("github", "jobs", "inputs", "vars")
 	scopeOutputs    = scopeJob.with("job", "runner", "env", "secrets", "steps")
@@ -131,7 +133,8 @@ func (b *builder) pairs(y *yaml.Node) []pair {
 			b.errorf(key, "A key must be a string")
 			continue
 		}
-		if seen[key.Value] {
+		// The insert directive may be there more than once.
+		if seen[key.Value] && !IsInsert(key.Value) {
 			b.errorf(key, "'%s' is already defined", key.Value)
 			continue
 		}
@@ -219,7 +222,20 @@ func (b *builder) node(y *yaml.Node, s scope) *Node {
 	case yaml.MappingNode:
 		n.Kind = Mapping
 		for _, p := range b.pairs(y) {
-			n.Entries = append(n.Entries, Entry{Key: p.key.Value, Line: p.key.Line, Column: p.key.Column, Value: b.node(p.value, s)})
+			e := Entry{Key: p.key.Value, Line: p.key.Line, Column: p.key.Column, Value: b.node(p.value, s)}
+			switch {
+			case IsInsert(p.key.Value):
+				e.Insert = true
+			case strings.Contains(p.key.Value, "${{"):
+				t, err := expr.ParseTemplate(p.key.Value)
+				if err != nil {
+					b.exprError(p.key, err)
+				} else {
+					b.check(p.key, t, s)
+					e.KeyTemplate = t
+				}
+			}
+			n.Entries = append(n.Entries, e)
 		}
 	default:
 		n.Raw = y.Value
@@ -473,7 +489,7 @@ func (b *builder) inputs(y *yaml.Node) []Input {
 						in.Required, _ = n.Literal.(bool)
 					}
 				case "default":
-					in.Default = b.scalar(q.value, scopeNone, wantString)
+					in.Default = b.scalar(q.value, scopeInputDefault, wantString)
 				case "type":
 					in.Type, _ = b.plain(q.value)
 					switch in.Type {

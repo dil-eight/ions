@@ -4,6 +4,7 @@ package workflow
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/dil-eight/ions/internal/expr"
 )
@@ -41,6 +42,21 @@ type Entry struct {
 	Key          string
 	Line, Column int
 	Value        *Node
+	// KeyTemplate is set for a key that holds an expression: the key is what
+	// it gives.
+	KeyTemplate *expr.Template
+	// Insert is set for the key ${{ insert }}, whose value, a mapping, is
+	// put into the mapping at that place.
+	Insert bool
+}
+
+// IsInsert reports whether a key of a mapping is the insert directive.
+func IsInsert(key string) bool {
+	k := strings.TrimSpace(key)
+	if !strings.HasPrefix(k, "${{") || !strings.HasSuffix(k, "}}") {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(k[3:len(k)-2]), "insert")
 }
 
 // Get gives the value of a key of a mapping, or nil.
@@ -62,8 +78,20 @@ func (n *Node) IsExpression() bool {
 }
 
 // Eval gives the value of the node in a context: a mapping becomes an object
-// with its keys in file order, a sequence an array. A nil node is null.
+// with its keys in file order, a sequence an array. A nil node is null. A key
+// that is an expression is worked out, and the key ${{ insert }} puts the
+// mapping it has for a value into the object.
 func (n *Node) Eval(c *expr.Context) (expr.Value, error) {
+	return n.eval(c, false)
+}
+
+// EvalMatrix is Eval for a matrix, where an item of a sequence that is an
+// expression giving an array stands for the items of that array.
+func (n *Node) EvalMatrix(c *expr.Context) (expr.Value, error) {
+	return n.eval(c, true)
+}
+
+func (n *Node) eval(c *expr.Context, splice bool) (expr.Value, error) {
 	if n == nil {
 		return nil, nil
 	}
@@ -71,9 +99,13 @@ func (n *Node) Eval(c *expr.Context) (expr.Value, error) {
 	case Sequence:
 		arr := &expr.Array{}
 		for _, item := range n.Items {
-			v, err := item.Eval(c)
+			v, err := item.eval(c, splice)
 			if err != nil {
 				return nil, err
+			}
+			if inner, ok := v.(*expr.Array); ok && splice && item.IsExpression() {
+				arr.Items = append(arr.Items, inner.Items...)
+				continue
 			}
 			arr.Items = append(arr.Items, v)
 		}
@@ -81,11 +113,29 @@ func (n *Node) Eval(c *expr.Context) (expr.Value, error) {
 	case Mapping:
 		obj := expr.NewObject()
 		for _, e := range n.Entries {
-			v, err := e.Value.Eval(c)
+			v, err := e.Value.eval(c, splice)
 			if err != nil {
 				return nil, err
 			}
-			obj.Set(e.Key, v)
+			switch {
+			case e.Insert:
+				inner, ok := v.(*expr.Object)
+				if !ok {
+					return nil, fmt.Errorf("line %d: ${{ insert }} needs a mapping", e.Line)
+				}
+				for _, key := range inner.Keys() {
+					item, _ := inner.Get(key)
+					obj.Set(key, item)
+				}
+			case e.KeyTemplate != nil:
+				key, err := e.KeyTemplate.Eval(c)
+				if err != nil {
+					return nil, fmt.Errorf("line %d: %w", e.Line, err)
+				}
+				obj.Set(expr.ToString(key), v)
+			default:
+				obj.Set(e.Key, v)
+			}
 		}
 		return obj, nil
 	}

@@ -45,6 +45,8 @@ type jobRun struct {
 	// cont are the containers of the job, nil before they are started and
 	// for a job that has none.
 	cont *containers
+	// seenUses are the uses of the steps whose actions have been looked at.
+	seenUses map[string]bool
 	// contSpec and svcSpecs are the container and the services of the job once
 	// their expressions are worked out; nil and empty for those that are left out.
 	contSpec *containerSpec

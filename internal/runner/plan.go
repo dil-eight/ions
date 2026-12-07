@@ -226,7 +226,7 @@ func (r *run) plan(js *jobState) {
 	combos := []sched.Combination{{}}
 	js.failFast, js.maxParallel = true, 1
 	if job.Strategy.Matrix != nil {
-		value, err := job.Strategy.Matrix.Eval(ctx)
+		value, err := job.Strategy.Matrix.EvalMatrix(ctx)
 		if err == nil {
 			combos, err = sched.ExpandMatrix(value)
 		}

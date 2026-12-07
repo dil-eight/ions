@@ -1,0 +1,21 @@
+{
+  "workflow": "fidelity-input-defaults.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47765137439",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "call / show",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e 1 workflow_dispatch-x true\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "1 workflow_dispatch-x true"
+      ]
+    }
+  ]
+}

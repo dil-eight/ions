@@ -69,7 +69,7 @@ func (in *instance) call() (string, *expr.Object) {
 			given = obj
 		}
 	}
-	inputs, err := callInputs(callee.Call, given)
+	inputs, err := callInputs(callee.Call, given, ctx)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -256,14 +256,18 @@ func (r *run) loadCallee(ctx context.Context, uses string) (*workflow.Workflow, 
 // callInputs makes the inputs context of a called workflow from what the
 // caller passes with with: each takes its type, and a missing one its
 // default.
-func callInputs(c *workflow.Call, given *expr.Object) (*expr.Object, error) {
+func callInputs(c *workflow.Call, given *expr.Object, ctx *expr.Context) (*expr.Object, error) {
 	out := expr.NewObject()
 	known := map[string]bool{}
 	for _, in := range c.Inputs {
 		known[in.Name] = true
 		value, has := given.Get(in.Name)
 		if !has && in.Default != nil {
-			value, has = in.Default.Literal, true
+			v, err := in.Default.Eval(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("The default of the input %s: %v", in.Name, err)
+			}
+			value, has = v, true
 		}
 		if !has {
 			if in.Required {

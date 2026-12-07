@@ -201,6 +201,10 @@ func needsDocker(root string, sc scenario) bool {
 	return found
 }
 
+// hostLabels are the labels act's workflows ask for that this machine answers
+// to: act has an image for each of them.
+var hostLabels = []string{"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-20.04", "ubuntu-18.04", "ubuntu-16.04", "linux", "self-hosted"}
+
 func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 	// The steps write into the folder they run in, so every scenario has a
 	// copy of the whole folder: the actions the workflows use are in it.
@@ -218,12 +222,22 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 	more, _ := filepath.Glob(filepath.Join(dir, "*.yaml"))
 	files = append(files, more...)
 	var payload *expr.Object
+	inputs := map[string]string{}
 	if data, err := os.ReadFile(filepath.Join(dir, "event.json")); err == nil {
 		v, err := expr.ParseJSON(string(data))
 		if err != nil {
 			t.Fatal(err)
 		}
 		payload, _ = v.(*expr.Object)
+		// act takes the inputs of workflow_dispatch from the payload.
+		if given, ok := payload.Get("inputs"); ok {
+			if obj, ok := given.(*expr.Object); ok {
+				for _, key := range obj.Keys() {
+					item, _ := obj.Get(key)
+					inputs[key] = expr.ToString(item)
+				}
+			}
+		}
 	}
 
 	ran := 0
@@ -249,11 +263,13 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 			Event:      sc.event,
 			Payload:    payload,
 			Secrets:    sc.secrets,
-			HostLabels: []string{"ubuntu-latest", "self-hosted"},
+			Inputs:     inputs,
+			HostLabels: hostLabels,
 			Parallel:   4,
 			Env:        cleanEnv(),
 			Actions:    &action.Store{Dir: cache, Token: token},
-			GitHub:     map[string]string{"repository": "nektos/act", "ref": "refs/heads/main"},
+			// What act's tests expect of the github context.
+			GitHub: map[string]string{"repository": "nektos/act", "ref": "refs/heads/main", "sha": "5b8e7ea3c9b7bb8c4a6a5d6b2c3f1c5d0a9e8f77", "actor": "nektos/act"},
 			Emit: func(e event.Event) {
 				switch e.Kind {
 				case event.JobFinished:
@@ -311,7 +327,8 @@ func linuxContainers() bool {
 // cleanEnv is the environment of a runner that has only what a machine has
 // without a developer's shell: the steps of act's workflows print theirs.
 func cleanEnv() []string {
-	var env []string
+	// act's tests ask whether they run in act.
+	env := []string{"ACT=true"}
 	for _, name := range []string{"PATH", "HOME", "USER", "LANG", "TMPDIR", "DOCKER_HOST", "DOCKER_CONFIG", "SystemRoot", "TEMP", "TMP", "USERPROFILE", "ComSpec", "PATHEXT"} {
 		if v, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+v)

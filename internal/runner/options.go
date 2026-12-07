@@ -277,6 +277,13 @@ func (r *run) readInputs() error {
 		var value expr.Value = given
 		if !has && in.Default != nil {
 			value, has = in.Default.Literal, true
+			if in.Default.IsExpression() {
+				// Only the variables are known at this point.
+				ctx := &expr.Context{Named: expr.NewObject().Set("vars", r.vars).Set("inputs", r.inputs)}
+				if v, err := in.Default.Eval(ctx); err == nil {
+					value = v
+				}
+			}
 		}
 		if in.Required && !has && r.o.Event == "workflow_dispatch" {
 			return fmt.Errorf("the input '%s' is required", in.Name)

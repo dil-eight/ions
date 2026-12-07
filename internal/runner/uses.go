@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -95,10 +96,6 @@ func (r *run) remote(uses string) *loaded {
 func (j *jobRun) setUp() string {
 	in := j.in
 	r := in.r
-	fail := func(format string, args ...any) string {
-		in.annotate(0, "error", r.mask(fmt.Sprintf(format, args...)))
-		return event.Failure
-	}
 
 	if j.wantsContainers() {
 		if msg := r.dockerProblem(); msg != "" {
@@ -107,57 +104,69 @@ func (j *jobRun) setUp() string {
 		}
 	}
 
-	seen := map[string]bool{}
-	var walk func(steps []*workflow.Step) string
-	walk = func(steps []*workflow.Step) string {
-		for _, step := range steps {
-			if step.Uses == "" || seen[step.Uses] {
-				continue
+	c, msg := j.loadUses(in.js.job.Steps)
+	if c != "" {
+		in.annotate(0, "error", msg)
+	}
+	return c
+}
+
+// loadUses loads the actions from GitHub the steps use, and those the
+// composite actions among them use in turn. It gives a conclusion and what
+// to say when the job cannot run, and "" when it can.
+func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
+	in := j.in
+	r := in.r
+	failure := func(format string, args ...any) (string, string) {
+		return event.Failure, r.mask(fmt.Sprintf(format, args...))
+	}
+	if j.seenUses == nil {
+		j.seenUses = map[string]bool{}
+	}
+	for _, step := range steps {
+		if step.Uses == "" || j.seenUses[step.Uses] {
+			continue
+		}
+		j.seenUses[step.Uses] = true
+		ref, err := action.ParseRef(step.Uses)
+		switch {
+		case err != nil:
+			return failure("Step %d: %v", step.Index+1, err)
+		case ref.Kind == action.Docker:
+			if msg := r.dockerProblem(); msg != "" {
+				return event.NotSupported, "The step runs the image " + ref.Image + ": " + msg
 			}
-			seen[step.Uses] = true
-			ref, err := action.ParseRef(step.Uses)
-			switch {
-			case err != nil:
-				return fail("Step %d: %v", step.Index+1, err)
-			case ref.Kind == action.Docker:
-				if msg := r.dockerProblem(); msg != "" {
-					in.annotate(0, "error", "The step runs the image "+ref.Image+": "+msg)
-					return event.NotSupported
-				}
-				continue
-			case ref.Kind == action.Local:
-				continue
-			case builtinKind(step.Uses) != "":
-				// ions does these itself, and needs nothing from GitHub; a
-				// checkout of another repository is the one case where the
-				// action is fetched, when its step comes.
-				continue
-			case ref.IsWorkflow():
-				return fail("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
-			}
-			la, note, err := r.loadRemote(in.soft, ref)
-			if err != nil {
-				return fail("%v", err)
-			}
-			r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Line: fmt.Sprintf("Download action repository '%s' (SHA:%s)", ref.Raw, la.sha)})
-			if note != "" {
-				in.annotate(0, "notice", note)
-			}
-			if la.action.Runs.Using == workflow.UsingDocker {
-				if msg := r.dockerProblem(); msg != "" {
-					in.annotate(0, "error", "The action "+ref.Raw+" runs in Docker: "+msg)
-					return event.NotSupported
-				}
-			}
-			if la.action.Runs.Using == workflow.UsingComposite {
-				if c := walk(la.action.Runs.Steps); c != "" {
-					return c
-				}
+			continue
+		case ref.Kind == action.Local:
+			continue
+		case builtinKind(step.Uses) != "":
+			// ions does these itself, and needs nothing from GitHub; a
+			// checkout of another repository is the one case where the
+			// action is fetched, when its step comes.
+			continue
+		case ref.IsWorkflow():
+			return failure("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
+		}
+		la, note, err := r.loadRemote(in.soft, ref)
+		if err != nil {
+			return failure("%v", err)
+		}
+		r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Line: fmt.Sprintf("Download action repository '%s' (SHA:%s)", ref.Raw, la.sha)})
+		if note != "" {
+			in.annotate(0, "notice", note)
+		}
+		if la.action.Runs.Using == workflow.UsingDocker {
+			if msg := r.dockerProblem(); msg != "" {
+				return event.NotSupported, "The action " + ref.Raw + " runs in Docker: " + msg
 			}
 		}
-		return ""
+		if la.action.Runs.Using == workflow.UsingComposite {
+			if c, msg := j.loadUses(la.action.Runs.Steps); c != "" {
+				return c, msg
+			}
+		}
 	}
-	return walk(in.js.job.Steps)
+	return "", ""
 }
 
 // actionFor gives the action a step uses. A local one is read from the
@@ -183,6 +192,13 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 			return nil, err
 		}
 		la = &loaded{ref: ref, dir: dir, action: a}
+		if a.Runs.Using == workflow.UsingComposite {
+			// The steps of a local action are known only now, so the actions
+			// from GitHub that they use are fetched now.
+			if c, msg := j.loadUses(a.Runs.Steps); c != "" {
+				return nil, errors.New(msg)
+			}
+		}
 	case action.Docker:
 		la = &loaded{ref: ref, dir: j.workspace, action: &workflow.Action{
 			Name:   ref.Image,

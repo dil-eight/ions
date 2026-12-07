@@ -1,0 +1,60 @@
+{
+  "workflow": "fidelity-matrix-insert.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47765037825",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "array-from-json (val1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ]
+    },
+    {
+      "name": "array-from-json (val2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ]
+    },
+    {
+      "name": "array-from-json (val3)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ]
+    },
+    {
+      "name": "insert-object (val1, val2, val3)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e val1 val2 val3\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "val1 val2 val3"
+      ]
+    }
+  ]
+}
