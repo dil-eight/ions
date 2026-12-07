@@ -11,6 +11,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-actions.yml`](../.github/workflows/fidelity-actions.yml) and [`fidelity-actions-failing.yml`](../.github/workflows/fidelity-actions-failing.yml): local composite and JavaScript actions, `actions/checkout`, a reusable workflow, and what happens when they fail;
 - [`fidelity-docker.yml`](../.github/workflows/fidelity-docker.yml): a Docker action and `docker://` steps; the test skips it on a machine that cannot run Linux containers;
 - [`fidelity-containers.yml`](../.github/workflows/fidelity-containers.yml) and [`fidelity-containers-failing.yml`](../.github/workflows/fidelity-containers-failing.yml): a container for the job, service containers, and containers that fail; the test skips them on a machine that cannot run Linux containers;
+- [`fidelity-os.yml`](../.github/workflows/fidelity-os.yml): shells, `defaults.run` and the files of the runner on `ubuntu-latest`, `macos-latest` and `windows-latest`. It runs on all three on GitHub, and the test compares the job of the system it runs on, so each of the three systems in CI is compared with GitHub's runner of its own; the test skips it where `pwsh` is not installed;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -85,6 +86,12 @@ Artifacts and caches (ions does these itself, see below):
 - `download-artifact`: by name, all artifacts in a folder each, `pattern`, `merge-multiple`, and a name that is not there;
 - `cache` and `cache/restore` and `cache/save`: a miss, an exact hit, a hit on `restore-keys`, `lookup-only`, `fail-on-cache-miss`, the post that saves and does not save after an exact hit, and which outputs each action has.
 
+Shells, on each system (the scenario is compared on the system it runs on):
+
+- the default shell (PowerShell on Windows, `bash -e` elsewhere), `bash` with `pipefail`, `sh` without it, `pwsh`, and `cmd` on Windows, each with `RUNNER_OS` and the way each says a script failed: a pipe that fails, `throw`, `exit 7`, `exit /b 5`;
+- `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_PATH` written from `pwsh`, `cmd` and `bash`, and a program from a folder added to `PATH`;
+- `defaults.run.shell` and `defaults.run.working-directory`, a step's `working-directory` over it, and `continue-on-error` with `outcome` and `conclusion`.
+
 Containers:
 
 - the steps `Initialize containers`, first, and `Stop containers`, last, after the `Post` steps;
@@ -119,8 +126,8 @@ Containers:
 
 ## Not checked yet
 
-- Windows and macOS as the machine ions runs on, compared with GitHub's runners of those systems. ions builds and passes its own tests there in CI, and the scenarios above run there, with `ubuntu-latest` jobs answered by `bash`.
-- `pwsh`, `python` and custom shells against GitHub; `working-directory`; `defaults.run`.
+- The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
+- `python` and custom shells (`shell: "...{0}"`) against GitHub, and `powershell` (Windows PowerShell) against `pwsh`.
 - `max-parallel` above 1. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
 - Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
 - Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
