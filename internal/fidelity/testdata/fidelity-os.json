@@ -1,0 +1,376 @@
+{
+  "workflow": "fidelity-os.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47745365744",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "defaults (macos-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir sub",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh dir=$((Get-Item .).Name)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e override dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "dir=sub",
+        "pwsh dir=sub",
+        "override dir=ions"
+      ]
+    },
+    {
+      "name": "defaults (ubuntu-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir sub",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh dir=$((Get-Item .).Name)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e override dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "dir=sub",
+        "pwsh dir=sub",
+        "override dir=ions"
+      ]
+    },
+    {
+      "name": "defaults (windows-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir sub",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh dir=$((Get-Item .).Name)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e override dir=$(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "dir=sub",
+        "pwsh dir=sub",
+        "override dir=ions"
+      ]
+    },
+    {
+      "name": "shells (macos-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e default os=macOS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e bash os=$RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh os=$env:RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd os=%RUNNER_OS%",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e sh os=$RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run \"made=from-pwsh\" \u003e\u003e $env:GITHUB_OUTPUT",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e output=from-pwsh env=$FROM_PWSH\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo made=from-cmd\u003e\u003e %GITHUB_OUTPUT%",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e output= env=$FROM_CMD\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd before",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e outcomes pipefail=failure thrown=failure exit7=failure conclusion=success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e cmd outcome=skipped\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e path separator test\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run mkdir -p tools",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e tool=$(mytool)\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "default os=macOS",
+        "bash os=macOS",
+        "pwsh os=macOS",
+        "sh os=macOS",
+        "output=from-pwsh env=env-pwsh",
+        "sh does not stop on a pipe",
+        "pwsh before",
+        "outcomes pipefail=failure thrown=failure exit7=failure conclusion=success",
+        "path separator test",
+        "file=hi",
+        "tool=from-tool"
+      ]
+    },
+    {
+      "name": "shells (ubuntu-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e default os=Linux\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e bash os=$RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh os=$env:RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd os=%RUNNER_OS%",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e sh os=$RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run \"made=from-pwsh\" \u003e\u003e $env:GITHUB_OUTPUT",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e output=from-pwsh env=$FROM_PWSH\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo made=from-cmd\u003e\u003e %GITHUB_OUTPUT%",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e output= env=$FROM_CMD\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd before",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e outcomes pipefail=failure thrown=failure exit7=failure conclusion=success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e cmd outcome=skipped\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e path separator test\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run mkdir -p tools",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e tool=$(mytool)\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "default os=Linux",
+        "bash os=Linux",
+        "pwsh os=Linux",
+        "sh os=Linux",
+        "output=from-pwsh env=env-pwsh",
+        "sh does not stop on a pipe",
+        "pwsh before",
+        "outcomes pipefail=failure thrown=failure exit7=failure conclusion=success",
+        "path separator test",
+        "file=hi",
+        "tool=from-tool"
+      ]
+    },
+    {
+      "name": "shells (windows-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e default os=Windows\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e bash os=$RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh os=$env:RUNNER_OS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd os=%RUNNER_OS%",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e sh os=$RUNNER_OS\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run \"made=from-pwsh\" \u003e\u003e $env:GITHUB_OUTPUT",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e output=from-pwsh env=$FROM_PWSH\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo made=from-cmd\u003e\u003e %GITHUB_OUTPUT%",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e output=from-cmd env=$FROM_CMD\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run Write-Output \"=\u003e pwsh before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo =^\u003e cmd before",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e outcomes pipefail=failure thrown=failure exit7=failure conclusion=success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e cmd outcome=failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e path separator test\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run mkdir -p tools",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e tool=$(mytool)\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "default os=Windows",
+        "bash os=Windows",
+        "pwsh os=Windows",
+        "cmd os=Windows",
+        "output=from-pwsh env=env-pwsh",
+        "output=from-cmd env=env-cmd",
+        "pwsh before",
+        "cmd before",
+        "outcomes pipefail=failure thrown=failure exit7=failure conclusion=success",
+        "cmd outcome=failure",
+        "path separator test",
+        "file=hi",
+        "tool=from-tool"
+      ]
+    }
+  ]
+}
