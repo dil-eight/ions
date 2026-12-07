@@ -16,6 +16,7 @@ var scenarios = []scenario{
 	{dir: "expressions-in-env", needs: []string{needUnix}},
 	{dir: "path-handling", needs: []string{needUnix}},
 	{dir: "workflow-commands", needs: []string{needUnix}},
+	{dir: "workflow-commands-old", needs: []string{needUnix}},
 	{dir: "step-summary", needs: []string{needUnix}},
 	{dir: "mask-values", needs: []string{needUnix}, secrets: map[string]string{"TOKEN": "mysecret"}, hidden: []string{"topsecretvalue", "mysecret", "bXlzZWNyZXQ="}},
 	{dir: "secrets", needs: []string{needUnix}, secrets: map[string]string{"TOKEN": "mysecret"}},

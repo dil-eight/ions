@@ -1,0 +1,13 @@
+name: the older forms of the commands that set outputs and state
+on: push
+jobs:
+  old:
+    runs-on: ubuntu-latest
+    steps:
+      - id: legacy
+        run: |
+          echo "##[set-output name=legacy;]from the old form"
+          echo "::set-output name=current::from set-output"
+      - run: |
+          test "${{ steps.legacy.outputs.legacy }}" = "from the old form"
+          test "${{ steps.legacy.outputs.current }}" = "from set-output"

@@ -22,24 +22,35 @@ type Command struct {
 }
 
 // ParseCommand reads a line of output as a workflow command. It gives nil
-// for a line that is not one.
+// for a line that is not one. It also reads the older form that old versions
+// of @actions/core print, "##[set-output name=time;]value", which GitHub's
+// runner still acts on.
 func ParseCommand(line string) *Command {
 	line = strings.TrimLeft(line, " \t")
-	if !strings.HasPrefix(line, "::") {
+	var head, message, separator string
+	switch {
+	case strings.HasPrefix(line, "::"):
+		end := strings.Index(line[2:], "::")
+		if end < 0 {
+			return nil
+		}
+		head, message, separator = line[2:2+end], line[2+end+2:], ","
+	case strings.HasPrefix(line, "##["):
+		end := strings.Index(line[3:], "]")
+		if end < 0 {
+			return nil
+		}
+		head, message, separator = line[3:3+end], line[3+end+1:], ";"
+	default:
 		return nil
 	}
-	end := strings.Index(line[2:], "::")
-	if end < 0 {
-		return nil
-	}
-	head, message := line[2:2+end], line[2+end+2:]
 	// The name ends at the first space, so ":: error::" has none.
 	name, props, _ := strings.Cut(head, " ")
 	if name == "" {
 		return nil
 	}
 	c := &Command{Name: strings.ToLower(name), Message: unescape(message, false)}
-	for _, prop := range strings.Split(props, ",") {
+	for _, prop := range strings.Split(props, separator) {
 		key, value, ok := strings.Cut(strings.TrimSpace(prop), "=")
 		if !ok || key == "" || value == "" {
 			continue
