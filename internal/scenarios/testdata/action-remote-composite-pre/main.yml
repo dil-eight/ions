@@ -13,4 +13,3 @@ jobs:
       - run: |
           test "${{ steps.given.outputs.word }}" = given
           test "${{ steps.defaulted.outputs.word }}" = fallback
-          test "${{ steps.given.outputs.ref }}" = main

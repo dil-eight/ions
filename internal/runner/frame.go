@@ -27,6 +27,9 @@ type frame struct {
 	// github.action_ref: the repository and the version of the composite
 	// action from GitHub whose steps these are, and "" for the others.
 	actionRepo, actionRef string
+	// useKey tells apart the uses of one composite action: the indexes of the
+	// steps that lead to its steps, from the workflow down.
+	useKey string
 	// counts numbers the steps without an id, per name, for github.action.
 	counts map[string]int
 }

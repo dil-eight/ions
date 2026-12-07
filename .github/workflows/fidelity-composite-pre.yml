@@ -1,0 +1,17 @@
+# The pre step of an action that a remote composite action uses, that
+# compares ions with GitHub. See docs/differences.md.
+name: Fidelity composite pre
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  nested-pre:
+    runs-on: ubuntu-latest
+    steps:
+      - id: first
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+        with:
+          word: one
+      - id: second
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+      - run: echo "=> ${{ steps.first.outputs.word }} ${{ steps.second.outputs.word }}"

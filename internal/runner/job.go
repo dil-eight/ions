@@ -35,8 +35,11 @@ type jobRun struct {
 	seq, extra int
 	// posts are the actions whose steps have run and that have a post.
 	posts []*actionRun
-	// acts are the actions the steps use, by step.
-	acts map[*workflow.Step]*actionRun
+	// acts are the actions the steps use, by step and by the use of the
+	// composite actions around it.
+	acts map[actKey]*actionRun
+	// pulled are the images already pulled for steps of the pre phase.
+	pulled map[string]bool
 	// workspace is the folder the steps run in: github.workspace.
 	workspace string
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
@@ -66,7 +69,7 @@ func (in *instance) run() {
 	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
 	defer in.cancel()
 
-	j := &jobRun{in: in, acts: map[*workflow.Step]*actionRun{}}
+	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}}
 	conclusion := in.prepare(j)
 	if conclusion == "" {
 		timeout := defaultJobTimeout

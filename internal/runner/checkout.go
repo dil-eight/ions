@@ -89,7 +89,7 @@ func (s *stepRun) registerCheckoutPost() {
 // ends, if cond holds then. A nil fn is a post that does nothing. It gives
 // the actionRun of the step.
 func (s *stepRun) registerPost(cond string, fn func(s *stepRun) (string, *int)) *actionRun {
-	if act := s.j.acts[s.step]; act != nil && act.shortcut {
+	if act := s.j.acts[s.j.keyOf(s.f, s.step)]; act != nil && act.shortcut {
 		return act
 	}
 	always, _ := expr.ParseCondition("always()")
@@ -99,7 +99,7 @@ func (s *stepRun) registerPost(cond string, fn func(s *stepRun) (string, *int)) 
 		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, registered: true, shortcut: true, postFn: fn,
 		loaded: &loaded{ref: ref, action: &workflow.Action{Runs: workflow.ActionRuns{Using: "node20", Post: "post", PreIf: always, PostIf: when}}},
 	}
-	s.j.acts[s.step] = act
+	s.j.acts[s.j.keyOf(s.f, s.step)] = act
 	s.j.posts = append(s.j.posts, act)
 	return act
 }

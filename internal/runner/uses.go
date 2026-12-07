@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/dil-eight/ions/internal/action"
@@ -169,10 +170,20 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 	return "", ""
 }
 
+// actKey names the use of an action: its step, and the way down to it
+// through composite actions, since a composite action is used more than once
+// with the same steps.
+type actKey struct {
+	step *workflow.Step
+	use  string
+}
+
+func (j *jobRun) keyOf(f *frame, step *workflow.Step) actKey { return actKey{step, f.useKey} }
+
 // actionFor gives the action a step uses. A local one is read from the
 // workspace now.
 func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
-	if act := j.acts[step]; act != nil {
+	if act := j.acts[j.keyOf(f, step)]; act != nil {
 		return act, nil
 	}
 	r := j.in.r
@@ -219,7 +230,7 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 		return nil, fmt.Errorf("%s is not an action ions can run.", step.Uses)
 	}
 	act := &actionRun{step: step, f: f, loaded: la, state: map[string]string{}}
-	j.acts[step] = act
+	j.acts[j.keyOf(f, step)] = act
 	return act, nil
 }
 
@@ -227,14 +238,20 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 // before the first step. Only actions from GitHub have one: a local action is
 // not there yet.
 func (j *jobRun) pre() {
-	pulled := map[string]bool{}
-	for _, step := range j.in.js.job.Steps {
+	j.preSteps(j.root, nil, j.in.js.job.Steps)
+}
+
+// preSteps runs the pre of the steps of a frame, and the pulling of their
+// images. For a composite action from GitHub that is those of the actions it
+// uses, as GitHub does in the one "Pre Run" step of the composite action.
+func (j *jobRun) preSteps(f *frame, outer *stepRun, steps []*workflow.Step) {
+	for _, step := range steps {
 		if step.Uses == "" {
 			continue
 		}
 		var la *loaded
 		if ref, err := action.ParseRef(step.Uses); err == nil && ref.Kind == action.Docker {
-			act, err := j.actionFor(j.root, step)
+			act, err := j.actionFor(f, step)
 			if err != nil {
 				continue
 			}
@@ -247,22 +264,51 @@ func (j *jobRun) pre() {
 		}
 		runs := la.action.Runs
 		pulls := runs.Using == workflow.UsingDocker && strings.HasPrefix(runs.Image, "docker://")
-		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != ""
+		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != "" || j.nestedPre(runs, 0)
 		if !pulls && !hasPre {
 			continue
 		}
-		act, err := j.actionFor(j.root, step)
+		act, err := j.actionFor(f, step)
 		if err != nil {
 			continue
 		}
-		if pulls && !pulled[runs.Image] {
-			pulled[runs.Image] = true
-			j.runStep(j.root, step, nil, phasePull, act)
+		if pulls && !j.pulled[runs.Image] {
+			j.pulled[runs.Image] = true
+			j.runStep(f, step, outer, phasePull, act)
 		}
 		if hasPre {
-			j.runStep(j.root, step, nil, phasePre, act)
+			j.runStep(f, step, outer, phasePre, act)
 		}
 	}
+}
+
+// nestedPre reports whether a composite action uses actions from GitHub that
+// have a pre, or an image to pull.
+func (j *jobRun) nestedPre(runs workflow.ActionRuns, depth int) bool {
+	if runs.Using != workflow.UsingComposite || depth > maxCallDepth {
+		return false
+	}
+	for _, step := range runs.Steps {
+		if step.Uses == "" {
+			continue
+		}
+		ref, err := action.ParseRef(step.Uses)
+		if err != nil {
+			continue
+		}
+		if ref.Kind == action.Docker {
+			return true
+		}
+		la := j.in.r.remote(step.Uses)
+		if la == nil {
+			continue
+		}
+		r := la.action.Runs
+		if r.IsNode() && r.Pre != "" || r.Using == workflow.UsingDocker && (r.PreEntrypoint != "" || strings.HasPrefix(r.Image, "docker://")) || j.nestedPre(r, depth+1) {
+			return true
+		}
+	}
+	return false
 }
 
 // post runs the post of the actions whose steps have run, the last first.
@@ -514,8 +560,22 @@ func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string
 		f.env.Set(name, v)
 	}
 	f.actionPath = la.dir
+	f.useKey = s.f.useKey + "/" + strconv.Itoa(s.step.Index)
 	if la.ref.Kind == action.Remote {
 		f.actionRepo, f.actionRef = la.ref.Repository(), la.ref.Version
+	}
+
+	if s.phase == phasePre {
+		// What the composite action does before its steps: the pre of the
+		// actions it uses.
+		j.preSteps(f, s, la.action.Runs.Steps)
+		switch {
+		case f.failed:
+			return event.Failure, nil
+		case f.cancelled:
+			return event.Cancelled, nil
+		}
+		return event.Success, nil
 	}
 
 	for _, inner := range la.action.Runs.Steps {
