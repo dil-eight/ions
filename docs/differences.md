@@ -12,6 +12,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-docker.yml`](../.github/workflows/fidelity-docker.yml): a Docker action and `docker://` steps; the test skips it on a machine that cannot run Linux containers;
 - [`fidelity-containers.yml`](../.github/workflows/fidelity-containers.yml) and [`fidelity-containers-failing.yml`](../.github/workflows/fidelity-containers-failing.yml): a container for the job, service containers, and containers that fail; the test skips them on a machine that cannot run Linux containers;
 - [`fidelity-os.yml`](../.github/workflows/fidelity-os.yml): shells, `defaults.run` and the files of the runner on `ubuntu-latest`, `macos-latest` and `windows-latest`. It runs on all three on GitHub, and the test compares the job of the system it runs on, so each of the three systems in CI is compared with GitHub's runner of its own; the test skips it where `pwsh` is not installed;
+- [`fidelity-real-actions.yml`](../.github/workflows/fidelity-real-actions.yml): `actions/setup-go` and `actions/setup-node`, real actions from another repository, downloaded and run; the test needs `GITHUB_TOKEN` or `GH_TOKEN` and skips them without one;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -92,6 +93,10 @@ Shells, on each system (the scenario is compared on the system it runs on):
 - `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_PATH` written from `pwsh`, `cmd` and `bash`, and a program from a folder added to `PATH`;
 - `defaults.run.shell` and `defaults.run.working-directory`, a step's `working-directory` over it, and `continue-on-error` with `outcome` and `conclusion`.
 
+Real actions, on all three systems in CI:
+
+- `actions/setup-go` with `go-version-file`, and `actions/setup-node`: the download, the tool cache, the `PATH` they add, and their outputs. `actions/setup-python` has not been compared: its macOS installer runs `sudo installer` for a system package, which GitHub's runners allow and a machine of yours does not.
+
 Containers:
 
 - the steps `Initialize containers`, first, and `Stop containers`, last, after the `Post` steps;
@@ -135,5 +140,5 @@ Containers:
 - Expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`.
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
 - `container.credentials` and the `credentials` of a service, `volumes` of a container, `options` such as `--user` or `--network`, and several service containers that talk to each other.
-- Actions from other repositories than the ones tested against fakes: ions has run them in tests with a stand-in for the API of GitHub, and not against real actions other than `actions/checkout`. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
+- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
 - A composite action that uses other actions, and the actions with a `pre` or `post` inside it.
