@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-docker.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47719823900",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47719935165",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -63,6 +63,60 @@
         "split a b c 'd e' f\\ g h \"i\"",
         "image env=step-env cwd=/github/workspace event=workflow_dispatch",
         "image output=yes action=__run"
+      ]
+    },
+    {
+      "name": "names-with-pull",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pull alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e b  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e c  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a __run __run",
+        "b b b",
+        "c __run_2 __run_2"
+      ]
+    },
+    {
+      "name": "names-without-pull",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e a  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e b  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e c  $GITHUB_ACTION\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a __run __run",
+        "b b b",
+        "c __run_2 __run_2"
       ]
     }
   ]
