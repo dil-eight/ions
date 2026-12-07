@@ -59,4 +59,5 @@ jobs:
           go test -v -count=1 -timeout 40m ./internal/acttests 2>&1 | tee "$RUNNER_TEMP/act.log"
       - name: What failed
         if: always()
-        run: grep -E -- '^\s*(--- (FAIL|SKIP)|act_test.go:[0-9]+: [a-zA-Z_.-]+\.ya?ml:)' "$RUNNER_TEMP/act.log" || true
+        run: |
+          grep -E -- '^\s*(--- (FAIL|SKIP)|act_test.go:[0-9]+: [a-zA-Z_.-]+\.ya?ml:)' "$RUNNER_TEMP/act.log" || true
