@@ -203,6 +203,7 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 // before the first step. Only actions from GitHub have one: a local action is
 // not there yet.
 func (j *jobRun) pre() {
+	pulled := map[string]bool{}
 	for _, step := range j.in.js.job.Steps {
 		if step.Uses == "" {
 			continue
@@ -230,7 +231,8 @@ func (j *jobRun) pre() {
 		if err != nil {
 			continue
 		}
-		if pulls {
+		if pulls && !pulled[runs.Image] {
+			pulled[runs.Image] = true
 			j.runStep(j.root, step, nil, phasePull, act)
 		}
 		if hasPre {

@@ -35,3 +35,24 @@ jobs:
           entrypoint: sh
           args: -c "echo \"=> image env=$FROM_STEP cwd=$(pwd) event=$GITHUB_EVENT_NAME\"; echo made=yes >> $GITHUB_OUTPUT"
       - run: echo "=> image output=${{ steps.i.outputs.made }} action=${{ github.action }}"
+
+  names-with-pull:
+    runs-on: ubuntu-latest
+    steps:
+      - id: d
+        uses: docker://alpine:3
+        with:
+          entrypoint: echo
+          args: hello
+      - run: echo "=> a ${{ github.action }} $GITHUB_ACTION"
+      - id: b
+        run: echo "=> b ${{ github.action }} $GITHUB_ACTION"
+      - run: echo "=> c ${{ github.action }} $GITHUB_ACTION"
+
+  names-without-pull:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> a ${{ github.action }} $GITHUB_ACTION"
+      - id: b
+        run: echo "=> b ${{ github.action }} $GITHUB_ACTION"
+      - run: echo "=> c ${{ github.action }} $GITHUB_ACTION"

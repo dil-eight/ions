@@ -1,8 +1,8 @@
 {
   "workflow": "fidelity-docker.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47719638158",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47719823900",
   "recorded": "2026-12-07",
-  "conclusion": "failure",
+  "conclusion": "success",
   "jobs": [
     {
       "name": "docker-action",
@@ -40,7 +40,7 @@
     },
     {
       "name": "docker-image",
-      "conclusion": "failure",
+      "conclusion": "success",
       "steps": [
         {
           "name": "Pull alpine:3",
@@ -48,15 +48,21 @@
         },
         {
           "name": "Run alpine:3",
-          "conclusion": "failure"
+          "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e image output= action=__run\"",
-          "conclusion": "skipped"
+          "name": "Run alpine:3",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e image output=yes action=__run\"",
+          "conclusion": "success"
         }
       ],
       "lines": [
-        "image env=$FROM_STEP cwd=$(pwd) event=$GITHUB_EVENT_NAME in=$INPUT_ARGS;: line 0: syntax error: unterminated quoted string"
+        "split a b c 'd e' f\\ g h \"i\"",
+        "image env=step-env cwd=/github/workspace event=workflow_dispatch",
+        "image output=yes action=__run"
       ]
     }
   ]
