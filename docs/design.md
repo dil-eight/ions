@@ -1,6 +1,6 @@
 # ions design
 
-Status: agreed, 2026-12-06. The first and the second milestone are implemented; [differences.md](differences.md) says what of it has been compared with GitHub, and [events.md](events.md) describes the event stream.
+Status: agreed, 2026-12-06. The first three milestones are implemented; [differences.md](differences.md) says what of it has been compared with GitHub, and [events.md](events.md) describes the event stream.
 
 ## Why
 
@@ -25,7 +25,7 @@ In scope:
 Out of scope for the first milestone, reported as not supported when a workflow needs them:
 
 - `uses:` actions (local, composite, JavaScript, Docker), reusable workflows: the second milestone, below;
-- `container:` and `services:`;
+- `container:` and `services:`: the third milestone, below;
 - runner labels other than the machine ions runs on;
 - choosing which workflows an event would start (the caller picks the workflow and gives the event payload).
 
@@ -47,9 +47,20 @@ Agreed 2026-12-06, implemented the same day. The second milestone runs `uses`, o
 4. Docker actions and `docker://` steps, through the `docker` command. Without it the job is reported as not supported, with that reason.
 5. `actions/cache`, `actions/upload-artifact` and `actions/download-artifact`. They talk to services of GitHub's runners over protocols (Twirp and Azure blob storage) that ions does not stand in for. ions does what these actions do itself, as it does for `actions/checkout`, and keeps artifacts in the run and caches in its cache folder. A step with another action runs the real one.
 
-`container:` and `services:` of a job are not `uses` and stay for a later milestone.
 
 **What stays between runs** is in the cache folder of ions (`--cache`, by default the user's cache folder): downloaded actions, Node, the tool cache (`RUNNER_TOOL_CACHE`) and the entries of the cache service. The workspaces of a run are removed when it ends, unless `--temp` names a folder to keep them in.
+
+## Third milestone: containers
+
+Agreed and implemented 2026-12-07, with scenarios recorded on GitHub (`fidelity-containers*.yml`). It needs Docker with Linux containers; without it a job with `container:` or `services:` is reported as not supported.
+
+**Services.** Every service of a job is started on a network of its own, in the order of the file, under the name it has in `services`. A service with a health check (`options: --health-cmd ...`) is waited for, up to five minutes, and one that turns unhealthy fails the job. `job.services.<id>.id`, `.network` and `.ports` are filled in; `ports` hold the port on this machine for every port the service asked to publish. A job that runs on this machine reaches a service through those ports on `localhost`, not by its name, as on GitHub.
+
+**A container for the job.** With `container:` the steps run in a container that is started from the image and kept running, and every script, JavaScript action and composite step is a `docker exec` into it. The folders of the job are mounted where GitHub's runner mounts them (`/__w/<repo>/<repo>`, `/__w/_temp`, `/__t`, `/github/home`), and `GITHUB_WORKSPACE`, `RUNNER_TEMP`, `HOME` and the files behind `GITHUB_ENV` and the like are the paths inside. The `github.workspace` expression stays the path on this machine, which is what GitHub gives too. The environment of this machine is not given to the container. With no `shell` the step runs `sh`, as on GitHub. Because the steps run in Linux, such a job does not need a Linux machine: it fits a Mac or a Windows machine with Docker.
+
+**JavaScript actions in a container** run with a Linux build of Node that ions downloads from nodejs.org and mounts at `/__e`. It is the glibc build, so an image based on musl (Alpine) cannot run them. Docker actions run beside the container, on the same network, as on GitHub.
+
+**Two steps are added**, as on GitHub: "Initialize containers" before the first step, which pulls the images, creates the network and starts the containers, and "Stop containers" after the last, which removes them whatever happened. A job whose containers did not start still runs the steps with `always()`: on the machine itself for a job with services only, and failing for a job whose container is missing.
 
 ## Events
 

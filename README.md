@@ -2,11 +2,11 @@
 
 A local runner for GitHub Actions workflows, written in Go.
 
-> **Status: second milestone.** ions runs workflows on your own machine: `run` steps, composite, JavaScript and Docker actions, `docker://` steps, reusable workflows, and what `actions/checkout`, `upload-artifact`, `download-artifact` and `cache` do. It does not run `container:` and `services:` of a job yet: a job that needs them is reported as not supported, with the reason, and never run in a way that only looks right. There is no release yet.
+> **Status: third milestone.** ions runs workflows on your own machine: `run` steps, composite, JavaScript and Docker actions, `docker://` steps, reusable workflows, what `actions/checkout`, `upload-artifact`, `download-artifact` and `cache` do, and the `container:` and `services:` of a job. A job it cannot run is reported as not supported, with the reason, and never run in a way that only looks right. There is no release yet.
 
 ions runs a workflow file on your own machine and tells you, as structured events, what it started, what it skipped and why, and how each step ended. It is built to repeat what GitHub does rather than approximate it, and to be read by people and by AI agents alike.
 
-It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary. Docker is needed only for steps that run a container.
+It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary. Docker is needed only for what runs in a container: Docker actions, `docker://` steps, and the `container:` and `services:` of a job.
 
 ## Try it
 
@@ -23,8 +23,7 @@ Every job gets an empty folder of its own, as on GitHub, and `actions/checkout` 
 ```
 $ ions run ci.yml --host-labels ubuntu-latest
 Run Demo on push
-[docker] not run: not supported by ions
-[docker]   line 7: The job runs in a container, and ions runs steps on this machine only.
+[windows] not run: it asks for another machine: runs-on asks for windows-latest, and this machine is macOS (arm64)
 [build[0]] started: build (1.26)
 [build[0]] step 1: Run echo ok
 [build[0]]   | ok
@@ -33,7 +32,7 @@ Run Demo on push
 Run finished: incomplete in 3ms
 ```
 
-A job runs when its `runs-on` fits this machine: its operating system and architecture, `self-hosted`, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels ubuntu-latest` makes a Mac answer to `ubuntu-latest` too. `ions help` lists the other flags: inputs, secrets, variables, the event and its payload, `github` values, and `--job` to run one job with the jobs it needs.
+A job runs when its `runs-on` fits this machine: its operating system and architecture, `self-hosted`, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels ubuntu-latest` makes a Mac answer to `ubuntu-latest` too. A job with a `container:` runs its steps in a Linux container, so it fits a Mac, a Linux or a Windows machine that has Docker, whatever else it needs. `ions help` lists the other flags: inputs, secrets, variables, the event and its payload, `github` values, and `--job` to run one job with the jobs it needs.
 
 ## For programs and agents
 
@@ -60,7 +59,7 @@ Scenario workflows in this repository run on GitHub, their results are recorded,
 ## Not a goal
 
 - Replacing GitHub as the place where workflows really run.
-- Running every job of every workflow. `container:` and `services:` of a job come later; [docs/design.md](docs/design.md) has the plan.
+- Running every job of every workflow: a job for another machine than this one, or one that needs Docker where there is none, is not run.
 
 ## Development
 

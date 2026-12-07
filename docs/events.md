@@ -54,7 +54,7 @@ A job that calls a reusable workflow (`uses:` on the job) has events of its own,
 | `skipped` | `true` when the job will not run. Then `reason` says why. |
 | `reason` | `condition`: its `if` is false. `needs`: a job it needs did not succeed or was not run. `not_supported`: it asks for something ions does not do. `runner`: `runs-on` asks for another machine. `invalid`: the job could not be worked out, for example its matrix is wrong. `deferred`: in a plan only, the job depends on results a plan does not have. |
 | `detail` | A sentence for a person: which job, which label. |
-| `unsupported` | For `not_supported`: a list of `{feature, line, reason}`. `feature` is `container` or `services`. |
+| `unsupported` | A list of `{feature, line, reason}` for what a job asks for that ions does not do. There is nothing at present that a job can ask for and ions does not do, so the list is empty; a job for another machine, or without Docker, is `not_supported` with `reason` and `detail` instead. |
 
 ### job.started
 
@@ -77,7 +77,7 @@ Written for every planned job, also one that was not run.
 
 `job`, `key`, `step` (counts from 1), `step_id` (the `id` of the step, if it has one), `name` (as GitHub shows it: the `name`, or `Run ` and the first line of the script, or `Run ` and the action).
 
-A step that uses an action with a `pre` or `post` has steps for them too, named `Pre Run <action>` and `Post Run <action>`, and an action that runs in a container from a registry has a step `Pull <image>` before the first step. They are numbered after the steps of the job, and their events come in the order they run. The steps of a composite action are not steps of their own: their output is told as part of the step that uses the action, and what they report as a problem has that step's number.
+A step that uses an action with a `pre` or `post` has steps for them too, named `Pre Run <action>` and `Post Run <action>`, and an action that runs in a container from a registry has a step `Pull <image>` before the first step. A job with `container:` or `services:` has the steps `Initialize containers`, before the first, and `Stop containers`, after the last. They are numbered after the steps of the job, and their events come in the order they run. The steps of a composite action are not steps of their own: their output is told as part of the step that uses the action, and what they report as a problem has that step's number.
 
 ### step.finished
 

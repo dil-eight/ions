@@ -10,6 +10,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-failing.yml`](../.github/workflows/fidelity-failing.yml): jobs that fail and time out, so its runs are red on purpose;
 - [`fidelity-actions.yml`](../.github/workflows/fidelity-actions.yml) and [`fidelity-actions-failing.yml`](../.github/workflows/fidelity-actions-failing.yml): local composite and JavaScript actions, `actions/checkout`, a reusable workflow, and what happens when they fail;
 - [`fidelity-docker.yml`](../.github/workflows/fidelity-docker.yml): a Docker action and `docker://` steps; the test skips it on a machine that cannot run Linux containers;
+- [`fidelity-containers.yml`](../.github/workflows/fidelity-containers.yml) and [`fidelity-containers-failing.yml`](../.github/workflows/fidelity-containers-failing.yml): a container for the job, service containers, and containers that fail; the test skips them on a machine that cannot run Linux containers;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -84,9 +85,18 @@ Artifacts and caches (ions does these itself, see below):
 - `download-artifact`: by name, all artifacts in a folder each, `pattern`, `merge-multiple`, and a name that is not there;
 - `cache` and `cache/restore` and `cache/save`: a miss, an exact hit, a hit on `restore-keys`, `lookup-only`, `fail-on-cache-miss`, the post that saves and does not save after an exact hit, and which outputs each action has.
 
+Containers:
+
+- the steps `Initialize containers`, first, and `Stop containers`, last, after the `Post` steps;
+- in a container: the paths `GITHUB_WORKSPACE=/__w/<repo>/<repo>`, `RUNNER_TEMP=/__w/_temp` and `HOME=/github/home`, the user of the image, the environment of the container and of the job (the job's wins), `sh` as the default shell and `bash` when asked, `working-directory`, `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_PATH` across steps, `job.container`, the checkout, a JavaScript action, a composite action and a Docker action in the job;
+- `github.workspace` is the path on the runner's machine, and not the one in the container;
+- services: a published port, a dynamic port, `job.services.<id>.ports`, a health check, reaching a service by its name from a container and not from a job on the machine, and the ids and the network in `job`;
+- a service that turns unhealthy fails "Initialize containers", the next step is skipped and an `always()` step runs on the machine; an image that does not exist fails it too, and then an `always()` step fails, since there is no container to run in; "Stop containers" succeeds in both.
+
 ## Known differences
 
-- **No `container` and no `services`.** A job with either is not run. ions reports it as `not_supported` with the line and the reason, and the jobs behind it are not run either. The run then concludes `incomplete`, never `success`. The same goes for a job whose step needs Docker on a machine that has none.
+- **Not supported means not run.** A job for another machine than this one, and a job that needs Docker (a container action, a `docker://` step, `container:` or `services:`) on a machine that has none, is `not_supported` with the reason. The jobs behind it are not run either, and the run concludes `incomplete`, never `success`.
+- **Containers.** `container:` and `services:` run through the `docker` command, with Linux containers. Steps in the container of a job run as `docker exec`; when a step is cancelled or times out, ions stops the `docker exec`, and what it started in the container goes on until the container is removed at the end of the job. JavaScript actions in the container run with the glibc build of Node from nodejs.org, so an image based on musl, such as Alpine, cannot run them. The `options` of a container are given to `docker create` as they are, so what Docker does not know is an error of Docker. A service has five minutes to become healthy. `github.workspace` is the path on this machine, as it is on GitHub's, but the path on GitHub is `/home/runner/work/...`.
 - **This machine is the runner.** A job runs when its `runs-on` fits the machine: `self-hosted`, the operating system and architecture, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels` adds labels. What is installed on a GitHub-hosted runner is not installed for you.
 - **The workspace of a job.** As on GitHub a job starts in an empty folder of its own, which a checkout step fills. `--in-place` makes the steps run in your folder itself, and then a checkout does nothing.
 - **`actions/checkout` of the repository of the run** is done by ions: the folder gets a clone of the commit that is checked out, with the changes that are not committed over it, and not the files git ignores. It does not ask GitHub, so `fetch-depth`, `ref` of another commit, `token`, `submodules`, `lfs` and `sparse-checkout` have no effect, and what the repository has on GitHub and not here is not there. A step that asks for another repository or another `path` runs the real action, which needs a token.
@@ -117,5 +127,6 @@ Artifacts and caches (ions does these itself, see below):
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
 - Expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`.
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
+- `container.credentials` and the `credentials` of a service, `volumes` of a container, `options` such as `--user` or `--network`, and several service containers that talk to each other.
 - Actions from other repositories than the ones tested against fakes: ions has run them in tests with a stand-in for the API of GitHub, and not against real actions other than `actions/checkout`. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
 - A composite action that uses other actions, and the actions with a `pre` or `post` inside it.
