@@ -299,7 +299,7 @@ jobs:
       - run: echo "=> n3 ${{ github.action }} ${{ env.FOO }}"
       - run: echo "=> n4 ${{ github.action }} ${{ job.status }}"
       - run: echo "=> n5 ${{ github.action }} ${{ github.job }}"
-      - run: echo "=> n6 ${{ github.action }} ${{ runner.os }}"
+      - run: echo "=> n6 ${{ github.action }} ${{ runner.os != '' }}"
       - run: echo "=> n7 ${{ github.action }} ${{ steps.a.conclusion }}"
       - if: always()
         run: echo "=> n8 ${{ github.action }}"

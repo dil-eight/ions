@@ -129,20 +129,20 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace}
 	envErr := addEnv(env, step.Env, s.ctx)
 
-	// GitHub works the name out before the step has its github.action.
+	// GitHub works the name out twice over. A name that reads only what the
+	// job knows from the start is worked out then, when the step has no
+	// github.action yet, and the job has no id and no status; a name that
+	// reads env, steps or runner is worked out as the step starts.
+	deferred := readsRuntime(step)
 	script, scriptErr := "", error(nil)
+	nameCtx := s.ctx
+	if !deferred {
+		nameCtx = atJobStart(s.ctx)
+	}
 	if step.Run != nil {
-		script, scriptErr = step.Run.Text(s.ctx)
+		script, scriptErr = step.Run.Text(nameCtx)
 	}
-	s.name = s.displayName(script, scriptErr)
-	switch phase {
-	case phasePre:
-		s.name = "Pre " + s.name
-	case phasePost:
-		s.name = "Post " + s.name
-	case phasePull:
-		s.name = "Pull " + strings.TrimPrefix(act.loaded.action.Runs.Image, "docker://")
-	}
+	s.setName(script, scriptErr, nameCtx, phase, act)
 
 	// github.action is the id of the step; a step without one is __run, then
 	// __run_2, __run_3, or a name made of the action it uses.
@@ -164,8 +164,11 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		act.contextName = s.action
 	}
 	github.Set("action", s.action)
-	if step.Run != nil && readsGitHub(step.Run) {
+	if step.Run != nil {
 		script, scriptErr = step.Run.Text(s.ctx)
+	}
+	if deferred {
+		s.setName(script, scriptErr, s.ctx, phase, act)
 	}
 
 	cond := step.If
@@ -250,23 +253,61 @@ func (s *stepRun) end(conclusion, outcome string, exitCode *int, ms int64) {
 	r.emit(finished)
 }
 
-// readsGitHub reports whether a value reads the github context.
-func readsGitHub(n *workflow.Node) bool {
+// setName gives the step its name, with Pre, Post or Pull in front for the
+// steps of an action that are not its main one.
+func (s *stepRun) setName(script string, scriptErr error, ctx *expr.Context, phase string, act *actionRun) {
+	s.name = s.displayName(script, scriptErr, ctx)
+	switch phase {
+	case phasePre:
+		s.name = "Pre " + s.name
+	case phasePost:
+		s.name = "Post " + s.name
+	case phasePull:
+		s.name = "Pull " + strings.TrimPrefix(act.loaded.action.Runs.Image, "docker://")
+	}
+}
+
+// readsRuntime reports whether the name of a step reads a context that is
+// only there when the step runs: env, steps or runner.
+func readsRuntime(step *workflow.Step) bool {
+	node := step.Name
+	if node == nil {
+		node = step.Run
+	}
 	found := false
-	n.Templates(func(n *workflow.Node) {
+	node.Templates(func(n *workflow.Node) {
 		for _, name := range n.Template.NamedValues() {
-			found = found || strings.EqualFold(name, "github")
+			switch strings.ToLower(name) {
+			case "env", "steps", "runner":
+				found = true
+			}
 		}
 	})
 	return found
 }
 
+// atJobStart gives the contexts as the job has them before its first step:
+// github without the action and the job, and a job without a status.
+func atJobStart(ctx *expr.Context) *expr.Context {
+	named := copyObject(ctx.Named)
+	if g, ok := named.Get("github"); ok {
+		github := copyObject(g.(*expr.Object))
+		github.Set("action", "")
+		github.Set("job", "")
+		named.Set("github", github)
+	}
+	named.Set("job", expr.NewObject())
+	c := *ctx
+	c.Named = named
+	return &c
+}
+
 // displayName is the name GitHub shows for a step: its name key, or "Run"
 // and the first line of its script.
-func (s *stepRun) displayName(script string, scriptErr error) string {
+func (s *stepRun) displayName(script string, scriptErr error, ctx *expr.Context) string {
 	r, step := s.j.in.r, s.step
 	if step.Name != nil {
-		if name, err := step.Name.Text(s.ctx); err == nil && name != "" {
+		if name, err := step.Name.Text(ctx); err == nil && name != "" {
 			return r.mask(name)
 		}
 		return step.Name.Raw

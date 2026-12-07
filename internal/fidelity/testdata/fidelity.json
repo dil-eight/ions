@@ -1,7 +1,7 @@
 {
   "workflow": "fidelity.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47716696812",
-  "recorded": "2026-12-06",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47720067555",
+  "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
     {
@@ -80,6 +80,62 @@
       ],
       "lines": [
         "b"
+      ]
+    },
+    {
+      "name": "action_in_names",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"x=1\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n1 \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n2 __run_2 1\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n3 __run_3 bar\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n4  \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n5  \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n6 __run_6 Linux\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n7 __run_7 success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n8 \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n9 __run_9 1\"",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "n1 __run",
+        "n2 __run_2 1",
+        "n3 __run_3 bar",
+        "n4 __run_4 success",
+        "n5 __run_5 action_in_names",
+        "n6 __run_6 Linux",
+        "n7 __run_7 success",
+        "n8 __run_8"
       ]
     },
     {
