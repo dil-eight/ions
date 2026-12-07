@@ -69,3 +69,24 @@ jobs:
       - run: echo "=> never"
       - if: always()
         run: echo "=> always"
+
+  empty-service-image:
+    runs-on: ubuntu-latest
+    services:
+      skipped:
+        image: ${{ false || '' }}
+        ports:
+          - 5432:5432
+      web:
+        image: nginx:alpine
+    steps:
+      - run: |
+          echo "=> skipped id=[${{ job.services.skipped.id }}] web=${{ job.services.web.id != '' }}"
+
+  empty-container-image:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ false || '' }}
+    steps:
+      - run: |
+          echo "=> on host=$([ -d /__w ] && echo container || echo host) container=[${{ job.container.id }}]"

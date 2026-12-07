@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-container-options.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47763701274",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47764022339",
   "recorded": "2026-12-07",
   "conclusion": "failure",
   "jobs": [
@@ -70,7 +70,7 @@
         "named=yes",
         "anonymous=yes",
         "written=hello",
-        "bind=same",
+        "bind=37",
         "workspace=yes"
       ]
     }
