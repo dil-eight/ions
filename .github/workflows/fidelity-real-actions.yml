@@ -40,5 +40,5 @@ jobs:
           python-version: '3.12'
           update-environment: true
       - run: |
-          echo "=> python=$(python --version)"
+          echo "=> python=$(python --version | cut -d. -f1,2)"
           echo "=> output=$(echo '${{ steps.py.outputs.python-version }}' | cut -d. -f1,2)"

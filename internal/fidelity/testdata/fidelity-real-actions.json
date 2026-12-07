@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-real-actions.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47765778728",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47766843050",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -76,8 +76,7 @@
       ],
       "lines": [
         "python=Python 3.12.16",
-        "output=3.12",
-        "path=1"
+        "output=3.12"
       ]
     }
   ]
