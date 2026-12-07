@@ -30,3 +30,33 @@ jobs:
       - name: What the scenarios compared with GitHub did on this system
         run: go test -v -count=1 -run TestAgainstGitHub ./internal/fidelity | grep -E -- '--- (PASS|SKIP|FAIL)'
       - run: go build ./...
+
+  # The integration tests of act: its workflows, run with ions, must end as
+  # act's own tests say. See internal/acttests and docs/differences.md.
+  act:
+    name: The workflows of act's tests
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+      GITHUB_TOKEN: ${{ github.token }}
+      # The commit of nektos/act whose tests are run.
+      ACT_COMMIT: 9ae6f10002ba61c3af7112d2a2df1458e22d872a
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Fetch act
+        run: |
+          git init "$RUNNER_TEMP/act"
+          git -C "$RUNNER_TEMP/act" fetch --depth 1 https://github.com/nektos/act.git "$ACT_COMMIT"
+          git -C "$RUNNER_TEMP/act" checkout FETCH_HEAD
+      - name: Run them
+        env:
+          ACT_CHECKOUT: ${{ runner.temp }}/act
+        run: |
+          export ACT_TESTDATA="$ACT_CHECKOUT/pkg/runner/testdata"
+          go test -v -count=1 -timeout 40m ./internal/acttests 2>&1 | tee "$RUNNER_TEMP/act.log"
+      - name: What failed
+        if: always()
+        run: grep -E -- '^\s*(--- (FAIL|SKIP)|act_test.go:[0-9]+: [a-zA-Z_.-]+\.ya?ml:)' "$RUNNER_TEMP/act.log" || true

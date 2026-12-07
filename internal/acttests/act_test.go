@@ -251,6 +251,7 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 			Secrets:    sc.secrets,
 			HostLabels: []string{"ubuntu-latest", "self-hosted"},
 			Parallel:   4,
+			Env:        cleanEnv(),
 			Actions:    &action.Store{Dir: cache, Token: token},
 			GitHub:     map[string]string{"repository": "nektos/act", "ref": "refs/heads/main"},
 			Emit: func(e event.Event) {
@@ -265,6 +266,12 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 				case event.Log:
 					if testing.Verbose() {
 						t.Logf("[%s] %s", e.Key, e.Line)
+					}
+				case event.Annotation:
+					t.Logf("[%s] %s: %s", e.Key, e.Level, e.Message)
+				case event.StepFinished:
+					if e.Conclusion == event.Failure {
+						t.Logf("[%s] step failed: %s", e.Key, e.Name)
 					}
 				}
 			},
@@ -299,4 +306,16 @@ func hasEvent(w *workflow.Workflow, name string) bool {
 func linuxContainers() bool {
 	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "linux"
+}
+
+// cleanEnv is the environment of a runner that has only what a machine has
+// without a developer's shell: the steps of act's workflows print theirs.
+func cleanEnv() []string {
+	var env []string
+	for _, name := range []string{"PATH", "HOME", "USER", "LANG", "TMPDIR", "DOCKER_HOST", "DOCKER_CONFIG", "SystemRoot", "TEMP", "TMP", "USERPROFILE", "ComSpec", "PATHEXT"} {
+		if v, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+v)
+		}
+	}
+	return env
 }
