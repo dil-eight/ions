@@ -82,7 +82,15 @@ type Exec struct {
 
 // Run runs the program as Script.Run does.
 func (e Exec) Run(ctx context.Context) (int, error) {
-	cmd := exec.Command(e.Program, e.Args...)
+	program := e.Program
+	// The program is looked for where the PATH of the program says, as a
+	// shell does for a command, and not where the PATH of this process does.
+	if e.Env != nil {
+		if found, err := LookPathIn(program, e.Env); err == nil {
+			program = found
+		}
+	}
+	cmd := exec.Command(program, e.Args...)
 	cmd.Dir = e.Dir
 	cmd.Env = e.Env
 	ownGroup(cmd)

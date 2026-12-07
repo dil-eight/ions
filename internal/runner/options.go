@@ -270,6 +270,20 @@ func (o *Options) minutes(n float64) time.Duration {
 // neither; and no key at all for any other input with neither.
 func (r *run) readInputs() error {
 	r.inputs = expr.NewObject()
+	// A workflow that is run for the event workflow_call is run as if a job
+	// called it: the inputs are those of its workflow_call.
+	if r.o.Event == "workflow_call" && r.w.Call != nil {
+		given := expr.NewObject()
+		for name, value := range r.o.Inputs {
+			given.Set(name, value)
+		}
+		inputs, err := callInputs(r.w.Call, given, &expr.Context{Named: expr.NewObject().Set("vars", r.vars)})
+		if err != nil {
+			return err
+		}
+		r.inputs = inputs
+		return nil
+	}
 	known := map[string]bool{}
 	for _, in := range r.w.Inputs {
 		known[in.Name] = true

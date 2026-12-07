@@ -1,0 +1,5 @@
+name: Fidelity context
+description: What an action sees of itself, for the scenarios that compare ions with GitHub.
+runs:
+  using: node20
+  main: main.js

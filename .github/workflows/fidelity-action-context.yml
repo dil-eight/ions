@@ -1,0 +1,27 @@
+# What the context and the environment say about the action a step belongs to,
+# that compare ions with GitHub. See docs/differences.md.
+name: Fidelity action context
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> run env GITHUB_ACTION_REPOSITORY=[${GITHUB_ACTION_REPOSITORY-unset}] GITHUB_ACTION_REF=[${GITHUB_ACTION_REF-unset}]"
+          echo "=> run ctx ref=[${{ github.action_ref }}] repo=[${{ github.action_repository }}]"
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fidelity-context
+      - uses: ./.github/actions/fidelity-context-composite
+      - uses: nektos/act-test-actions/composite-assert-action-ref-action@main
+
+  dockerfile-only:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cat > Dockerfile <<'DOCKER'
+          FROM alpine:3
+          ENTRYPOINT ["sh", "-c", "echo '=> from a Dockerfile'"]
+          DOCKER
+      - uses: ./

@@ -35,10 +35,21 @@ const Windows = "windows"
 // this machine. With no shell key it is PowerShell on Windows, and bash
 // elsewhere, or sh on a machine without bash, as on GitHub's runners.
 func ResolveShell(name, family string) (Shell, error) {
+	return ResolveShellIn(name, family, nil)
+}
+
+// ResolveShellIn is ResolveShell for a step that runs with an environment of
+// its own: its PATH says where the programs are, and not the one of this
+// process. A nil env is the environment of this process.
+func ResolveShellIn(name, family string, env []string) (Shell, error) {
 	if family == "" {
 		family = runtime.GOOS
 	}
-	return resolveShell(name, family, runtime.GOOS, exec.LookPath)
+	look := exec.LookPath
+	if env != nil {
+		look = func(program string) (string, error) { return LookPathIn(program, env) }
+	}
+	return resolveShell(name, family, runtime.GOOS, look)
 }
 
 // ResolveShellInContainer works out how to run a script for the shell key of

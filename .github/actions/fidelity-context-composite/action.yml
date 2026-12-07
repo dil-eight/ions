@@ -1,0 +1,12 @@
+name: Fidelity context composite
+description: What a composite action sees of itself, for the scenarios that compare ions with GitHub.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REF: ${{ github.action_ref }}
+        REPO: ${{ github.action_repository }}
+      run: |
+        echo "=> composite ctx ref=[$REF] repo=[$REPO]"
+        echo "=> composite env GITHUB_ACTION_REPOSITORY=[${GITHUB_ACTION_REPOSITORY-unset}] GITHUB_ACTION_REF=[${GITHUB_ACTION_REF-unset}]"

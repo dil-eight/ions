@@ -396,10 +396,6 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	if j.contSpec != nil {
 		return s.executeInBox(shellName, script, env)
 	}
-	shell, err := host.ResolveShell(shellName, shellFamily(in.runsOn, r.o.goos))
-	if err != nil {
-		return fail("%v", err)
-	}
 	dir, err := s.text(step.WorkingDirectory, job.Defaults.WorkingDirectory, r.w.Defaults.WorkingDirectory)
 	if err != nil {
 		return fail("The working directory of the step: %v", err)
@@ -411,6 +407,12 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 		return fail("The working directory '%s' does not exist.", dir)
 	}
 	return s.supervise(env, nil, func(ctx context.Context, penv []string) (int, error) {
+		// The program of the shell is looked for where the PATH of the step
+		// says: an earlier step may have put it there.
+		shell, err := host.ResolveShellIn(shellName, shellFamily(in.runsOn, r.o.goos), penv)
+		if err != nil {
+			return -1, err
+		}
 		return host.Script{
 			Shell:          shell,
 			Body:           script,
