@@ -35,7 +35,7 @@ jobs:
       web:
         image: nginx:alpine
         ports:
-          - 8081:80
+          - 38081:80
         options: >-
           --health-cmd "wget -q -O /dev/null http://localhost/"
           --health-interval 2s
@@ -43,15 +43,15 @@ jobs:
       proxy:
         image: nginx:alpine
         ports:
-          - 8082:80
+          - 38082:80
         options: >-
           --health-cmd "wget -q -O /dev/null http://web/"
           --health-interval 2s
           --health-retries 15
     steps:
       - run: |
-          echo "=> web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081)"
-          echo "=> proxy=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082)"
+          echo "=> web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:38081)"
+          echo "=> proxy=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:38082)"
 
   earlier-service-cannot-wait-for-later:
     runs-on: ubuntu-latest

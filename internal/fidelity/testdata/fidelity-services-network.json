@@ -1,0 +1,79 @@
+{
+  "workflow": "fidelity-services-network.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47763748170",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "earlier-service-cannot-wait-for-later",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "never",
+        "always"
+      ]
+    },
+    {
+      "name": "later-service-reaches-earlier",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "web=200",
+        "proxy=200"
+      ]
+    },
+    {
+      "name": "services-reach-each-other",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e web=$(node -e \"fetch('http://web').then(r =\u003e r.text()).then(t =\u003e console.log(t.includes('Welcome to nginx')))\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "web=true",
+        "proxy=200",
+        "hosts=true true"
+      ]
+    }
+  ]
+}

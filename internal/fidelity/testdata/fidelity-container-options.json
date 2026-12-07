@@ -1,0 +1,78 @@
+{
+  "workflow": "fidelity-container-options.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47763701274",
+  "recorded": "2026-12-07",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "options",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e uid=$(id -u)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "uid=1001",
+        "hostname=boxed",
+        "env=from-env from-options",
+        "tmpfs=yes",
+        "ulimit=2048",
+        "home=/github/home",
+        "write=ok"
+      ]
+    },
+    {
+      "name": "options-network",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e ran\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "volumes",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e named=$(test -d /data \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "named=yes",
+        "anonymous=yes",
+        "written=hello",
+        "bind=same",
+        "workspace=yes"
+      ]
+    }
+  ]
+}

@@ -372,7 +372,14 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 	}
 	j.cont.network = network
 
-	svcs := expr.NewObject()
+	// All the services are started first, and then waited for: as on GitHub,
+	// one whose health check reaches another service by its name is healthy
+	// once that one is up, whatever the order in the file.
+	type started struct {
+		spec     *containerSpec
+		name, id string
+	}
+	var up []started
 	for _, spec := range services {
 		if err := j.pullImage(s, spec); err != nil {
 			return fail("%v", err)
@@ -383,10 +390,14 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 		if err != nil {
 			return fail("%v", err)
 		}
-		if err := j.waitHealthy(spec, name); err != nil {
+		up = append(up, started{spec, name, id})
+	}
+	svcs := expr.NewObject()
+	for _, u := range up {
+		if err := j.waitHealthy(u.spec, u.name); err != nil {
 			return fail("%v", err)
 		}
-		svcs.Set(spec.id, expr.NewObject().Set("id", id).Set("network", network).Set("ports", j.portsOf(spec, name)))
+		svcs.Set(u.spec.id, expr.NewObject().Set("id", u.id).Set("network", network).Set("ports", j.portsOf(u.spec, u.name)))
 	}
 	j.job.Set("services", svcs)
 

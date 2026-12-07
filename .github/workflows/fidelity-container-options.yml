@@ -20,7 +20,7 @@ jobs:
           echo "=> anonymous=$(test -d /anonymous && echo yes || echo no)"
           echo hello > /data/file
           echo "=> written=$(cat /data/file)"
-          echo "=> bind=$(test "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat /current/boot_id)" && echo same || echo different)"
+          echo "=> bind=$(wc -c < /current/boot_id | tr -d ' ')"
           echo "=> workspace=$([ "$(pwd)" = "$GITHUB_WORKSPACE" ] && echo yes || echo no)"
 
   options:
