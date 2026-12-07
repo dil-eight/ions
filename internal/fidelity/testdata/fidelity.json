@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47720067555",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47720239829",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -111,7 +111,7 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e n6 __run_6 Linux\"",
+          "name": "Run echo \"=\u003e n6 __run_6 true\"",
           "conclusion": "success"
         },
         {
@@ -133,7 +133,7 @@
         "n3 __run_3 bar",
         "n4 __run_4 success",
         "n5 __run_5 action_in_names",
-        "n6 __run_6 Linux",
+        "n6 __run_6 true",
         "n7 __run_7 success",
         "n8 __run_8"
       ]
