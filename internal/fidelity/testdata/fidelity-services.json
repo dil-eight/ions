@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-services.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47721036255",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47721216825",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -39,7 +39,7 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e restore job hit=[true] matched=false\"",
+          "name": "Run norm() { echo \"$1\" | sed \"s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/\"; }",
           "conclusion": "success"
         },
         {
@@ -48,7 +48,7 @@
         }
       ],
       "lines": [
-        "restore job hit=[true] matched=false",
+        "restore job hit=[true] primary= matched=",
         "built tool other=no"
       ]
     },
@@ -61,12 +61,12 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e restore keys hit=[false] matched=true $(cat deps/lib.txt)\"",
+          "name": "Run norm() { echo \"$1\" | sed \"s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/\"; }",
           "conclusion": "success"
         }
       ],
       "lines": [
-        "restore keys hit=[false] matched=true built"
+        "restore keys hit=[false] primary=fidelity-RUN-v2 matched=fidelity-RUN-v1 built"
       ]
     },
     {
@@ -78,7 +78,7 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e save job hit=[] primary=false matched=[]\"",
+          "name": "Run norm() { echo \"$1\" | sed \"s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/\"; }",
           "conclusion": "success"
         },
         {
@@ -87,7 +87,7 @@
         }
       ],
       "lines": [
-        "save job hit=[] primary=false matched=[]"
+        "save job hit=[] primary= matched=[]"
       ]
     },
     {
@@ -206,12 +206,13 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e outputs id=true url=true digest=false\"",
+          "name": "Run echo \"=\u003e outputs id-number=$(echo \"$ID\" | grep -Ec '^[0-9]+$') digest-len=${#DIGEST} digest-hex=$(echo \"$DIGEST\" | grep -Ec '^[0-9a-f]+$')\"",
           "conclusion": "success"
         }
       ],
       "lines": [
-        "outputs id=true url=true digest=false"
+        "outputs id-number=1 digest-len=64 digest-hex=1",
+        "url ends with the id: 1 url starts: https://github.com/dil-eight/ions"
       ]
     }
   ]

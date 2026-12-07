@@ -131,7 +131,7 @@ jobs:
         with:
           path: deps
           key: deps-${{ hashFiles('lock.txt') }}
-      - run: echo "hit=[${{ steps.c.outputs.cache-hit }}] $(cat deps/lib.txt) matched=${{ steps.c.outputs.cache-matched-key != '' }}"
+      - run: echo "hit=[${{ steps.c.outputs.cache-hit }}] $(cat deps/lib.txt)"
   prefix:
     needs: restore
     runs-on: ubuntu-latest
@@ -163,7 +163,7 @@ jobs:
 	check(t, "jobs", r.jobs()+"\n"+r.annotations("save")+r.annotations("restore"), "save=success restore=success prefix=success miss=success\n")
 	for key, want := range map[string]string{
 		"save":    "hit=[]",
-		"restore": "hit=[true] built matched=true",
+		"restore": "hit=[true] built",
 		"prefix":  "hit=[false] built",
 		"miss":    "hit=[]",
 	} {

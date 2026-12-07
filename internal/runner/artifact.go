@@ -140,7 +140,7 @@ func (s *stepRun) uploadArtifact() string {
 		rels = append(rels, filepath.ToSlash(rel))
 	}
 	store.next++
-	a := &artifact{id: store.next, name: name, size: size, digest: "sha256:" + hex.EncodeToString(h.Sum(nil)), files: rels}
+	a := &artifact{id: store.next, name: name, size: size, digest: hex.EncodeToString(h.Sum(nil)), files: rels}
 	store.items[name] = a
 
 	github := func(key string) string {

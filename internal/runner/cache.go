@@ -115,7 +115,10 @@ func (s *stepRun) cacheStep(kind string) string {
 			return p.cachePost(paths, key, version), nil
 		})
 	}
-	s.outputs.Set("cache-primary-key", key)
+	// Only actions/cache/restore has the outputs of the keys.
+	if kind == "cache-restore" {
+		s.outputs.Set("cache-primary-key", key)
+	}
 	dir := s.j.in.r.cacheFolder(version)
 	matched, file, ok := findCache(dir, key, restoreKeys)
 	if !ok {
@@ -138,7 +141,9 @@ func (s *stepRun) cacheStep(kind string) string {
 		s.info("Cache restored from key: %s", matched)
 	}
 	s.outputs.Set("cache-hit", fmt.Sprint(exact))
-	s.outputs.Set("cache-matched-key", matched)
+	if kind == "cache-restore" {
+		s.outputs.Set("cache-matched-key", matched)
+	}
 	return event.Success
 }
 
