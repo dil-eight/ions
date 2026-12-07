@@ -1,0 +1,18 @@
+name: Fidelity Docker
+description: A Docker action for the scenarios that compare ions with GitHub.
+inputs:
+  who:
+    description: Whom to greet.
+    default: world
+outputs:
+  message:
+    description: What was said.
+runs:
+  using: docker
+  image: Dockerfile
+  args:
+    - ${{ inputs.who }}
+    - second arg
+  env:
+    FROM_ACTION: action-env
+  post-entrypoint: /post.sh

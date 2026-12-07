@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -41,6 +42,9 @@ func TestAgainstGitHub(t *testing.T) {
 }
 
 func compare(t *testing.T, rec Recording) {
+	if strings.Contains(rec.Workflow, "docker") && !linuxContainers() {
+		t.Skip("this machine cannot run Linux containers")
+	}
 	w, err := workflow.Load(filepath.Join("..", "..", ".github", "workflows", rec.Workflow))
 	if err != nil {
 		t.Fatal(err)
@@ -139,4 +143,10 @@ func compare(t *testing.T, rec Recording) {
 			}
 		}
 	}
+}
+
+// linuxContainers reports whether Docker is there and runs Linux containers.
+func linuxContainers() bool {
+	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "linux"
 }

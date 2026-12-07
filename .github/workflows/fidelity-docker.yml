@@ -1,0 +1,33 @@
+# Scenarios with Docker actions and images that compare ions with GitHub. The
+# test skips them on a machine that cannot run Linux containers.
+# See fidelity-actions.yml and docs/differences.md.
+name: Fidelity Docker
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  docker-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        uses: ./.github/actions/fidelity-docker
+        env:
+          FROM_STEP: step-env
+        with:
+          who: ions
+      - run: |
+          echo "=> output=${{ steps.d.outputs.message }}"
+          echo "=> file=$(cat from-docker.txt)"
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - id: i
+        uses: docker://alpine:3
+        env:
+          FROM_STEP: step-env
+        with:
+          entrypoint: sh
+          args: -c 'echo "=> image env=$FROM_STEP cwd=$(pwd) event=$GITHUB_EVENT_NAME in=$INPUT_ARGS"; echo "made=yes" >> "$GITHUB_OUTPUT"'
+      - run: echo "=> image output=${{ steps.i.outputs.made }} action=${{ github.action }}"

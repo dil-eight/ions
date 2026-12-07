@@ -1,0 +1,196 @@
+{
+  "workflow": "fidelity-actions-failing.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47719515420",
+  "recorded": "2026-12-07",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "after",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after result=failure output=made-before-failing\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after result=failure output=made-before-failing"
+      ]
+    },
+    {
+      "name": "call / inner",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"result=made-before-failing\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "failure"
+        }
+      ],
+      "lines": [
+        "inner fails"
+      ]
+    },
+    {
+      "name": "call / second",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "call / third",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e third needs=failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "third needs=failure"
+      ]
+    },
+    {
+      "name": "composite-continue",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite-fail",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e outer outcome=failure conclusion=success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "c1",
+        "c2 fails",
+        "c3 always",
+        "c4 failure()",
+        "outer outcome=failure conclusion=success"
+      ]
+    },
+    {
+      "name": "composite-failure",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite-fail",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e outer early=yes outcome=failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "c1",
+        "c2 fails",
+        "c3 always",
+        "c4 failure()",
+        "outer early=yes outcome=failure"
+      ]
+    },
+    {
+      "name": "missing-action",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/nowhere",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e after the missing action\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after the missing action"
+      ]
+    },
+    {
+      "name": "post-after-failure",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e failing\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e after the failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "main word=main unused=dflt state=-",
+        "main action=__self path-set=no",
+        "failing",
+        "after the failure",
+        "post action=__self k=kept"
+      ]
+    },
+    {
+      "name": "skipped-action",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-js",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e done\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "done"
+      ]
+    }
+  ]
+}
