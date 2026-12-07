@@ -393,7 +393,7 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	if err != nil {
 		return fail("The shell of the step: %v", err)
 	}
-	if job.Container != nil {
+	if j.contSpec != nil {
 		return s.executeInBox(shellName, script, env)
 	}
 	shell, err := host.ResolveShell(shellName, shellFamily(in.runsOn, r.o.goos))

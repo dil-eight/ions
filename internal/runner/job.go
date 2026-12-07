@@ -45,6 +45,10 @@ type jobRun struct {
 	// cont are the containers of the job, nil before they are started and
 	// for a job that has none.
 	cont *containers
+	// contSpec and svcSpecs are the container and the services of the job once
+	// their expressions are worked out; nil and empty for those that are left out.
+	contSpec *containerSpec
+	svcSpecs []*containerSpec
 }
 
 var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -137,7 +141,10 @@ func (in *instance) prepare(j *jobRun) string {
 
 	j.named = r.named(in.js, in)
 	osName, archName := runnerOS(r.o.goos), runnerArch(r.o.goarch)
-	if job.Container != nil && r.dockerProblem() == "" {
+	if err := j.evalSpecs(); err != nil {
+		return fail("The template is not valid. %s", r.mask(err.Error()))
+	}
+	if j.contSpec != nil && r.dockerProblem() == "" {
 		// The steps run in a Linux container.
 		osName, archName = "Linux", runnerArch(r.dockerArch)
 	}

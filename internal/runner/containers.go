@@ -87,8 +87,33 @@ func (j *jobRun) inBox() *containers {
 
 // wantsContainers says whether the job has a container or services.
 func (j *jobRun) wantsContainers() bool {
+	return j.contSpec != nil || len(j.svcSpecs) > 0
+}
+
+// evalSpecs works out the container and the services of the job. As on
+// GitHub, one whose image comes out empty is left out: a job whose container
+// has no image runs on this machine, and a service with none is not started.
+// Credentials that come out empty make the template not valid.
+func (j *jobRun) evalSpecs() error {
 	job := j.in.js.job
-	return job.Container != nil || len(job.Services) > 0
+	ctx := &expr.Context{Named: j.named, Workspace: j.workspace}
+	if job.Container != nil {
+		spec, err := evalSpec(job.Container, ctx, "")
+		if err != nil {
+			return fmt.Errorf("container: %v", err)
+		}
+		j.contSpec = spec
+	}
+	for _, svc := range job.Services {
+		spec, err := evalSpec(svc.Spec, ctx, svc.ID)
+		if err != nil {
+			return fmt.Errorf("services.%s: %v", svc.ID, err)
+		}
+		if spec != nil {
+			j.svcSpecs = append(j.svcSpecs, spec)
+		}
+	}
+	return nil
 }
 
 // containerSpec is a container: key once its expressions are worked out.
@@ -142,6 +167,9 @@ func evalSpec(node *workflow.Node, ctx *expr.Context, id string) (*containerSpec
 					u, _ := obj.Get("username")
 					p, _ := obj.Get("password")
 					spec.user, spec.password = expr.ToString(u), expr.ToString(p)
+					if spec.user == "" || spec.password == "" {
+						return nil, fmt.Errorf("credentials: Unexpected value ''")
+					}
 				}
 			}
 		}
@@ -149,7 +177,7 @@ func evalSpec(node *workflow.Node, ctx *expr.Context, id string) (*containerSpec
 		spec.image = expr.ToString(v)
 	}
 	if strings.TrimSpace(spec.image) == "" {
-		return nil, fmt.Errorf("The image of the container is empty.")
+		return nil, nil
 	}
 	spec.image = strings.TrimSpace(spec.image)
 	return spec, nil
@@ -337,7 +365,6 @@ func (j *jobRun) portsOf(spec *containerSpec, name string) *expr.Object {
 // services, and the container of the job.
 func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 	in, r := j.in, j.in.r
-	job := in.js.job
 	fail := func(format string, args ...any) (string, *int) {
 		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
@@ -347,23 +374,7 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 	}
 
 	j.cont = &containers{pulled: map[string]bool{}}
-	ctx := &expr.Context{Named: j.named, Workspace: j.workspace}
-	var jobSpec *containerSpec
-	if job.Container != nil {
-		spec, err := evalSpec(job.Container, ctx, "")
-		if err != nil {
-			return fail("The container of the job: %v", err)
-		}
-		jobSpec = spec
-	}
-	var services []*containerSpec
-	for _, svc := range job.Services {
-		spec, err := evalSpec(svc.Spec, ctx, svc.ID)
-		if err != nil {
-			return fail("The service %s: %v", svc.ID, err)
-		}
-		services = append(services, spec)
-	}
+	jobSpec, services := j.contSpec, j.svcSpecs
 
 	network := "ions_network_" + randomHex(8)
 	s.output("Create local container network")

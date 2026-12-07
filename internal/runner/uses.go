@@ -437,7 +437,7 @@ func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object)
 	if info, err := os.Stat(script); err != nil || info.IsDir() {
 		return fail("File not found: '%s'", script)
 	}
-	if in.js.job.Container != nil {
+	if j.contSpec != nil {
 		return s.executeNodeInBox(la, script, inputs, env)
 	}
 	node, note, err := r.store().NodeFor(in.soft, la.action.Runs.NodeVersion())

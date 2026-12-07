@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-services-network.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47764069110",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47764203055",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -28,6 +28,40 @@
       "lines": [
         "never",
         "always"
+      ]
+    },
+    {
+      "name": "empty-container-image",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e on host=$([ -d /__w ] \u0026\u0026 echo container || echo host) container=[]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "on host=host container=[]"
+      ]
+    },
+    {
+      "name": "empty-service-image",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e skipped id=[] web=false\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "skipped id=[] web=true"
       ]
     },
     {

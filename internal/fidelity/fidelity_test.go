@@ -65,14 +65,24 @@ func compare(t *testing.T, rec Recording) {
 	}
 	// The credentials of a container are given only where the token belongs
 	// to the run: a token of this machine's user is not sent to a registry.
+	// Elsewhere the job that logs in with it is left out.
 	var secrets map[string]string
+	var only []string
 	actor := "ions"
 	if rec.Workflow == "fidelity-container-credentials.yml" {
-		if os.Getenv("GITHUB_ACTIONS") != "true" || token == "" {
-			t.Skip("it logs in to ghcr.io with the token of a GitHub run")
+		if os.Getenv("GITHUB_ACTIONS") == "true" && token != "" {
+			secrets = map[string]string{"GITHUB_TOKEN": token}
+			actor = os.Getenv("GITHUB_ACTOR")
+		} else {
+			only = []string{"bad", "empty-password"}
+			var rest []Job
+			for _, job := range rec.Jobs {
+				if job.Name != "good" {
+					rest = append(rest, job)
+				}
+			}
+			rec.Jobs = rest
 		}
-		secrets = map[string]string{"GITHUB_TOKEN": token}
-		actor = os.Getenv("GITHUB_ACTOR")
 	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
@@ -98,6 +108,7 @@ func compare(t *testing.T, rec Recording) {
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow: w,
+		Jobs:     only,
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
 		Dir:        filepath.Join("..", ".."),
