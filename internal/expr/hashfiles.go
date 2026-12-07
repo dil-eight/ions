@@ -356,6 +356,19 @@ func searchPaths(patterns []globPattern) []string {
 // patterns, each walked depth first with the names in a folder sorted.
 // Folders and what lies outside the workspace are left out.
 func matchFiles(workspace string, lines []string, follow bool) ([]string, error) {
+	return glob(workspace, lines, follow, false)
+}
+
+// MatchFiles lists the files that glob patterns match, the way the actions
+// that take paths read them (upload-artifact, cache): patterns are relative
+// to the workspace, ! takes away, and a pattern for a folder takes what is in
+// it. With outside, files beyond the workspace are listed too, for patterns
+// such as ~/.cache.
+func MatchFiles(workspace string, lines []string, follow, outside bool) ([]string, error) {
+	return glob(workspace, lines, follow, outside)
+}
+
+func glob(workspace string, lines []string, follow, outside bool) ([]string, error) {
 	workspace, err := filepath.Abs(workspace)
 	if err != nil {
 		return nil, err
@@ -429,7 +442,7 @@ func matchFiles(workspace string, lines []string, follow bool) ([]string, error)
 
 	inside := files[:0]
 	for _, name := range files {
-		if !strings.HasPrefix(name, workspace+string(filepath.Separator)) {
+		if !outside && !strings.HasPrefix(name, workspace+string(filepath.Separator)) {
 			continue
 		}
 		// A matched link may lead to a folder, which has nothing to hash.

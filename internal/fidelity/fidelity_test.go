@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/runner"
 	"github.com/dil-eight/ions/internal/workflow"
@@ -62,6 +63,8 @@ func compare(t *testing.T, rec Recording) {
 		Dir:        filepath.Join("..", ".."),
 		Event:      "workflow_dispatch",
 		HostLabels: []string{"ubuntu-latest"},
+		// Caches of earlier runs would answer the keys of these.
+		Actions: &action.Store{Dir: t.TempDir()},
 		// The scenarios hold timeouts of a minute, which is as short as
 		// GitHub takes them.
 		Minute: time.Second,

@@ -1,0 +1,355 @@
+package runner
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+)
+
+// artifactStore keeps the artifacts of a run, which jobs of the run, and the
+// jobs of the workflows they call, share. They are folders under the files
+// of the run, so --temp keeps them.
+type artifactStore struct {
+	mu    sync.Mutex
+	dir   string
+	next  int
+	items map[string]*artifact
+}
+
+type artifact struct {
+	id     int
+	name   string
+	size   int64
+	digest string
+	files  []string
+}
+
+func newArtifactStore(dir string) *artifactStore {
+	return &artifactStore{dir: dir, items: map[string]*artifact{}}
+}
+
+// uploadArtifact does what actions/upload-artifact does: it keeps the files
+// the paths name, under a name, for the jobs of the run to download.
+func (s *stepRun) uploadArtifact() string {
+	j := s.j
+	r := j.in.r
+	in, err := s.withInputs()
+	if err != nil {
+		return s.failure("%v", err)
+	}
+	name := in["name"]
+	if name == "" {
+		name = "artifact"
+	}
+	patterns := lines(in["path"])
+	if len(patterns) == 0 {
+		return s.failure("Input required and not supplied: path")
+	}
+	ifNo := strings.ToLower(in["if-no-files-found"])
+	switch ifNo {
+	case "":
+		ifNo = "warn"
+	case "warn", "error", "ignore":
+	default:
+		return s.failure("Unexpected input '%s', must be one of: warn, error, ignore", in["if-no-files-found"])
+	}
+	overwrite := in["overwrite"] == "true"
+	hidden := in["include-hidden-files"] == "true"
+	for _, c := range `"':<>|*?` + "\r\n" {
+		if strings.ContainsRune(name, c) {
+			return s.failure("The artifact name is not valid: %s. Contains the following character: %q", name, string(c))
+		}
+	}
+
+	files, err := expr.MatchFiles(j.workspace, patterns, false, true)
+	if err != nil {
+		return s.failure("%v", err)
+	}
+	root := searchRoot(j.workspace, patterns, files)
+	var kept []string
+	for _, f := range files {
+		rel, err := filepath.Rel(root, f)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		if !hidden && hasHiddenSegment(rel) {
+			continue
+		}
+		kept = append(kept, f)
+	}
+	if len(kept) == 0 {
+		msg := fmt.Sprintf("No files were found with the provided path: %s. No artifacts will be uploaded.", strings.Join(patterns, "\n"))
+		switch ifNo {
+		case "error":
+			return s.failure("%s", msg)
+		case "warn":
+			s.warning("%s", msg)
+		default:
+			s.info("%s", msg)
+		}
+		return event.Success
+	}
+	s.info("With the provided path, there will be %d file%s uploaded", len(kept), plural(len(kept)))
+
+	store := r.artifacts
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if old := store.items[name]; old != nil {
+		if !overwrite {
+			return s.failure("Failed to CreateArtifact: Received non-retryable error: Failed request: (409) Conflict: an artifact with this name already exists on the workflow run")
+		}
+		s.warning("An artifact with the name '%s' already exists on the workflow run. Overwriting it.", name)
+		os.RemoveAll(filepath.Join(store.dir, name))
+		delete(store.items, name)
+	}
+
+	target := filepath.Join(store.dir, name)
+	h := sha256.New()
+	var size int64
+	var rels []string
+	sort.Strings(kept)
+	for _, f := range kept {
+		rel, _ := filepath.Rel(root, f)
+		to := filepath.Join(target, rel)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return s.failure("%v", err)
+		}
+		info, err := os.Stat(f)
+		if err != nil {
+			return s.failure("%v", err)
+		}
+		if err := copyFile(f, to, info.Mode().Perm()); err != nil {
+			return s.failure("%v", err)
+		}
+		fmt.Fprintf(h, "%s\x00%d\x00", filepath.ToSlash(rel), info.Size())
+		if err := hashInto(h, to); err != nil {
+			return s.failure("%v", err)
+		}
+		size += info.Size()
+		rels = append(rels, filepath.ToSlash(rel))
+	}
+	store.next++
+	a := &artifact{id: store.next, name: name, size: size, digest: "sha256:" + hex.EncodeToString(h.Sum(nil)), files: rels}
+	store.items[name] = a
+
+	github := func(key string) string {
+		g, _ := j.named.Get("github")
+		v, _ := g.(*expr.Object).Get(key)
+		return expr.ToString(v)
+	}
+	url := fmt.Sprintf("%s/%s/actions/runs/%s/artifacts/%d", github("server_url"), github("repository"), github("run_id"), a.id)
+	s.info("Artifact %s has been successfully uploaded! Final size is %d bytes. Artifact ID is %d", name, size, a.id)
+	s.info("Artifact download URL: %s", url)
+	s.outputs.Set("artifact-id", strconv.Itoa(a.id))
+	s.outputs.Set("artifact-url", url)
+	s.outputs.Set("artifact-digest", a.digest)
+	return event.Success
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+func hashInto(h io.Writer, name string) error {
+	f, err := os.Open(name)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = io.Copy(h, f)
+	return err
+}
+
+// hasHiddenSegment reports whether a path has a part that starts with a dot.
+func hasHiddenSegment(rel string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		if strings.HasPrefix(part, ".") && part != "." && part != ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// searchRoot is the folder the files of an upload are named from: the folder
+// that holds all the places the patterns search, which is the folder of the
+// first part of a pattern before it has a wildcard.
+func searchRoot(workspace string, patterns, files []string) string {
+	var roots []string
+	for _, p := range patterns {
+		if strings.HasPrefix(p, "!") {
+			continue
+		}
+		p = filepath.ToSlash(p)
+		abs := p
+		switch {
+		case strings.HasPrefix(p, "~/"):
+			if home, err := os.UserHomeDir(); err == nil {
+				abs = filepath.ToSlash(home) + p[1:]
+			}
+		case !filepath.IsAbs(filepath.FromSlash(p)) && !strings.HasPrefix(p, "/"):
+			abs = filepath.ToSlash(workspace) + "/" + strings.TrimPrefix(p, "./")
+		}
+		var keep []string
+		for _, seg := range strings.Split(abs, "/") {
+			if strings.ContainsAny(seg, "*?[]{}") {
+				break
+			}
+			keep = append(keep, seg)
+		}
+		root := filepath.FromSlash(strings.Join(keep, "/"))
+		if root == "" {
+			root = string(filepath.Separator)
+		}
+		if info, err := os.Stat(root); err == nil && !info.IsDir() {
+			root = filepath.Dir(root)
+		}
+		roots = append(roots, root)
+	}
+	if len(roots) == 0 {
+		return workspace
+	}
+	lca := roots[0]
+	for _, r := range roots[1:] {
+		lca = commonFolder(lca, r)
+	}
+	return lca
+}
+
+// commonFolder gives the deepest folder that holds both.
+func commonFolder(a, b string) string {
+	as, bs := strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator))
+	var common []string
+	for i := 0; i < len(as) && i < len(bs) && as[i] == bs[i]; i++ {
+		common = append(common, as[i])
+	}
+	if len(common) == 0 || (len(common) == 1 && common[0] == "") {
+		return string(filepath.Separator)
+	}
+	return strings.Join(common, string(filepath.Separator))
+}
+
+// downloadArtifact does what actions/download-artifact does: it puts the
+// artifacts of this run, one or several, in a folder.
+func (s *stepRun) downloadArtifact() string {
+	j := s.j
+	r := j.in.r
+	in, err := s.withInputs()
+	if err != nil {
+		return s.failure("%v", err)
+	}
+	if in["run-id"] != "" || in["repository"] != "" {
+		return s.failure("ions has only the artifacts of the run it is running, so run-id and repository cannot be used.")
+	}
+	dest := in["path"]
+	if dest == "" {
+		dest = "."
+	}
+	if strings.HasPrefix(dest, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			dest = filepath.Join(home, dest[1:])
+		}
+	}
+	if !filepath.IsAbs(dest) {
+		dest = filepath.Join(j.workspace, dest)
+	}
+	merge := in["merge-multiple"] == "true"
+
+	store := r.artifacts
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	var names []string
+	for name := range store.items {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	var chosen []*artifact
+	single := false
+	switch {
+	case in["name"] != "":
+		a := store.items[in["name"]]
+		if a == nil {
+			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using actions/upload-artifact@v4+.", in["name"])
+		}
+		chosen, single = []*artifact{a}, true
+		s.info("Downloading single artifact")
+	case in["artifact-ids"] != "":
+		for _, id := range strings.Split(in["artifact-ids"], ",") {
+			id = strings.TrimSpace(id)
+			found := false
+			for _, name := range names {
+				if strconv.Itoa(store.items[name].id) == id {
+					chosen, found = append(chosen, store.items[name]), true
+				}
+			}
+			if !found {
+				return s.failure("Unable to download artifact(s): Artifact not found for id: %s", id)
+			}
+		}
+		single = len(chosen) == 1
+		s.info("Downloading artifacts by ID")
+	default:
+		for _, name := range names {
+			if in["pattern"] != "" {
+				if ok, _ := path.Match(strings.ReplaceAll(in["pattern"], "**", "*"), name); !ok {
+					continue
+				}
+			}
+			chosen = append(chosen, store.items[name])
+		}
+		if len(chosen) == 0 && in["pattern"] != "" {
+			return s.failure("Unable to download artifact(s): No artifacts found matching pattern '%s'", in["pattern"])
+		}
+		s.info("Downloading multiple artifacts")
+	}
+
+	s.info("Preparing to download the following artifacts:")
+	for _, a := range chosen {
+		s.info("- %s (ID: %d, Size: %d, Digest: %s)", a.name, a.id, a.size, a.digest)
+	}
+	for _, a := range chosen {
+		target := dest
+		if !single && !merge {
+			target = filepath.Join(dest, a.name)
+		}
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			return s.failure("%v", err)
+		}
+		for _, rel := range a.files {
+			from := filepath.Join(store.dir, a.name, filepath.FromSlash(rel))
+			to := filepath.Join(target, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+				return s.failure("%v", err)
+			}
+			info, err := os.Stat(from)
+			if err != nil {
+				return s.failure("%v", err)
+			}
+			if err := copyFile(from, to, info.Mode().Perm()); err != nil {
+				return s.failure("%v", err)
+			}
+		}
+		s.info("Extracting artifact entry: %s", target)
+	}
+	s.info("Artifact download completed successfully.")
+	if len(chosen) > 1 || !single {
+		s.info("Total of %d artifact(s) downloaded", len(chosen))
+	}
+	s.outputs.Set("download-path", dest)
+	s.info("Download artifact has finished successfully")
+	return event.Success
+}

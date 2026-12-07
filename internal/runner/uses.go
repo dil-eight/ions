@@ -38,9 +38,10 @@ type actionRun struct {
 	registered  bool
 	// image is the image built from the Dockerfile of the action.
 	image string
-	// shortcut is set for a checkout of the repository of the run that ions
-	// did itself: its post does nothing.
+	// shortcut is set for a step of an action that ions does itself;
+	// postFn is its post, or nil for one that does nothing.
 	shortcut bool
+	postFn   func(s *stepRun) (string, *int)
 }
 
 // contextNameOf gives the github.action of a step that uses an action and has
@@ -119,10 +120,10 @@ func (j *jobRun) setUp() string {
 				continue
 			case ref.Kind == action.Local:
 				continue
-			case isCheckout(step.Uses):
-				// Checking out the repository of the run is done here, and
-				// needs nothing from GitHub; the action is fetched only if
-				// the step asks for something else.
+			case builtinKind(step.Uses) != "":
+				// ions does these itself, and needs nothing from GitHub; a
+				// checkout of another repository is the one case where the
+				// action is fetched, when its step comes.
 				continue
 			case ref.IsWorkflow():
 				return fail("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
@@ -256,12 +257,17 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 		s.annotateError(j.in.r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
 	}
-	if s.phase == phaseMain && isCheckout(s.step.Uses) {
-		if handled, conclusion, code := s.ownCheckout(); handled {
-			return conclusion, code
+	if s.phase == phaseMain {
+		if kind := builtinKind(s.step.Uses); kind != "" {
+			if handled, conclusion, code := s.builtin(kind); handled {
+				return conclusion, code
+			}
 		}
 	}
 	if s.act != nil && s.act.shortcut {
+		if s.phase == phasePost && s.act.postFn != nil {
+			return s.act.postFn(s)
+		}
 		return event.Success, nil
 	}
 	if s.phase == phasePull {

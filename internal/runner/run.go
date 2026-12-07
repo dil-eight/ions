@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"os"
+	"path/filepath"
 
 	"github.com/dil-eight/ions/internal/event"
 )
@@ -100,6 +101,9 @@ func (r *run) prepare() error {
 			return err
 		}
 		r.temp = temp
+	}
+	if r.artifacts == nil {
+		r.artifacts = newArtifactStore(filepath.Join(r.temp, "artifacts"))
 	}
 	eventPath, err := r.writePayload()
 	if err != nil {

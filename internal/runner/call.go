@@ -116,6 +116,7 @@ func (in *instance) call() (string, *expr.Object) {
 	o.Secrets = secrets
 	o.callInputs = inputs
 	o.depth = r.o.depth + 1
+	o.artifacts = r.artifacts
 	o.TempDir = filepath.Join(r.temp, "call-"+unsafeInPath.ReplaceAllString(in.key, "_"))
 	o.Emit = in.nestedSink()
 	sub, err := newRun(o)

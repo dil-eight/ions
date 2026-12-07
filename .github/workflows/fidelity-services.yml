@@ -1,0 +1,171 @@
+# Scenarios with artifacts and caches that compare ions with GitHub. The
+# cache keys hold the id of the run, so a run starts with no cache of its own.
+# See fidelity-actions.yml and docs/differences.md.
+name: Fidelity services
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  KEY: fidelity-${{ github.run_id }}-${{ github.run_attempt }}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out/sub other
+          echo one > out/a.txt
+          echo two > out/sub/b.txt
+          echo hidden > out/.hidden
+          echo three > other/c.txt
+      - id: bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: out/
+      - id: single
+        uses: actions/upload-artifact@v4
+        with:
+          name: single
+          path: out/a.txt
+      - id: hidden
+        uses: actions/upload-artifact@v4
+        with:
+          name: with-hidden
+          path: out/
+          include-hidden-files: true
+      - id: two
+        uses: actions/upload-artifact@v4
+        with:
+          name: two-paths
+          path: |
+            out/sub/b.txt
+            other/c.txt
+      - id: glob
+        uses: actions/upload-artifact@v4
+        with:
+          name: glob
+          path: |
+            out/**/*.txt
+            !out/sub/*
+      - run: |
+          echo "=> outputs id=${{ steps.bundle.outputs.artifact-id != '' }} url=${{ steps.bundle.outputs.artifact-url != '' }} digest=${{ startsWith(steps.bundle.outputs.artifact-digest, 'sha256:') }}"
+
+  download:
+    needs: upload
+    runs-on: ubuntu-latest
+    steps:
+      - id: one
+        uses: actions/download-artifact@v4
+        with:
+          name: bundle
+          path: got-bundle
+      - uses: actions/download-artifact@v4
+        with:
+          name: single
+          path: got-single
+      - uses: actions/download-artifact@v4
+        with:
+          name: with-hidden
+          path: got-hidden
+      - uses: actions/download-artifact@v4
+        with:
+          name: two-paths
+          path: got-two
+      - uses: actions/download-artifact@v4
+        with:
+          name: glob
+          path: got-glob
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s*
+          path: pattern
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: s*
+          merge-multiple: true
+          path: merged
+      - run: |
+          echo "=> path ends with got-bundle: ${{ endsWith(steps.one.outputs.download-path, '/got-bundle') }}"
+          find got-bundle got-single got-hidden got-two got-glob all pattern merged -type f | sort | sed 's/^/=> file /'
+          echo "=> content $(cat got-bundle/a.txt) $(cat got-bundle/sub/b.txt)"
+
+  cache-save:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            tools/bin
+          key: ${{ env.KEY }}-v1
+      - run: |
+          echo "=> save job hit=[${{ steps.c.outputs.cache-hit }}] primary=${{ steps.c.outputs.cache-primary-key == format('{0}-v1', env.KEY) }} matched=[${{ steps.c.outputs.cache-matched-key }}]"
+          mkdir -p deps tools/bin
+          echo built > deps/lib.txt
+          echo tool > tools/bin/tool
+          echo skipped > tools/other.txt
+
+  cache-restore:
+    needs: cache-save
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            tools/bin
+          key: ${{ env.KEY }}-v1
+      - run: |
+          echo "=> restore job hit=[${{ steps.c.outputs.cache-hit }}] matched=${{ steps.c.outputs.cache-matched-key == format('{0}-v1', env.KEY) }}"
+          echo "=> $(cat deps/lib.txt) $(cat tools/bin/tool) other=$(test -e tools/other.txt && echo yes || echo no)"
+
+  cache-restore-keys:
+    needs: cache-save
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            deps
+            tools/bin
+          key: ${{ env.KEY }}-v2
+          restore-keys: |
+            nothing-like-this-
+            ${{ env.KEY }}-
+      - run: echo "=> restore keys hit=[${{ steps.c.outputs.cache-hit }}] matched=${{ steps.c.outputs.cache-matched-key == format('{0}-v1', env.KEY) }} $(cat deps/lib.txt)"
+
+  cache-lookup:
+    needs: cache-save
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            deps
+            tools/bin
+          key: ${{ env.KEY }}-v1
+          lookup-only: true
+      - run: echo "=> lookup hit=[${{ steps.c.outputs.cache-hit }}] restored=$(test -e deps/lib.txt && echo yes || echo no)"
+      - id: miss
+        uses: actions/cache/restore@v4
+        with:
+          path: deps
+          key: ${{ env.KEY }}-never
+      - run: echo "=> miss hit=[${{ steps.miss.outputs.cache-hit }}]"
+
+  cache-save-only:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mkdir -p saved && echo saved > saved/f.txt
+      - uses: actions/cache/save@v4
+        with:
+          path: saved
+          key: ${{ env.KEY }}-saved
+      - run: echo "=> done"

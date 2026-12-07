@@ -1,0 +1,66 @@
+# Artifacts and caches that go wrong: this run is red on purpose. See
+# fidelity-services.yml and docs/differences.md.
+name: Fidelity services failing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo x > f.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n
+          path: f.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: n
+          path: f.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overwritten
+          path: f.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overwritten
+          path: f.txt
+          overwrite: true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nothing-warn
+          path: nothing.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nothing-ignore
+          path: nothing.txt
+          if-no-files-found: ignore
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nothing-error
+          path: nothing.txt
+          if-no-files-found: error
+      - if: always()
+        uses: actions/download-artifact@v4
+        with:
+          name: absent
+      - if: always()
+        run: echo "=> end"
+
+  caches:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/cache/restore@v4
+        with:
+          path: nothing
+          key: fidelity-absent-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - if: always()
+        run: echo "=> after the miss outcome=${{ steps.c.outcome }}"

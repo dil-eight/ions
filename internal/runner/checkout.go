@@ -19,8 +19,7 @@ import (
 // isCheckout reports whether a uses value names actions/checkout, whatever
 // its version.
 func isCheckout(uses string) bool {
-	ref, err := action.ParseRef(uses)
-	return err == nil && ref.Kind == action.Remote && strings.EqualFold(ref.Owner+"/"+ref.Repo, "actions/checkout") && ref.Path == ""
+	return builtinKind(uses) == "checkout"
 }
 
 // ownCheckout runs a step of actions/checkout that asks for the repository of
@@ -83,14 +82,26 @@ func (s *stepRun) ownCheckout() (handled bool, conclusion string, exitCode *int)
 // registerCheckoutPost gives the step the post that the real checkout has,
 // which does nothing here: the steps of a job are the same as on GitHub.
 func (s *stepRun) registerCheckoutPost() {
+	s.registerPost("always()", nil)
+}
+
+// registerPost makes the step one that has a post, which runs when the job
+// ends, if cond holds then. A nil fn is a post that does nothing. It gives
+// the actionRun of the step.
+func (s *stepRun) registerPost(cond string, fn func(s *stepRun) (string, *int)) *actionRun {
+	if act := s.j.acts[s.step]; act != nil && act.shortcut {
+		return act
+	}
 	always, _ := expr.ParseCondition("always()")
+	when, _ := expr.ParseCondition(cond)
 	ref, _ := action.ParseRef(s.step.Uses)
 	act := &actionRun{
-		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, registered: true, shortcut: true,
-		loaded: &loaded{ref: ref, action: &workflow.Action{Runs: workflow.ActionRuns{Using: "node20", Post: "post", PreIf: always, PostIf: always}}},
+		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, registered: true, shortcut: true, postFn: fn,
+		loaded: &loaded{ref: ref, action: &workflow.Action{Runs: workflow.ActionRuns{Using: "node20", Post: "post", PreIf: always, PostIf: when}}},
 	}
 	s.j.acts[s.step] = act
 	s.j.posts = append(s.j.posts, act)
+	return act
 }
 
 // fillWorkspace puts the repository in src into the folder dst: a clone of

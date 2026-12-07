@@ -75,6 +75,9 @@ type Options struct {
 	// how many workflows deep it is.
 	callInputs *expr.Object
 	depth      int
+	// artifacts are those of the run that has this one as a called
+	// workflow.
+	artifacts *artifactStore
 
 	// For tests.
 	goos, goarch                   string
@@ -104,6 +107,9 @@ type run struct {
 	// the uses key.
 	actionsMu     sync.Mutex
 	loadedActions map[string]*loaded
+
+	// artifacts are what upload-artifact kept in this run.
+	artifacts *artifactStore
 
 	// dockerOnce and dockerMsg tell once whether Docker can run containers:
 	// dockerMsg is why not, or "".
@@ -159,6 +165,7 @@ func newRun(o Options) (*run, error) {
 
 	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}, loadedActions: map[string]*loaded{}}
 	r.labels = hostLabels(o.goos, o.goarch, o.HostLabels)
+	r.artifacts = o.artifacts
 
 	var secretValues []string
 	for _, v := range o.Secrets {
