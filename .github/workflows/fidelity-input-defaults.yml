@@ -1,0 +1,9 @@
+# Defaults of the inputs of a reusable workflow that are expressions, that
+# compare ions with GitHub. See docs/differences.md.
+name: Fidelity input defaults
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  call:
+    uses: ./.github/workflows/fidelity-called-defaults.yml

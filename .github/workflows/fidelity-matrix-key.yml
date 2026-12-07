@@ -1,0 +1,23 @@
+# A matrix whose key is an expression, that compares ions with GitHub. See
+# docs/differences.md.
+name: Fidelity matrix key
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.r1.outputs.matrix }}
+      helix: steady
+    steps:
+      - id: r1
+        run: echo 'matrix=["a", "b"]' >> "$GITHUB_OUTPUT"
+  evalm:
+    needs: prepare
+    strategy:
+      matrix:
+        ${{ needs.prepare.outputs.helix }}: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ toJSON(matrix) }}"

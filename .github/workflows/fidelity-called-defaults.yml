@@ -1,0 +1,20 @@
+# A reusable workflow whose input defaults are expressions. See
+# fidelity-input-defaults.yml.
+name: Fidelity called defaults
+on:
+  workflow_call:
+    inputs:
+      number_optional:
+        type: number
+        default: ${{ 1 }}
+      string_optional:
+        type: string
+        default: ${{ github.event_name }}-x
+      bool_optional:
+        type: boolean
+        default: ${{ true }}
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> ${{ inputs.number_optional }} ${{ inputs.string_optional }} ${{ inputs.bool_optional }}"

@@ -1,0 +1,49 @@
+# How the args and the entrypoint of a docker:// step are split into arguments,
+# that compare ions with GitHub. See fidelity-docker.yml and docs/differences.md.
+name: Fidelity docker args
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: echo
+          args: => a "b c" 'd e' f\ g
+  shell-double:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: /bin/sh
+          args: -c "echo => from sh"
+  shell-single:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: /bin/sh
+          args: -c 'echo => from sh'
+  shell-dashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: /bin/sh
+          args: -c -- echo => dashes
+  entrypoint-with-flag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: /bin/sh -c
+          args: echo => flag
+  no-shell-for-pipe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3
+        with:
+          entrypoint: echo
+          args: => a | grep b
