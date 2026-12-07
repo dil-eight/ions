@@ -42,6 +42,9 @@ type jobRun struct {
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
 	// GITHUB_ENV and the like are written.
 	temp, files string
+	// cont are the containers of the job, nil before they are started and
+	// for a job that has none.
+	cont *containers
 }
 
 var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -133,10 +136,15 @@ func (in *instance) prepare(j *jobRun) string {
 	}
 
 	j.named = r.named(in.js, in)
+	osName, archName := runnerOS(r.o.goos), runnerArch(r.o.goarch)
+	if job.Container != nil && r.dockerProblem() == "" {
+		// The steps run in a Linux container.
+		osName, archName = "Linux", runnerArch(r.dockerArch)
+	}
 	j.named.Set("runner", expr.NewObject().
 		Set("name", "ions").
-		Set("os", runnerOS(r.o.goos)).
-		Set("arch", runnerArch(r.o.goarch)).
+		Set("os", osName).
+		Set("arch", archName).
 		Set("temp", j.temp).
 		Set("tool_cache", filepath.Join(r.cacheDir(), "tool-cache")).
 		Set("environment", "self-hosted"))

@@ -1,0 +1,550 @@
+package runner
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
+	"github.com/dil-eight/ions/internal/host"
+	"github.com/dil-eight/ions/internal/workflow"
+)
+
+// Where the folders of a job are inside the container it runs in. They are the
+// places GitHub's runner uses, so that a script sees the same paths.
+const (
+	boxTemp      = "/__w/_temp"
+	boxFiles     = "/__w/_files"
+	boxActions   = "/__w/_actions"
+	boxNode      = "/__e"
+	boxToolCache = "/__t"
+	boxHome      = "/github/home"
+	boxEvent     = "/github/workflow/event.json"
+)
+
+// healthTimeout is how long a service has to become healthy.
+const healthTimeout = 5 * time.Minute
+
+// mount is a folder of this machine that a container sees at another path.
+type mount struct {
+	host, box string
+	readOnly  bool
+}
+
+// containers are the containers of a job: the one its steps run in, if it
+// has one, and the services beside it, on a network of their own.
+type containers struct {
+	network string
+	// job is the name of the container the steps run in, "" for a job that
+	// runs on this machine or whose container did not start.
+	job string
+	// path is the PATH of that container.
+	path    string
+	mounts  []mount
+	started []string
+	// pulled are the images already pulled.
+	pulled map[string]bool
+}
+
+// toBox gives the path inside the container of a path on this machine. A path
+// outside the folders the container sees is given back as it is.
+func (c *containers) toBox(path string) string {
+	if c == nil || path == "" {
+		return path
+	}
+	clean := filepath.Clean(path)
+	best := -1
+	for i, m := range c.mounts {
+		h := filepath.Clean(m.host)
+		if clean == h || strings.HasPrefix(clean, h+string(filepath.Separator)) {
+			if best < 0 || len(h) > len(filepath.Clean(c.mounts[best].host)) {
+				best = i
+			}
+		}
+	}
+	if best < 0 {
+		return path
+	}
+	m := c.mounts[best]
+	rest := strings.TrimPrefix(clean, filepath.Clean(m.host))
+	return m.box + filepath.ToSlash(rest)
+}
+
+// inBox gives the container the steps run in, or nil.
+func (j *jobRun) inBox() *containers {
+	if j.cont != nil && j.cont.job != "" {
+		return j.cont
+	}
+	return nil
+}
+
+// wantsContainers says whether the job has a container or services.
+func (j *jobRun) wantsContainers() bool {
+	job := j.in.js.job
+	return job.Container != nil || len(job.Services) > 0
+}
+
+// containerSpec is a container: key once its expressions are worked out.
+type containerSpec struct {
+	id             string
+	image          string
+	user, password string
+	env            [][2]string
+	ports, volumes []string
+	options        string
+}
+
+// evalSpec works out the expressions of a container: key or of a service.
+func evalSpec(node *workflow.Node, ctx *expr.Context, id string) (*containerSpec, error) {
+	v, err := node.Eval(ctx)
+	if err != nil {
+		return nil, err
+	}
+	spec := &containerSpec{id: id}
+	list := func(v expr.Value) []string {
+		var out []string
+		if arr, ok := v.(*expr.Array); ok {
+			for _, item := range arr.Items {
+				out = append(out, expr.ToString(item))
+			}
+		}
+		return out
+	}
+	switch v := v.(type) {
+	case *expr.Object:
+		for _, key := range v.Keys() {
+			value, _ := v.Get(key)
+			switch key {
+			case "image":
+				spec.image = expr.ToString(value)
+			case "options":
+				spec.options = expr.ToString(value)
+			case "ports":
+				spec.ports = list(value)
+			case "volumes":
+				spec.volumes = list(value)
+			case "env":
+				if obj, ok := value.(*expr.Object); ok {
+					for _, name := range obj.Keys() {
+						item, _ := obj.Get(name)
+						spec.env = append(spec.env, [2]string{name, expr.ToString(item)})
+					}
+				}
+			case "credentials":
+				if obj, ok := value.(*expr.Object); ok {
+					u, _ := obj.Get("username")
+					p, _ := obj.Get("password")
+					spec.user, spec.password = expr.ToString(u), expr.ToString(p)
+				}
+			}
+		}
+	default:
+		spec.image = expr.ToString(v)
+	}
+	if strings.TrimSpace(spec.image) == "" {
+		return nil, fmt.Errorf("The image of the container is empty.")
+	}
+	spec.image = strings.TrimSpace(spec.image)
+	return spec, nil
+}
+
+// dockerCmd runs a short docker command and gives what it printed.
+func (r *run) dockerCmd(ctx context.Context, env []string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd.Env = append(append([]string{}, r.o.Env...), env...)
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(errOut.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return strings.TrimSpace(out.String()), fmt.Errorf("docker %s: %s", args[0], msg)
+	}
+	return strings.TrimSpace(out.String()), nil
+}
+
+// envArgs gives the arguments that hand a container its environment. The
+// values go in a file, where a secret is not in the list of processes; one
+// of several lines cannot be in it, and goes through the environment of the
+// docker command, which is the second result.
+func (j *jobRun) envArgs(name string, env [][2]string) (args, dockerEnv []string, err error) {
+	var file strings.Builder
+	for _, kv := range env {
+		if strings.ContainsAny(kv[1], "\r\n") {
+			args = append(args, "--env", kv[0])
+			dockerEnv = append(dockerEnv, kv[0]+"="+kv[1])
+			continue
+		}
+		file.WriteString(kv[0] + "=" + kv[1] + "\n")
+	}
+	if file.Len() > 0 {
+		path := filepath.Join(j.files, name+".env")
+		if err := os.WriteFile(path, []byte(file.String()), 0o600); err != nil {
+			return nil, nil, err
+		}
+		args = append([]string{"--env-file", path}, args...)
+	}
+	return args, dockerEnv, nil
+}
+
+// registry gives the registry an image comes from, "" for Docker Hub.
+func registry(image string) string {
+	first, _, ok := strings.Cut(image, "/")
+	if ok && (strings.ContainsAny(first, ".:") || first == "localhost") {
+		return first
+	}
+	return ""
+}
+
+// pullImage pulls an image the way the runner does before it starts a
+// container. An image that is not on a registry but is here already is used.
+func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
+	in, r := j.in, j.in.r
+	c := j.cont
+	if c.pulled[spec.image] {
+		return nil
+	}
+	if spec.user != "" || spec.password != "" {
+		login := exec.CommandContext(in.soft, "docker", "login", "--username", spec.user, "--password-stdin", registry(spec.image))
+		login.Env = r.o.Env
+		login.Stdin = strings.NewReader(spec.password)
+		if out, err := login.CombinedOutput(); err != nil {
+			return fmt.Errorf("Docker login failed: %s", r.mask(strings.TrimSpace(string(out))))
+		}
+		defer exec.Command("docker", "logout", registry(spec.image)).Run()
+	}
+	s.output("Docker pull " + spec.image)
+	code, err := host.Exec{
+		Program:        "docker",
+		Args:           []string{"pull", spec.image},
+		Dir:            j.workspace,
+		Env:            r.o.Env,
+		Output:         s.output,
+		InterruptGrace: r.o.interruptGrace,
+		TerminateGrace: r.o.terminateGrace,
+	}.Run(in.soft)
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		if _, inspect := r.dockerCmd(in.soft, nil, "image", "inspect", "--format", "{{.Id}}", spec.image); inspect == nil {
+			c.pulled[spec.image] = true
+			return nil
+		}
+		return fmt.Errorf("Docker pull failed with exit code %d.", code)
+	}
+	c.pulled[spec.image] = true
+	return nil
+}
+
+// create makes a container, starts it, and gives its id. extra are the
+// arguments between the options of the runner and the image.
+func (j *jobRun) create(s *stepRun, spec *containerSpec, name string, args []string, command []string) (string, error) {
+	in, r := j.in, j.in.r
+	envArgs, dockerEnv, err := j.envArgs(name, spec.env)
+	if err != nil {
+		return "", err
+	}
+	full := []string{"create", "--name", name, "--label", "ions", "--network", j.cont.network}
+	full = append(full, args...)
+	full = append(full, envArgs...)
+	for _, p := range spec.ports {
+		full = append(full, "--publish", p)
+	}
+	for _, v := range spec.volumes {
+		full = append(full, "--volume", v)
+	}
+	full = append(full, splitArgs(spec.options)...)
+	full = append(full, spec.image)
+	full = append(full, command...)
+	id, err := r.dockerCmd(in.soft, dockerEnv, full...)
+	if err != nil {
+		return "", err
+	}
+	j.cont.started = append(j.cont.started, name)
+	if _, err := r.dockerCmd(in.soft, nil, "start", name); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// waitHealthy waits until a container that has a health check passes it.
+func (j *jobRun) waitHealthy(spec *containerSpec, name string) error {
+	in, r := j.in, j.in.r
+	deadline := time.Now().Add(healthTimeout)
+	for {
+		status, err := r.dockerCmd(in.soft, nil, "inspect", "--format", "{{if .Config.Healthcheck}}{{.State.Health.Status}}{{end}}", name)
+		if err != nil {
+			return err
+		}
+		switch status {
+		case "", "healthy":
+			return nil
+		case "unhealthy":
+			return fmt.Errorf("Failed to initialize, %s service is unhealthy.", spec.image)
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("Failed to initialize, %s service is not healthy after %s.", spec.image, healthTimeout)
+		}
+		select {
+		case <-in.soft.Done():
+			return in.soft.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// portsOf gives the ports of a container that was asked to publish some, by
+// the port inside it: what the job reaches it on from this machine.
+func (j *jobRun) portsOf(spec *containerSpec, name string) *expr.Object {
+	out := expr.NewObject()
+	if len(spec.ports) == 0 {
+		return out
+	}
+	raw, err := j.in.r.dockerCmd(j.in.soft, nil, "inspect", "--format", "{{json .NetworkSettings.Ports}}", name)
+	if err != nil {
+		return out
+	}
+	var bound map[string][]struct{ HostIp, HostPort string }
+	_ = json.Unmarshal([]byte(raw), &bound)
+	for _, p := range spec.ports {
+		spec := p
+		if i := strings.LastIndex(spec, ":"); i >= 0 {
+			spec = spec[i+1:]
+		}
+		port, proto, _ := strings.Cut(spec, "/")
+		if proto == "" {
+			proto = "tcp"
+		}
+		hostPort := ""
+		if b := bound[port+"/"+proto]; len(b) > 0 {
+			hostPort = b[0].HostPort
+		}
+		out.Set(port, hostPort)
+	}
+	return out
+}
+
+// initContainers is the step "Initialize containers": the network, the
+// services, and the container of the job.
+func (j *jobRun) initContainers(s *stepRun) (string, *int) {
+	in, r := j.in, j.in.r
+	job := in.js.job
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	if msg := r.dockerProblem(); msg != "" {
+		return fail("Docker is needed for the containers of this job: %s", msg)
+	}
+
+	j.cont = &containers{pulled: map[string]bool{}}
+	ctx := &expr.Context{Named: j.named, Workspace: j.workspace}
+	var jobSpec *containerSpec
+	if job.Container != nil {
+		spec, err := evalSpec(job.Container, ctx, "")
+		if err != nil {
+			return fail("The container of the job: %v", err)
+		}
+		jobSpec = spec
+	}
+	var services []*containerSpec
+	for _, svc := range job.Services {
+		spec, err := evalSpec(svc.Spec, ctx, svc.ID)
+		if err != nil {
+			return fail("The service %s: %v", svc.ID, err)
+		}
+		services = append(services, spec)
+	}
+
+	network := "ions_network_" + randomHex(8)
+	s.output("Create local container network")
+	if _, err := r.dockerCmd(in.soft, nil, "network", "create", "--label", "ions", network); err != nil {
+		return fail("%v", err)
+	}
+	j.cont.network = network
+
+	svcs := expr.NewObject()
+	for _, spec := range services {
+		if err := j.pullImage(s, spec); err != nil {
+			return fail("%v", err)
+		}
+		name := "ions_" + randomHex(8)
+		s.output("Starting service container " + spec.id)
+		id, err := j.create(s, spec, name, []string{"--network-alias", spec.id}, nil)
+		if err != nil {
+			return fail("%v", err)
+		}
+		if err := j.waitHealthy(spec, name); err != nil {
+			return fail("%v", err)
+		}
+		svcs.Set(spec.id, expr.NewObject().Set("id", id).Set("network", network).Set("ports", j.portsOf(spec, name)))
+	}
+	j.job.Set("services", svcs)
+
+	if jobSpec != nil {
+		if err := j.pullImage(s, jobSpec); err != nil {
+			return fail("%v", err)
+		}
+		if err := j.startJobContainer(s, jobSpec); err != nil {
+			return fail("%v", err)
+		}
+	}
+	return event.Success, nil
+}
+
+// startJobContainer starts the container the steps run in, with the folders
+// of the job mounted where GitHub's runner mounts them.
+func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
+	in, r := j.in, j.in.r
+	c := j.cont
+	repo := r.repositoryName()
+	boxWorkspace := "/__w/" + repo + "/" + repo
+	home := filepath.Join(j.temp, "_github_home")
+	toolCache := filepath.Join(r.cacheDir(), "tool-cache")
+	actions := filepath.Join(r.cacheDir(), "actions")
+	nodes := r.store().NodeFolder()
+	for _, dir := range []string{home, toolCache, actions, nodes} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	c.mounts = []mount{
+		{host: j.workspace, box: boxWorkspace},
+		{host: j.temp, box: boxTemp},
+		{host: j.files, box: boxFiles},
+		{host: toolCache, box: boxToolCache},
+		{host: actions, box: boxActions},
+		{host: nodes, box: boxNode, readOnly: true},
+		{host: home, box: boxHome},
+	}
+	args := []string{"--workdir", boxWorkspace, "--network-alias", "job", "--entrypoint", "tail"}
+	for _, m := range c.mounts {
+		v := m.host + ":" + m.box
+		if m.readOnly {
+			v += ":ro"
+		}
+		args = append(args, "--volume", v)
+	}
+	if event := j.eventFile(); event != "" {
+		args = append(args, "--volume", event+":"+boxEvent+":ro")
+	}
+	if _, err := os.Stat("/var/run/docker.sock"); err == nil {
+		args = append(args, "--volume", "/var/run/docker.sock:/var/run/docker.sock")
+	}
+	s.output("Starting job container")
+	name := "ions_" + randomHex(8)
+	id, err := j.create(s, spec, name, args, []string{"-f", "/dev/null"})
+	if err != nil {
+		return err
+	}
+	c.job = name
+	j.job.Set("container", expr.NewObject().Set("id", id).Set("network", c.network))
+
+	// What the image puts in PATH, which what steps add is put before.
+	if out, err := r.dockerCmd(in.soft, nil, "exec", name, "printenv", "PATH"); err == nil {
+		c.path = out
+	}
+	if c.path == "" {
+		c.path = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	}
+	return nil
+}
+
+// eventFile is the file that holds the event of the run, as the steps read
+// it from GITHUB_EVENT_PATH.
+func (j *jobRun) eventFile() string {
+	g, _ := j.named.Get("github")
+	if obj, ok := g.(*expr.Object); ok {
+		v, _ := obj.Get("event_path")
+		return expr.ToString(v)
+	}
+	return ""
+}
+
+// stopContainers is the step "Stop containers": it removes what the job
+// started, which it does whatever happened to the job.
+func (j *jobRun) stopContainers(s *stepRun) (string, *int) {
+	r := j.in.r
+	c := j.cont
+	if c == nil {
+		return event.Success, nil
+	}
+	ctx := context.Background()
+	var failed []string
+	for i := len(c.started) - 1; i >= 0; i-- {
+		s.output("Stop and remove container: " + c.started[i])
+		if _, err := r.dockerCmd(ctx, nil, "rm", "--force", "--volumes", c.started[i]); err != nil {
+			failed = append(failed, err.Error())
+		}
+	}
+	if c.network != "" {
+		s.output("Remove container network: " + c.network)
+		if _, err := r.dockerCmd(ctx, nil, "network", "rm", c.network); err != nil {
+			failed = append(failed, err.Error())
+		}
+	}
+	c.job, c.started = "", nil
+	if len(failed) > 0 {
+		s.annotateError(r.mask(strings.Join(failed, "\n")))
+		return event.Failure, nil
+	}
+	return event.Success, nil
+}
+
+// execInBox runs a program inside the container of the job. dir, the
+// program and its arguments are paths inside it. penv is the environment the
+// step has.
+func (s *stepRun) execInBox(ctx context.Context, dir, program string, args, penv []string) (int, error) {
+	j, in := s.j, s.j.in
+	r := in.r
+	c := j.cont
+	var env [][2]string
+	for _, kv := range penv {
+		name, value, _ := strings.Cut(kv, "=")
+		env = append(env, [2]string{name, value})
+	}
+	envArgs, dockerEnv, err := j.envArgs(fmt.Sprintf("exec_%d", s.uid), env)
+	if err != nil {
+		return -1, err
+	}
+	full := []string{"exec", "--workdir", dir}
+	full = append(full, envArgs...)
+	full = append(full, c.job, program)
+	full = append(full, args...)
+	return host.Exec{
+		Program:        "docker",
+		Args:           full,
+		Dir:            j.workspace,
+		Env:            append(append([]string{}, r.o.Env...), dockerEnv...),
+		Output:         s.output,
+		InterruptGrace: r.o.interruptGrace,
+		TerminateGrace: r.o.terminateGrace,
+	}.Run(ctx)
+}
+
+// boxNodeProgram gives the path inside the container of the Node that runs
+// an action there. It is a Linux build, whatever this machine is.
+func (s *stepRun) boxNodeProgram(major int) (string, error) {
+	j, in := s.j, s.j.in
+	arch := in.r.dockerArch
+	if arch == "" {
+		arch = "amd64"
+	}
+	program, note, err := in.r.store().NodeForLinux(in.soft, major, arch)
+	if err != nil {
+		return "", err
+	}
+	if note != "" {
+		in.annotate(s.number, "notice", note)
+	}
+	return j.cont.toBox(program), nil
+}

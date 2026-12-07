@@ -41,14 +41,33 @@ func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err 
 		}
 	}
 
-	osName, arch, ext, err := nodePlatform(runtime.GOOS, runtime.GOARCH)
+	return s.build(ctx, major, runtime.GOOS, runtime.GOARCH)
+}
+
+// NodeForLinux gives a build of Node for Linux on an architecture, to run
+// JavaScript actions inside a container: the one kept from an earlier
+// download, or a download. The program is a path on this machine, below the
+// folder NodeFolder gives.
+func (s *Store) NodeForLinux(ctx context.Context, major int, goarch string) (path, note string, err error) {
+	l := s.lock("node")
+	l.Lock()
+	defer l.Unlock()
+	return s.build(ctx, major, "linux", goarch)
+}
+
+// NodeFolder is the folder that holds the builds of Node ions has downloaded.
+func (s *Store) NodeFolder() string { return filepath.Join(s.Dir, "node") }
+
+// build finds or downloads the build of Node for a platform.
+func (s *Store) build(ctx context.Context, major int, goos, goarch string) (path, note string, err error) {
+	osName, arch, ext, err := nodePlatform(goos, goarch)
 	if err != nil {
 		return "", "", err
 	}
 	suffix := "-" + osName + "-" + arch
 	root := filepath.Join(s.Dir, "node")
-	if best := latestBuild(root, major, suffix); best != "" {
-		return nodeProgram(filepath.Join(root, best)), "", nil
+	if best := latestBuild(root, major, suffix, goos); best != "" {
+		return nodeProgram(filepath.Join(root, best), goos), "", nil
 	}
 	if s.Offline {
 		return "", "", fmt.Errorf("Node %d is needed, it is not on PATH, and ions is offline.", major)
@@ -97,11 +116,11 @@ func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err 
 	}
 	target := filepath.Join(root, version+suffix)
 	if err := os.Rename(tmp, target); err != nil {
-		if _, statErr := os.Stat(nodeProgram(target)); statErr != nil {
+		if _, statErr := os.Stat(nodeProgram(target, goos)); statErr != nil {
 			return "", "", err
 		}
 	}
-	return nodeProgram(target), fmt.Sprintf("Node %s was downloaded from nodejs.org", version), nil
+	return nodeProgram(target, goos), fmt.Sprintf("Node %s was downloaded from nodejs.org", version), nil
 }
 
 // nodePlatform gives the names nodejs.org uses for a platform, and the kind
@@ -130,21 +149,21 @@ func nodePlatform(goos, goarch string) (osName, arch, ext string, err error) {
 	return osName, arch, ext, nil
 }
 
-func nodeProgram(dir string) string {
-	if runtime.GOOS == "windows" {
+func nodeProgram(dir, goos string) string {
+	if goos == "windows" {
 		return filepath.Join(dir, "node.exe")
 	}
 	return filepath.Join(dir, "bin", "node")
 }
 
 // latestBuild gives the newest folder of the cache for a major version.
-func latestBuild(root string, major int, suffix string) string {
+func latestBuild(root string, major int, suffix, goos string) string {
 	entries, _ := os.ReadDir(root)
 	var found []string
 	for _, e := range entries {
 		name := e.Name()
 		if strings.HasPrefix(name, "v"+strconv.Itoa(major)+".") && strings.HasSuffix(name, suffix) {
-			if _, err := os.Stat(nodeProgram(filepath.Join(root, name))); err == nil {
+			if _, err := os.Stat(nodeProgram(filepath.Join(root, name), goos)); err == nil {
 				found = append(found, name)
 			}
 		}

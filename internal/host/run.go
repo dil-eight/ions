@@ -167,13 +167,19 @@ func (e Exec) Run(ctx context.Context) (int, error) {
 
 // write puts the script into a file of its own in the temporary folder.
 func (s Script) write() (string, error) {
+	return WriteScript(s.TempDir, s.Shell, s.Body)
+}
+
+// WriteScript puts a script into a file of its own in a folder, the way a
+// shell wants it, and gives the path of the file.
+func WriteScript(dir string, sh Shell, body string) (string, error) {
 	name := make([]byte, 16)
 	if _, err := rand.Read(name); err != nil {
 		return "", err
 	}
-	file := filepath.Join(s.TempDir, hex.EncodeToString(name)+s.Shell.Extension)
-	body := s.Shell.Prefix + strings.ReplaceAll(s.Body, "\r\n", "\n") + s.Shell.Suffix
-	if s.Shell.CRLF {
+	file := filepath.Join(dir, hex.EncodeToString(name)+sh.Extension)
+	body = sh.Prefix + strings.ReplaceAll(body, "\r\n", "\n") + sh.Suffix
+	if sh.CRLF {
 		body = strings.ReplaceAll(body, "\n", "\r\n")
 	}
 	if err := os.WriteFile(file, []byte(body), 0o700); err != nil {

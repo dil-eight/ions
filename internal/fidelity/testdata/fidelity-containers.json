@@ -1,0 +1,143 @@
+{
+  "workflow": "fidelity-containers.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47743755655",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "both",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e by name=$(node -e \"fetch('http://web').then(r =\u003e r.text()).then(t =\u003e console.log(t.includes('Welcome to nginx')))\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "by name=true",
+        "ports="
+      ]
+    },
+    {
+      "name": "in-container",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e user=$(id -un) home=$HOME\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e output=ok env=$FROM_FILE path=$(echo \"$PATH\" | cut -d: -f1)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e sh $0\" | cut -c1-8",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e in directory $(basename \"$(pwd)\")\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-docker",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after composite=hello boxed docker=said-boxed\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-docker",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "user=root home=/github/home",
+        "workspace=/__w/ions/ions ctx=/home/runner/work/ions/ions ***",
+        "temp=/__w/_temp",
+        "env=container-env job-env from-job",
+        "shell=sh",
+        "file=yes",
+        "os=debian runner=Linux",
+        "output=ok env=file-env path=/opt/extra",
+        "container=true network=true",
+        "sh /_",
+        "in directory .github",
+        "main word=boxed unused=dflt state=-",
+        "main action=__self path-set=no",
+        "composite who=boxed num=7",
+        "action=c GITHUB_ACTION=c path-set=yes",
+        "env=set-in-composite said=hello boxed",
+        "unnamed action=c name=in-container",
+        "docker args=2 first=boxed second=second arg input=boxed env=action-env step-env=",
+        "docker action=d workspace=/github/workspace home=/github/home ci=true",
+        "workspace is mounted",
+        "after composite=hello boxed docker=said-boxed",
+        "file=written",
+        "docker post k=kept",
+        "post action=__self k=kept"
+      ]
+    },
+    {
+      "name": "with-services",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e web=$(curl -s http://localhost:8080 | grep -c 'Welcome to nginx')\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "web=2",
+        "ids=true network=true",
+        "fixed=8080",
+        "dynamic=true",
+        "by name=unreachable"
+      ]
+    }
+  ]
+}

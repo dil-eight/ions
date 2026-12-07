@@ -290,6 +290,16 @@ func (r *run) plan(js *jobState) {
 					foreign = append(foreign, label)
 				}
 			}
+			if job.Container != nil {
+				// The steps run in a Linux container, wherever this machine is.
+				var rest []string
+				for _, label := range foreign {
+					if l := strings.ToLower(label); !strings.HasPrefix(l, "ubuntu") && l != "linux" {
+						rest = append(rest, label)
+					}
+				}
+				foreign = rest
+			}
 			if len(foreign) > 0 {
 				in.conclusion, in.reason = event.NotSupported, event.ReasonRunner
 				in.detail = fmt.Sprintf("runs-on asks for %s, and this machine is %s", strings.Join(foreign, ", "), r.machine())

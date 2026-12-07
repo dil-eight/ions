@@ -41,6 +41,19 @@ func ResolveShell(name, family string) (Shell, error) {
 	return resolveShell(name, family, runtime.GOOS, exec.LookPath)
 }
 
+// ResolveShellInContainer works out how to run a script for the shell key of
+// a step that runs in a Linux container. Whether the program is there cannot
+// be known from here, so it is not looked for; with no shell key the runner
+// uses sh in a container, whatever else the image has.
+func ResolveShellInContainer(name string) (Shell, error) {
+	return resolveShell(name, "linux", "linux", func(program string) (string, error) {
+		if name == "" && program == "bash" {
+			return "", exec.ErrNotFound
+		}
+		return program, nil
+	})
+}
+
 func resolveShell(name, family, goos string, lookPath func(string) (string, error)) (Shell, error) {
 	s := Shell{Name: name}
 	var command string

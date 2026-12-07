@@ -645,17 +645,9 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 			job.Uses, _ = b.plain(p.value)
 			job.UsesLine = p.key.Line
 		case "container":
-			job.Unsupported = append(job.Unsupported, Unsupported{
-				Feature: "container",
-				Line:    p.key.Line,
-				Reason:  "The job runs in a container, and ions runs steps on this machine only.",
-			})
+			job.Container = b.container(p.value, "container")
 		case "services":
-			job.Unsupported = append(job.Unsupported, Unsupported{
-				Feature: "services",
-				Line:    p.key.Line,
-				Reason:  "The job needs service containers, and ions does not start those yet.",
-			})
+			job.Services = b.services(p.value)
 		case "with":
 			job.With = b.env(p.value, scopeJob)
 		case "secrets":
@@ -679,21 +671,45 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 	if steps == nil {
 		b.missing(key, "steps")
 	}
-	// The services come before the steps in the file as a rule, but the
-	// reasons read better in the order a run would meet them.
-	sort.SliceStable(job.Unsupported, func(i, j int) bool {
-		return rank(job.Unsupported[i].Feature) < rank(job.Unsupported[j].Feature)
-	})
 }
 
-func rank(feature string) int {
-	switch feature {
-	case "container":
-		return 1
-	case "services":
-		return 2
+// containerKeys are the keys of a container: of a job, or of a service.
+var containerKeys = map[string]bool{"image": true, "credentials": true, "env": true, "ports": true, "volumes": true, "options": true}
+
+// container reads the container key of a job, or one service: an image, or a
+// mapping that holds the image and what the container is started with.
+func (b *builder) container(y *yaml.Node, what string) *Node {
+	y = resolve(y)
+	n := b.node(y, scopeJobEnv)
+	switch n.Kind {
+	case Scalar:
+		if what != "container" {
+			b.errorf(y, "A mapping was expected")
+		}
+		return n
+	case Sequence:
+		b.errorf(y, "A mapping was expected")
+		return n
 	}
-	return 3
+	for _, e := range n.Entries {
+		if !containerKeys[e.Key] {
+			b.errorf(y, "Unexpected value '%s'", e.Key)
+		}
+	}
+	if n.Get("image") == nil {
+		b.errorf(y, "Required property is missing: image")
+	}
+	return n
+}
+
+// services reads the services key of a job: containers by the name the job
+// reaches them with.
+func (b *builder) services(y *yaml.Node) []*Service {
+	var list []*Service
+	for _, p := range b.pairs(y) {
+		list = append(list, &Service{ID: p.key.Value, Line: p.key.Line, Spec: b.container(p.value, "service")})
+	}
+	return list
 }
 
 func (b *builder) strategy(job *Job, y *yaml.Node) {

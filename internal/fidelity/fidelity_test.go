@@ -43,7 +43,7 @@ func TestAgainstGitHub(t *testing.T) {
 }
 
 func compare(t *testing.T, rec Recording) {
-	if strings.Contains(rec.Workflow, "docker") && !linuxContainers() {
+	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container")) && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
 	w, err := workflow.Load(filepath.Join("..", "..", ".github", "workflows", rec.Workflow))

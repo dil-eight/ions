@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -29,6 +30,10 @@ const (
 	// phasePull is the step that pulls the image of a container action
 	// before the first step.
 	phasePull = "pull"
+	// phaseInit and phaseStop are the steps that start and remove the
+	// containers of a job.
+	phaseInit = "init-containers"
+	phaseStop = "stop-containers"
 )
 
 // stepRun is one step while it runs.
@@ -42,6 +47,8 @@ type stepRun struct {
 	phase string
 	// act is the action of a step that uses one.
 	act *actionRun
+	// boxed is set while the step runs a process in the container of the job.
+	boxed bool
 	// number is the number the events of the step carry; a step of a
 	// composite action has that of the step that uses it. uid is
 	// different for every step that runs, and names its files.
@@ -77,14 +84,28 @@ func (j *jobRun) statusOf(f *frame) expr.Status {
 	return expr.StatusSuccess
 }
 
+// containerStep is the step of the job that starts or removes its containers:
+// one the workflow does not have.
+func containerStep() *workflow.Step {
+	cond, _ := expr.ParseCondition("always()")
+	return &workflow.Step{If: cond}
+}
+
 // runSteps runs the pre of the actions, the steps, and the post of the
 // actions.
 func (j *jobRun) runSteps() {
+	containers := j.wantsContainers()
+	if containers {
+		j.runStep(j.root, containerStep(), nil, phaseInit, nil)
+	}
 	j.pre()
 	for _, step := range j.in.js.job.Steps {
 		j.runStep(j.root, step, nil, phaseMain, nil)
 	}
 	j.post()
+	if containers {
+		j.runStep(j.root, containerStep(), nil, phaseStop, nil)
+	}
 }
 
 // runStep runs a step, or skips it, and records its result in the steps
@@ -147,6 +168,8 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	// github.action is the id of the step; a step without one is __run, then
 	// __run_2, __run_3, or a name made of the action it uses.
 	switch {
+	case phase == phaseInit || phase == phaseStop:
+		s.action = ""
 	case s.outer != nil:
 		// The steps of a composite action all have the name of the step that
 		// uses it.
@@ -177,8 +200,10 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		cond = act.loaded.action.Runs.PreIf
 	case phase == phasePost && act != nil:
 		cond = act.loaded.action.Runs.PostIf
-	case phase == phasePull:
+	case phase == phasePull, phase == phaseInit:
 		cond, _ = expr.ParseCondition("success()")
+	case phase == phaseStop:
+		cond, _ = expr.ParseCondition("always()")
 	}
 
 	outcome, exitCode := "", (*int)(nil)
@@ -264,6 +289,10 @@ func (s *stepRun) setName(script string, scriptErr error, ctx *expr.Context, pha
 		s.name = "Post " + s.name
 	case phasePull:
 		s.name = "Pull " + strings.TrimPrefix(act.loaded.action.Runs.Image, "docker://")
+	case phaseInit:
+		s.name = "Initialize containers"
+	case phaseStop:
+		s.name = "Stop containers"
 	}
 }
 
@@ -364,6 +393,9 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 	if err != nil {
 		return fail("The shell of the step: %v", err)
 	}
+	if job.Container != nil {
+		return s.executeInBox(shellName, script, env)
+	}
 	shell, err := host.ResolveShell(shellName, shellFamily(in.runsOn, r.o.goos))
 	if err != nil {
 		return fail("%v", err)
@@ -389,6 +421,42 @@ func (s *stepRun) execute(script string, env *expr.Object) (string, *int) {
 			InterruptGrace: r.o.interruptGrace,
 			TerminateGrace: r.o.terminateGrace,
 		}.Run(ctx)
+	}, "Process completed with exit code %d.")
+}
+
+// executeInBox runs the script of a step in the container of the job.
+func (s *stepRun) executeInBox(shellName, script string, env *expr.Object) (string, *int) {
+	j, in := s.j, s.j.in
+	r, job, step := in.r, in.js.job, s.step
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	c := j.inBox()
+	if c == nil {
+		return fail("The container of the job is not running.")
+	}
+	shell, err := host.ResolveShellInContainer(shellName)
+	if err != nil {
+		return fail("%v", err)
+	}
+	dir, err := s.text(step.WorkingDirectory, job.Defaults.WorkingDirectory, r.w.Defaults.WorkingDirectory)
+	if err != nil {
+		return fail("The working directory of the step: %v", err)
+	}
+	dir = strings.ReplaceAll(dir, `\`, "/")
+	if !strings.HasPrefix(dir, "/") {
+		dir = path.Join(c.toBox(j.workspace), dir)
+	}
+	s.boxed = true
+	return s.supervise(env, nil, func(ctx context.Context, penv []string) (int, error) {
+		file, err := host.WriteScript(j.files, shell, script)
+		if err != nil {
+			return -1, err
+		}
+		defer os.Remove(file)
+		program, args := shell.Command(c.toBox(file))
+		return s.execInBox(ctx, dir, program, args, penv)
 	}, "Process completed with exit code %d.")
 }
 
@@ -667,9 +735,14 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 		}
 		values[k], names[k] = value, name
 	}
-	for _, kv := range r.o.Env {
-		if name, value, ok := strings.Cut(kv, "="); ok && name != "" {
-			set(name, value)
+	boxed := s.boxed && j.inBox() != nil
+	if !boxed {
+		// A process in a container has what the image gives it, not the
+		// environment of this machine.
+		for _, kv := range r.o.Env {
+			if name, value, ok := strings.Cut(kv, "="); ok && name != "" {
+				set(name, value)
+			}
 		}
 	}
 
@@ -708,6 +781,21 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	set("RUNNER_ENVIRONMENT", "self-hosted")
 	set("RUNNER_TEMP", j.temp)
 	set("RUNNER_TOOL_CACHE", filepath.Join(r.cacheDir(), "tool-cache"))
+	if boxed {
+		c := j.inBox()
+		for _, name := range []string{"GITHUB_WORKSPACE", "GITHUB_ACTION_PATH", "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH",
+			"GITHUB_STEP_SUMMARY", "GITHUB_STATE", "RUNNER_TEMP", "RUNNER_TOOL_CACHE"} {
+			if v, ok := values[key(name)]; ok {
+				set(name, c.toBox(v))
+			}
+		}
+		if values[key("GITHUB_EVENT_PATH")] != "" {
+			set("GITHUB_EVENT_PATH", boxEvent)
+		}
+		set("HOME", boxHome)
+		set("RUNNER_OS", "Linux")
+		set("RUNNER_ARCH", runnerArch(r.dockerArch))
+	}
 
 	for _, name := range env.Keys() {
 		v, _ := env.Get(name)
@@ -718,10 +806,18 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	}
 	if len(j.paths) > 0 {
 		list := append([]string{}, j.paths...)
-		if values[key("PATH")] != "" {
-			list = append(list, values[key("PATH")])
+		sep := string(os.PathListSeparator)
+		rest := values[key("PATH")]
+		if boxed {
+			sep = ":"
+			if rest == "" {
+				rest = j.inBox().path
+			}
 		}
-		set("PATH", strings.Join(list, string(os.PathListSeparator)))
+		if rest != "" {
+			list = append(list, rest)
+		}
+		set("PATH", strings.Join(list, sep))
 	}
 
 	out := make([]string, 0, len(order))

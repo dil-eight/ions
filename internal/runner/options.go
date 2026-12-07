@@ -115,6 +115,9 @@ type run struct {
 	// dockerMsg is why not, or "".
 	dockerOnce sync.Once
 	dockerMsg  string
+	// dockerArch is the architecture of the containers Docker runs, in
+	// the names of Go.
+	dockerArch string
 }
 
 func newRun(o Options) (*run, error) {

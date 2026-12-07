@@ -93,9 +93,25 @@ type Job struct {
 	UsesLine       int
 	With, Secrets  *Node
 	InheritSecrets bool
+	// Container is the container key as written: an image, or a mapping with
+	// image, credentials, env, ports, volumes and options. nil for a job
+	// that runs on the machine itself.
+	Container *Node
+	// Services are the containers that run beside the job.
+	Services []*Service
 	// Unsupported lists what the job asks for that ions does not do. A job
-	// with anything in it is not run.
+	// with anything in it is not run. There is nothing today that a job can
+	// ask for and ions does not do.
 	Unsupported []Unsupported
+}
+
+// Service is one key of the services of a job.
+type Service struct {
+	// ID is the name the other containers reach it by.
+	ID   string
+	Line int
+	// Spec is a mapping like the container key of a job.
+	Spec *Node
 }
 
 // Output is one key of a job's outputs.
@@ -135,7 +151,7 @@ type Step struct {
 
 // Unsupported is something a job asks for that ions does not do.
 type Unsupported struct {
-	// Feature is a short stable name: "uses", "container" or "services".
+	// Feature is a short stable name.
 	Feature string
 	Line    int
 	// Reason is a sentence for a person.

@@ -21,7 +21,9 @@ jobs:
       - id: a
         run: |
           echo "=> user=$(id -un) home=$HOME"
-          echo "=> workspace=$GITHUB_WORKSPACE ctx=${{ github.workspace }} pwd=$(pwd)"
+          echo "=> workspace=$GITHUB_WORKSPACE"
+          echo "=> pwd=$(pwd)"
+          echo "ctx=${{ github.workspace }}"
           echo "=> temp=$RUNNER_TEMP"
           echo "=> env=$FROM_CONTAINER $FROM_JOB $OVERRIDDEN"
           echo "=> shell=$([ -n "$BASH_VERSION" ] && echo bash || echo sh)"
@@ -35,6 +37,8 @@ jobs:
           echo "=> container=${{ job.container.id != '' }} network=${{ job.container.network != '' }}"
       - run: echo "=> sh $0" | cut -c1-8
         shell: sh
+      - run: echo "=> bash=$([ -n "$BASH_VERSION" ] && echo yes || echo no)"
+        shell: bash
       - run: echo "=> in directory $(basename "$(pwd)")"
         working-directory: .github
       - uses: ./.github/actions/fidelity-js

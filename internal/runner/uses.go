@@ -257,6 +257,12 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 		s.annotateError(j.in.r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
 	}
+	switch s.phase {
+	case phaseInit:
+		return j.initContainers(s)
+	case phaseStop:
+		return j.stopContainers(s)
+	}
 	if s.phase == phaseMain {
 		if kind := builtinKind(s.step.Uses); kind != "" {
 			if handled, conclusion, code := s.builtin(kind); handled {
@@ -424,6 +430,9 @@ func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object)
 	if info, err := os.Stat(script); err != nil || info.IsDir() {
 		return fail("File not found: '%s'", script)
 	}
+	if in.js.job.Container != nil {
+		return s.executeNodeInBox(la, script, inputs, env)
+	}
 	node, note, err := r.store().NodeFor(in.soft, la.action.Runs.NodeVersion())
 	if err != nil {
 		return fail("%v", err)
@@ -444,6 +453,29 @@ func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object)
 			InterruptGrace: r.o.interruptGrace,
 			TerminateGrace: r.o.terminateGrace,
 		}.Run(ctx)
+	}, "Node run failed with exit code %d.")
+}
+
+// executeNodeInBox runs a file of a JavaScript action in the container of the
+// job, with a Linux build of Node that the container sees.
+func (s *stepRun) executeNodeInBox(la *loaded, script string, inputs, env *expr.Object) (string, *int) {
+	j, in := s.j, s.j.in
+	fail := func(format string, args ...any) (string, *int) {
+		s.annotateError(in.r.mask(fmt.Sprintf(format, args...)))
+		return event.Failure, nil
+	}
+	c := j.inBox()
+	if c == nil {
+		return fail("The container of the job is not running.")
+	}
+	node, err := s.boxNodeProgram(la.action.Runs.NodeVersion())
+	if err != nil {
+		return fail("%v", err)
+	}
+	extra := s.actionEnv(la, inputs)
+	s.boxed = true
+	return s.supervise(env, extra, func(ctx context.Context, penv []string) (int, error) {
+		return s.execInBox(ctx, c.toBox(j.workspace), node, []string{c.toBox(script)}, penv)
 	}, "Node run failed with exit code %d.")
 }
 

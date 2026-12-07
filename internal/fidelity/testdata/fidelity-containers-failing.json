@@ -1,0 +1,86 @@
+{
+  "workflow": "fidelity-containers-failing.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47743799962",
+  "recorded": "2026-12-07",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "missing-image",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "step-fails",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e failure()\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "failure()",
+        "always"
+      ]
+    },
+    {
+      "name": "unhealthy",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "always"
+      ]
+    }
+  ]
+}

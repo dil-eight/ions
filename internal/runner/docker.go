@@ -29,12 +29,15 @@ func (r *run) dockerProblem() string {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, path, "version", "--format", "{{.Server.Os}}").Output()
+		out, err := exec.CommandContext(ctx, path, "version", "--format", "{{.Server.Os}} {{.Server.Arch}}").Output()
+		osName, arch, _ := strings.Cut(strings.TrimSpace(string(out)), " ")
+		out = []byte(osName)
+		r.dockerArch = arch
 		switch {
 		case err != nil:
 			r.dockerMsg = "docker does not answer; is it running?"
 		case strings.TrimSpace(string(out)) != "linux":
-			r.dockerMsg = "docker runs " + strings.TrimSpace(string(out)) + " containers, and actions need Linux ones."
+			r.dockerMsg = "docker runs " + strings.TrimSpace(string(out)) + " containers, and Linux ones are needed."
 		}
 	})
 	return r.dockerMsg
@@ -221,6 +224,11 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 		}
 		if _, err := os.Stat("/var/run/docker.sock"); err == nil {
 			cmdArgs = append(cmdArgs, "--volume", "/var/run/docker.sock:/var/run/docker.sock")
+		}
+		if j.cont != nil && j.cont.network != "" {
+			// As the runner does, so that the action reaches the services by
+			// their names.
+			cmdArgs = append(cmdArgs, "--network", j.cont.network)
 		}
 		cmdArgs = append(cmdArgs, args2...)
 		if entrypoint != "" {
