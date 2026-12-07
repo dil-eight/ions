@@ -13,6 +13,8 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-containers.yml`](../.github/workflows/fidelity-containers.yml) and [`fidelity-containers-failing.yml`](../.github/workflows/fidelity-containers-failing.yml): a container for the job, service containers, and containers that fail; the test skips them on a machine that cannot run Linux containers;
 - [`fidelity-os.yml`](../.github/workflows/fidelity-os.yml): shells, `defaults.run` and the files of the runner on `ubuntu-latest`, `macos-latest` and `windows-latest`. It runs on all three on GitHub, and the test compares the job of the system it runs on, so each of the three systems in CI is compared with GitHub's runner of its own; the test skips it where `pwsh` is not installed;
 - [`fidelity-real-actions.yml`](../.github/workflows/fidelity-real-actions.yml): `actions/setup-go` and `actions/setup-node`, real actions from another repository, downloaded and run; the test needs `GITHUB_TOKEN` or `GH_TOKEN` and skips them without one;
+- `fidelity-container-options.yml`, `fidelity-container-credentials.yml`, `fidelity-services-network.yml`: the `options`, `volumes` and `credentials` of a container, and services that reach one another; the test skips them where there are no Linux containers, and the one job of the credentials that needs GitHub's own token runs only on GitHub;
+- `fidelity-matrix-insert.yml`, `fidelity-matrix-key.yml`, `fidelity-input-defaults.yml` (with `fidelity-called-defaults.yml`), `fidelity-call-secrets.yml` and `fidelity-call-undeclared-secret.yml` (with `fidelity-called-secrets.yml`), `fidelity-docker-args.yml` and `fidelity-action-context.yml`: the matrix directives, the defaults of inputs, the secrets a called workflow gets, the arguments of a Docker action, and what an action knows about itself;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -95,7 +97,7 @@ Shells, on each system (the scenario is compared on the system it runs on):
 
 Real actions, on all three systems in CI:
 
-- `actions/setup-go` with `go-version-file`, and `actions/setup-node`: the download, the tool cache, the `PATH` they add, and their outputs. `actions/setup-python` has not been compared: its macOS installer runs `sudo installer` for a system package, which GitHub's runners allow and a machine of yours does not.
+- `actions/setup-go` with `go-version-file`, and `actions/setup-node`: the download, the tool cache, the `PATH` they add, and their outputs. `actions/setup-python` is compared on Linux and Windows. On macOS its installer writes to `/Users/runner/hostedtoolcache` and runs `sudo installer` for a system package, which GitHub's runners allow and a machine of yours does not, so the test leaves that job out there.
 
 Containers:
 
@@ -104,6 +106,27 @@ Containers:
 - `github.workspace` is the path on the runner's machine, and not the one in the container;
 - services: a published port, a dynamic port, `job.services.<id>.ports`, a health check, reaching a service by its name from a container and not from a job on the machine, and the ids and the network in `job`;
 - a service that turns unhealthy fails "Initialize containers", the next step is skipped and an `always()` step runs on the machine; an image that does not exist fails it too, and then an `always()` step fails, since there is no container to run in; "Stop containers" succeeds in both.
+
+Containers, the options, volumes and credentials (`fidelity-container-options.yml`, `fidelity-container-credentials.yml`):
+
+- `options` of a container: `--user`, `--hostname`, `--env`, `--label`, `--tmpfs`, `--ulimit` and `--cpus` work, and `--network host` makes "Initialize containers" fail, because ions and GitHub both create the job's network;
+- `volumes`: a named volume shared between steps, an anonymous one, and a bind of a folder of the machine;
+- `credentials`: wrong ones fail "Initialize containers", and ones that evaluate to an empty string make the template invalid, so the job fails without a step. A container or a service whose `image` is empty is left out; when it was the only one the job runs on the machine without "Initialize containers";
+- services that talk to each other (`fidelity-services-network.yml`): all services are started first and waited for afterwards, so a health check may reach a service that comes later in the file, by its name; the job container reaches every service by name.
+
+Matrices, inputs and called workflows:
+
+- `${{ insert }}` in a matrix and in a mapping, an expression as a key of a mapping, and an array that is spliced into a list of a matrix;
+- the default of an input as an expression (`default: ${{ 1 }}`), in `workflow_dispatch` and `workflow_call`;
+- the secrets of a called workflow: only those it declares reach it, `secrets: inherit` gives it what the caller has, and a caller that names a secret the called workflow does not declare is not run: GitHub ends the run with `startup_failure` and no job, ions fails the job that calls;
+- `on: workflow_call` written as a string or in a list makes a workflow that can be called.
+
+Actions:
+
+- a Docker action: `args` of `docker://` steps are split on spaces and double quotes only (a single quote and `\ ` stay as they are), `entrypoint` is one program, and `with.args` and `with.entrypoint` reach an action that does not declare them;
+- a folder with only a `Dockerfile` is an action that can run;
+- `GITHUB_ACTION_REPOSITORY` and `GITHUB_ACTION_REF` are set for every step, empty where the step has no repository, and `github.action_repository` and `github.action_ref` are filled inside a remote composite action;
+- a local action has no "Pre Run" step.
 
 ## Known differences
 
@@ -118,6 +141,8 @@ Containers:
 - **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
 - **The `pre` of an action used inside a composite action** is not run; its `post` is. GitHub runs both.
 - **Reusable workflows.** `github.workflow_ref` and `job.workflow_ref` in a called workflow are those of the caller, and `permissions` are not acted on. `ions plan` shows the job that calls and not the jobs of the workflow it calls.
+- **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given. That has not been recorded on GitHub.
+- **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub, so a workflow of act that uses them fails here.
 - **Step numbers.** The steps that `pre`, `post` and `Pull` make are numbered after the steps of the job; GitHub numbers them in the order they run. Events come in the order they run.
 - **Jobs share one machine.** They run one at a time unless `--parallel` is given, and they see each other's files. On GitHub every job has its own machine.
 - **`timeout-minutes` with a part of a minute.** ions takes `0.5` as thirty seconds. GitHub took no notice of `0.05`: the script ran for its whole two minutes. What GitHub does with other fractions has not been checked.
@@ -139,6 +164,19 @@ Containers:
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
 - Expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`.
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
-- `container.credentials` and the `credentials` of a service, `volumes` of a container, `options` such as `--user` or `--network`, and several service containers that talk to each other.
+- `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
 - A composite action that uses other actions, and the actions with a `pre` or `post` inside it.
+
+## The workflows of act's tests
+
+Most of what act's own tests do is also run with ions: `internal/acttests` takes the workflows from act's `pkg/runner/testdata` (set `ACT_TESTDATA` to that folder; `ACT_ONLY` takes a part of a name to run fewer), runs each with ions the way act's test does, and expects success, or failure where act's test expects it. CI runs it in the job "The workflows of act's tests", with act's code at a commit written in `ci.yml`. Where ions follows GitHub and act does not, the scenario carries a reason and is skipped:
+
+- `uses-docker-url`, `local-action-docker-url`: the `args` of a `docker://` step are split on spaces and double quotes, as GitHub does;
+- `commands`: `::set-env::` is off;
+- `if-env-act`, `secrets`: act puts its `.env` files into the `env` context and `ACT` into the environment;
+- `input-from-cli`: ions asks for required inputs;
+- `services-with-container`, `local-remote-action-overrides`, `uses-workflow`: they rely on act's own behaviour (a service in a container job reached by `localhost`, replaced remote actions, a secret passed to a workflow that does not declare it);
+- `workdir`, `networking`: they need to be root on the machine, as act's own runners are.
+
+On macOS a few scenarios fail only because of the machine (`/bin/sh` is bash, there is no `python`, `$SHELL`, a Docker Desktop mount); on Linux they pass.
