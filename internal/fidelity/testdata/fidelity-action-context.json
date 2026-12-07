@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-action-context.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47766128120",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47767284080",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -39,6 +39,27 @@
         "js GITHUB_ACTION_REPOSITORY=[] GITHUB_ACTION_REF=[]",
         "composite ctx ref=[] repo=[]",
         "composite env GITHUB_ACTION_REPOSITORY=[] GITHUB_ACTION_REF=[]"
+      ]
+    },
+    {
+      "name": "docker-args-input",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-docker-noargs",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "noargs first=[given args] who=[somebody] INPUT_ARGS=[\"given args\"]"
       ]
     },
     {

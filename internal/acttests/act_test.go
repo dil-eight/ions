@@ -37,6 +37,9 @@ type scenario struct {
 	// linux and windows mark scenarios that only make sense there: they use
 	// paths or tools of that system.
 	linux, windows bool
+	// root marks scenarios that need to be root: they use /root, or install
+	// packages.
+	root bool
 	// skip is why ions does not do what act's test expects: where ions
 	// follows GitHub and act does not. It is written in
 	// docs/differences.md.
@@ -60,7 +63,7 @@ var scenarios = []scenario{
 	{dir: "shells/sh", event: "push"},
 
 	// Local actions
-	{dir: "local-action-docker-url", event: "push"},
+	{dir: "local-action-docker-url", event: "push", skip: "the entrypoint of the action is \"/bin/sh -c\", one program name for GitHub, which splits no entrypoint; act splits it"},
 	{dir: "local-action-dockerfile", event: "push"},
 	{dir: "local-action-via-composite-dockerfile", event: "push"},
 	{dir: "local-action-js", event: "push"},
@@ -75,7 +78,7 @@ var scenarios = []scenario{
 	{dir: "remote-action-composite-action-ref", event: "push"},
 	{dir: "uses-workflow", event: "push", secrets: map[string]string{"secret": "keep_it_private"}},
 	{dir: "uses-workflow", event: "pull_request", secrets: map[string]string{"secret": "keep_it_private"}},
-	{dir: "uses-docker-url", event: "push"},
+	{dir: "uses-docker-url", event: "push", skip: "the args are split by spaces and double quotes only, as on GitHub (fidelity-docker-args.yml); act also takes single quotes and an entrypoint with a flag"},
 	{dir: "act-composite-env-test", event: "push"},
 
 	// Eval
@@ -101,20 +104,20 @@ var scenarios = []scenario{
 	{dir: "matrix", event: "push"},
 	{dir: "matrix-include-exclude", event: "push"},
 	{dir: "matrix-exitcode", event: "push", fails: true},
-	{dir: "commands", event: "push"},
-	{dir: "workdir", event: "push"},
+	{dir: "commands", event: "push", skip: "the set-env command is disabled on GitHub; act still has it"},
+	{dir: "workdir", event: "push", root: true},
 	{dir: "defaults-run", event: "push"},
 	{dir: "composite-fail-with-output", event: "push"},
 	{dir: "issue-597", event: "push"},
 	{dir: "issue-598", event: "push"},
-	{dir: "if-env-act", event: "push"},
+	{dir: "if-env-act", event: "push", skip: "the env context holds what the workflow sets, not the environment of the runner; act puts ACT there"},
 	{dir: "env-and-path", event: "push"},
 	{dir: "environment-files", event: "push"},
 	{dir: "GITHUB_STATE", event: "push"},
 	{dir: "environment-files-parser-bug", event: "push"},
 	{dir: "non-existent-action", event: "push", fails: true},
 	{dir: "outputs", event: "push"},
-	{dir: "networking", event: "push"},
+	{dir: "networking", event: "push", root: true},
 	{dir: "steps-context/conclusion", event: "push"},
 	{dir: "steps-context/outcome", event: "push"},
 	{dir: "job-status-check", event: "push", fails: true},
@@ -146,10 +149,10 @@ var scenarios = []scenario{
 	{dir: "services", event: "push"},
 	{dir: "services-empty-image", event: "push"},
 	{dir: "services-host-network", event: "push"},
-	{dir: "services-with-container", event: "push"},
+	{dir: "services-with-container", event: "push", skip: "it needs the image act-ci/bookworm-curl that act builds for its own tests"},
 	{dir: "mysql-service-container-with-health-check", event: "push"},
 
-	{dir: "local-remote-action-overrides", event: "push"},
+	{dir: "local-remote-action-overrides", event: "push", skip: "it replaces a repository by a folder with act's config file"},
 	{dir: "docker-action-host-env", event: "push"},
 
 	// The ones the act runs for the host only (self-hosted).
@@ -157,10 +160,10 @@ var scenarios = []scenario{
 	{dir: "inputs-via-env-context", event: "push"},
 
 	// The other tests of runner_test.go.
-	{dir: "secrets", event: "push", dotEnv: true, dotSecrets: true},
+	{dir: "secrets", event: "push", dotEnv: true, dotSecrets: true, skip: "act reads .env into the env context, which GitHub has not"},
 	{dir: "pull-request", event: "pull_request"},
 	{dir: "mask-values", event: "push", hidden: []string{"composite secret", "YWJjCg=="}},
-	{dir: "input-from-cli", event: "workflow_dispatch", inputs: map[string]string{"SOME_INPUT": "input"}},
+	{dir: "input-from-cli", event: "workflow_dispatch", inputs: map[string]string{"SOME_INPUT": "input"}, skip: "GitHub asks for the required inputs of workflow_dispatch and for no others"},
 	{dir: "post-step-failure-is-job-failure", event: "push", fails: true},
 	{dir: "action-cache-v2-fetch-failure-is-job-error", event: "push", fails: true},
 
@@ -200,6 +203,9 @@ func TestActScenarios(t *testing.T) {
 			if sc.linux && runtime.GOOS != "linux" {
 				t.Skip("it needs a Linux machine")
 			}
+			if sc.root && os.Geteuid() != 0 {
+				t.Skip("it needs to be root: it uses /root or installs packages")
+			}
 			if sc.windows && runtime.GOOS != "windows" {
 				t.Skip("it needs a Windows machine")
 			}
@@ -235,7 +241,7 @@ func needsDocker(root string, sc scenario) bool {
 
 // hostLabels are the labels act's workflows ask for that this machine answers
 // to: act has an image for each of them.
-var hostLabels = []string{"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-20.04", "ubuntu-18.04", "ubuntu-16.04", "linux", "self-hosted"}
+var hostLabels = []string{"ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04", "ubuntu-20.04", "ubuntu-18.04", "ubuntu-16.04", "linux", "macos-latest", "windows-latest", "self-hosted"}
 
 func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 	// The steps write into the folder they run in, so every scenario has a

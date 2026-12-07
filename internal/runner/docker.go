@@ -123,6 +123,18 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 			}
 			args = append(args, text)
 		}
+		// An action that has no args of its own takes those the step gives,
+		// declared or not, as GitHub does; so for the entrypoint.
+		if len(runs.Args) == 0 {
+			if v, ok := inputs.Get("args"); ok {
+				args = splitArgs(expr.ToString(v))
+			}
+		}
+		if entrypoint == "" {
+			if v, ok := inputs.Get("entrypoint"); ok {
+				entrypoint = expr.ToString(v)
+			}
+		}
 		if runs.Env != nil {
 			v, err := runs.Env.Eval(actx)
 			if err != nil {
