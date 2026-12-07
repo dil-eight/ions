@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -50,6 +51,25 @@ func compare(t *testing.T, rec Recording) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The scenario of the operating systems runs on all three on GitHub, and
+	// here only the job of the system this test runs on is compared.
+	byOS := rec.Workflow == "fidelity-os.yml"
+	hostLabels := []string{"ubuntu-latest"}
+	var hostSuffix string
+	if byOS {
+		if _, err := exec.LookPath("pwsh"); err != nil {
+			t.Skip("pwsh is not installed")
+		}
+		hostLabels = nil
+		hostSuffix = "(" + map[string]string{"linux": "ubuntu-latest", "darwin": "macos-latest", "windows": "windows-latest"}[runtime.GOOS] + ")"
+		var mine []Job
+		for _, job := range rec.Jobs {
+			if strings.HasSuffix(job.Name, hostSuffix) {
+				mine = append(mine, job)
+			}
+		}
+		rec.Jobs = mine
+	}
 
 	var mu sync.Mutex
 	jobs := map[string]*Job{} // by key
@@ -62,7 +82,7 @@ func compare(t *testing.T, rec Recording) {
 		// reusable workflow, after a checkout.
 		Dir:        filepath.Join("..", ".."),
 		Event:      "workflow_dispatch",
-		HostLabels: []string{"ubuntu-latest"},
+		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.
 		Actions: &action.Store{Dir: t.TempDir()},
 		// The scenarios hold timeouts of a minute, which is as short as
@@ -90,7 +110,7 @@ func compare(t *testing.T, rec Recording) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if conclusion != rec.Conclusion {
+	if conclusion != rec.Conclusion && !byOS {
 		t.Errorf("the run: %s, and on GitHub %s", conclusion, rec.Conclusion)
 	}
 
@@ -102,7 +122,7 @@ func compare(t *testing.T, rec Recording) {
 		for _, other := range order {
 			calls = calls || strings.HasPrefix(other, key+"/")
 		}
-		if !calls {
+		if !calls && (!byOS || strings.HasSuffix(jobs[key].Name, hostSuffix)) {
 			ours = append(ours, *jobs[key])
 		}
 	}

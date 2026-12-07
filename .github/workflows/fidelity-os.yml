@@ -1,0 +1,112 @@
+# Scenarios that run on each operating system GitHub has, to compare ions with
+# GitHub on the machine ions itself runs on: the test of package fidelity
+# compares the job of the system it runs on. See fidelity.yml and
+# docs/differences.md.
+name: Fidelity OS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  shells:
+    name: shells (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: echo "=> default os=${{ runner.os }}"
+      - shell: bash
+        run: echo "=> bash os=$RUNNER_OS"
+      - shell: pwsh
+        run: Write-Output "=> pwsh os=$env:RUNNER_OS"
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: echo =^> cmd os=%RUNNER_OS%
+      - if: runner.os != 'Windows'
+        shell: sh
+        run: echo "=> sh os=$RUNNER_OS"
+      - id: p
+        shell: pwsh
+        run: |
+          "made=from-pwsh" >> $env:GITHUB_OUTPUT
+          "FROM_PWSH=env-pwsh" >> $env:GITHUB_ENV
+      - shell: bash
+        run: echo "=> output=${{ steps.p.outputs.made }} env=$FROM_PWSH"
+      - id: c
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          echo made=from-cmd>> %GITHUB_OUTPUT%
+          echo FROM_CMD=env-cmd>> %GITHUB_ENV%
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: echo "=> output=${{ steps.c.outputs.made }} env=$FROM_CMD"
+      - id: pipefail
+        continue-on-error: true
+        shell: bash
+        run: |
+          false | true
+          echo "=> never: pipefail"
+      - if: runner.os != 'Windows'
+        shell: sh
+        run: |
+          false | true
+          echo "=> sh does not stop on a pipe"
+      - id: thrown
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Write-Output "=> pwsh before"
+          throw "boom"
+          Write-Output "=> never: pwsh"
+      - id: exit7
+        continue-on-error: true
+        shell: bash
+        run: exit 7
+      - id: cmdfail
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: cmd
+        run: |
+          echo =^> cmd before
+          exit /b 5
+          echo =^> never: cmd
+      - run: echo "=> outcomes pipefail=${{ steps.pipefail.outcome }} thrown=${{ steps.thrown.outcome }} exit7=${{ steps.exit7.outcome }} conclusion=${{ steps.exit7.conclusion }}"
+      - if: runner.os == 'Windows'
+        run: echo "=> cmd outcome=${{ steps.cmdfail.outcome }}"
+      - shell: bash
+        run: |
+          echo "=> path separator test"
+          mkdir -p a/b
+          echo hi > a/b/c.txt
+          echo "=> file=$(cat a/b/c.txt)"
+      - id: pathstep
+        shell: bash
+        run: |
+          mkdir -p tools
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+          printf '#!/bin/sh\necho from-tool\n' > tools/mytool
+          chmod +x tools/mytool
+      - shell: bash
+        run: echo "=> tool=$(mytool)"
+
+  defaults:
+    name: defaults (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: sub
+    steps:
+      - run: mkdir sub
+        working-directory: .
+      - run: echo "=> dir=$(basename "$(pwd)")"
+      - shell: pwsh
+        run: Write-Output "=> pwsh dir=$((Get-Item .).Name)"
+      - working-directory: .
+        run: echo "=> override dir=$(basename "$(pwd)")"
