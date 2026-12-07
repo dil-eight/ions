@@ -55,6 +55,7 @@ jobs:
         env:
           ACT_CHECKOUT: ${{ runner.temp }}/act
         run: |
+          set -o pipefail
           export ACT_TESTDATA="$ACT_CHECKOUT/pkg/runner/testdata"
           go test -v -count=1 -timeout 40m ./internal/acttests 2>&1 | tee "$RUNNER_TEMP/act.log"
       - name: What failed

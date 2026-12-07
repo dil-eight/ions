@@ -42,4 +42,3 @@ jobs:
       - run: |
           echo "=> python=$(python --version)"
           echo "=> output=$(echo '${{ steps.py.outputs.python-version }}' | cut -d. -f1,2)"
-          echo "=> path=$(command -v python | grep -c hostedtoolcache)"

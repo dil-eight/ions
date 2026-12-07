@@ -96,6 +96,17 @@ func compare(t *testing.T, rec Recording) {
 		}
 		rec.Jobs = rest
 	}
+	// A job that is only a Docker action needs Linux containers.
+	if rec.Workflow == "fidelity-action-context.yml" && !linuxContainers() {
+		var rest []Job
+		for _, job := range rec.Jobs {
+			if job.Name != "dockerfile-only" {
+				rest = append(rest, job)
+				only = append(only, job.Name)
+			}
+		}
+		rec.Jobs = rest
+	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
 	if byOS {
