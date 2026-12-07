@@ -408,11 +408,17 @@ func (b *builder) on(w *Workflow, y *yaml.Node) {
 	case yaml.ScalarNode:
 		if name, ok := b.plain(y); ok {
 			w.Events = []string{name}
+			if name == "workflow_call" {
+				w.Call = &Call{}
+			}
 		}
 	case yaml.SequenceNode:
 		for _, item := range b.items(y) {
 			if name, ok := b.plain(item); ok {
 				w.Events = append(w.Events, name)
+				if name == "workflow_call" {
+					w.Call = &Call{}
+				}
 			}
 		}
 	default:
