@@ -295,7 +295,7 @@ func (s *stepRun) dockerImage(la *loaded) (string, error) {
 	j, in := s.j, s.j.in
 	code, err := host.Exec{
 		Program:        "docker",
-		Args:           []string{"build", "--tag", tag, "--label", "ions", "--file", dockerfile, la.dir},
+		Args:           []string{"build", "--tag", tag, "--label", "ions", "--file", dockerfile, filepath.Dir(dockerfile)},
 		Dir:            j.workspace,
 		Env:            in.r.o.Env,
 		Output:         s.output,

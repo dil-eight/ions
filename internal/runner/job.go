@@ -146,6 +146,17 @@ func (in *instance) prepare(j *jobRun) string {
 	if err := j.evalSpecs(); err != nil {
 		return fail("The template is not valid. %s", r.mask(err.Error()))
 	}
+	if j.contSpec != nil {
+		// The user of the container is not the user of this machine: the
+		// folders that are mounted into it are open to everybody.
+		dirs := []string{j.temp, j.files, filepath.Join(r.cacheDir(), "tool-cache")}
+		if !r.o.InPlace {
+			dirs = append(dirs, j.workspace)
+		}
+		for _, dir := range dirs {
+			os.Chmod(dir, 0o777)
+		}
+	}
 	if j.contSpec != nil && r.dockerProblem() == "" {
 		// The steps run in a Linux container.
 		osName, archName = "Linux", runnerArch(r.dockerArch)

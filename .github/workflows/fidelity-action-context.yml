@@ -25,3 +25,12 @@ jobs:
           ENTRYPOINT ["sh", "-c", "echo '=> from a Dockerfile'"]
           DOCKER
       - uses: ./
+
+  docker-args-input:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fidelity-docker-noargs
+        with:
+          args: ${{ format('"{0}"', 'given args') }}
+          who: somebody

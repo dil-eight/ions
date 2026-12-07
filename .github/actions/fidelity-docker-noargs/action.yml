@@ -1,0 +1,11 @@
+name: Fidelity Docker without args
+description: A Docker action that takes no args, for the scenarios that compare ions with GitHub.
+inputs:
+  who:
+    description: Whom to greet.
+    default: nobody
+runs:
+  using: docker
+  image: Dockerfile
+  env:
+    WHO: ${{ inputs.who }}

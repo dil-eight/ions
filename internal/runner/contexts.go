@@ -34,7 +34,33 @@ func (r *run) buildGitHub(eventPath string) {
 	if sha == "" {
 		sha = git(o.Dir, "rev-parse", "HEAD")
 	}
+	// A pull request has a ref and branches of its own, which the payload
+	// of the event tells, as GitHub's does.
+	var headRef, baseRef, pullRef string
+	if o.Payload != nil && (o.Event == "pull_request" || o.Event == "pull_request_target") {
+		if pr, ok := o.Payload.Get("pull_request"); ok {
+			if pro, ok := pr.(*expr.Object); ok {
+				nested := func(a, b string) string {
+					if x, ok := pro.Get(a); ok {
+						if xo, ok := x.(*expr.Object); ok {
+							if v, ok := xo.Get(b); ok {
+								return expr.ToString(v)
+							}
+						}
+					}
+					return ""
+				}
+				headRef, baseRef = nested("head", "ref"), nested("base", "ref")
+				if n, ok := pro.Get("number"); ok && o.Event == "pull_request" {
+					pullRef = "refs/pull/" + expr.ToString(n) + "/merge"
+				}
+			}
+		}
+	}
 	ref := get("ref", "")
+	if ref == "" {
+		ref = pullRef
+	}
 	if ref == "" {
 		ref = git(o.Dir, "symbolic-ref", "-q", "HEAD")
 	}
@@ -87,8 +113,8 @@ func (r *run) buildGitHub(eventPath string) {
 		{"ref", ref},
 		{"ref_name", refName},
 		{"ref_type", refType},
-		{"head_ref", get("head_ref", "")},
-		{"base_ref", get("base_ref", "")},
+		{"head_ref", get("head_ref", headRef)},
+		{"base_ref", get("base_ref", baseRef)},
 		{"actor", actor},
 		{"triggering_actor", get("triggering_actor", actor)},
 		{"run_id", get("run_id", "1")},

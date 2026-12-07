@@ -663,6 +663,12 @@ func (j *jobRun) commandFiles(uid int) (commandFiles, error) {
 		if err := os.WriteFile(*target, nil, 0o600); err != nil {
 			return f, err
 		}
+		if j.contSpec != nil {
+			// The user of the container is not the user of this machine.
+			if err := os.Chmod(*target, 0o666); err != nil {
+				return f, err
+			}
+		}
 	}
 	return f, nil
 }

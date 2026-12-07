@@ -439,6 +439,8 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 			return err
 		}
 	}
+	// Whoever the container runs as keeps its home there.
+	os.Chmod(home, 0o777)
 	c.mounts = []mount{
 		{host: j.workspace, box: boxWorkspace},
 		{host: j.temp, box: boxTemp},

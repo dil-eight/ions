@@ -190,7 +190,9 @@ func WriteScript(dir string, sh Shell, body string) (string, error) {
 	if sh.CRLF {
 		body = strings.ReplaceAll(body, "\n", "\r\n")
 	}
-	if err := os.WriteFile(file, []byte(body), 0o700); err != nil {
+	// Readable by others: a script that a container runs is run by a user
+	// that this machine may not know.
+	if err := os.WriteFile(file, []byte(body), 0o755); err != nil {
 		return "", err
 	}
 	return file, nil
