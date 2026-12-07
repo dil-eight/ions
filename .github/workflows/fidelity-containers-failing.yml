@@ -1,0 +1,43 @@
+# Scenarios where containers fail, that compare ions with GitHub.
+# See fidelity-containers.yml and docs/differences.md.
+name: Fidelity containers failing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  unhealthy:
+    runs-on: ubuntu-latest
+    services:
+      web:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "exit 1"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 2
+    steps:
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> always"
+
+  missing-image:
+    runs-on: ubuntu-latest
+    container:
+      image: ions.invalid/nothing:1
+    steps:
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> always"
+
+  step-fails:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+    steps:
+      - run: |
+          echo "=> before"
+          exit 3
+      - if: failure()
+        run: echo "=> failure()"
+      - if: always()
+        run: echo "=> always"

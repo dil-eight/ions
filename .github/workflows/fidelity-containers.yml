@@ -1,0 +1,95 @@
+# Scenarios with a container for the job and service containers, that compare
+# ions with GitHub. The test skips them on a machine that cannot run Linux
+# containers. See fidelity-docker.yml and docs/differences.md.
+name: Fidelity containers
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  in-container:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+      env:
+        FROM_CONTAINER: container-env
+        OVERRIDDEN: from-container
+    env:
+      FROM_JOB: job-env
+      OVERRIDDEN: from-job
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        run: |
+          echo "=> user=$(id -un) home=$HOME"
+          echo "=> workspace=$GITHUB_WORKSPACE ctx=${{ github.workspace }} pwd=$(pwd)"
+          echo "=> temp=$RUNNER_TEMP"
+          echo "=> env=$FROM_CONTAINER $FROM_JOB $OVERRIDDEN"
+          echo "=> shell=$([ -n "$BASH_VERSION" ] && echo bash || echo sh)"
+          echo "=> file=$(test -f README.md && echo yes || echo no)"
+          echo "=> os=$(. /etc/os-release; echo $ID) runner=$RUNNER_OS"
+          echo "made=ok" >> "$GITHUB_OUTPUT"
+          echo "FROM_FILE=file-env" >> "$GITHUB_ENV"
+          echo "/opt/extra" >> "$GITHUB_PATH"
+      - run: |
+          echo "=> output=${{ steps.a.outputs.made }} env=$FROM_FILE path=$(echo "$PATH" | cut -d: -f1)"
+          echo "=> container=${{ job.container.id != '' }} network=${{ job.container.network != '' }}"
+      - run: echo "=> sh $0" | cut -c1-8
+        shell: sh
+      - run: echo "=> in directory $(basename "$(pwd)")"
+        working-directory: .github
+      - uses: ./.github/actions/fidelity-js
+        with:
+          word: boxed
+      - id: c
+        uses: ./.github/actions/fidelity-composite
+        with:
+          who: boxed
+      - id: d
+        uses: ./.github/actions/fidelity-docker
+        with:
+          who: boxed
+      - run: |
+          echo "=> after composite=${{ steps.c.outputs.said }} docker=${{ steps.d.outputs.message }}"
+          echo "=> file=$(cat from-docker.txt)"
+
+  with-services:
+    runs-on: ubuntu-latest
+    services:
+      web:
+        image: nginx:alpine
+        ports:
+          - 8080:80
+        env:
+          FROM_SERVICE: service-env
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+      dynamic:
+        image: nginx:alpine
+        ports:
+          - 80
+    steps:
+      - run: |
+          echo "=> web=$(curl -s http://localhost:8080 | grep -c 'Welcome to nginx')"
+          echo "=> ids=${{ job.services.web.id != '' }} network=${{ job.services.web.network != '' }}"
+          echo "=> fixed=${{ job.services.web.ports['80'] }}"
+          echo "=> dynamic=${{ job.services.dynamic.ports['80'] != '' }}"
+          echo "=> by name=$(curl -s -m 3 http://web >/dev/null 2>&1 && echo reachable || echo unreachable)"
+
+  both:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+    services:
+      web:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - run: |
+          echo "=> by name=$(node -e "fetch('http://web').then(r => r.text()).then(t => console.log(t.includes('Welcome to nginx')))")"
+          echo "=> ports=${{ job.services.web.ports['80'] }}"
