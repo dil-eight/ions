@@ -2,15 +2,15 @@
 
 A local runner for GitHub Actions workflows, written in Go.
 
-> **Status: first milestone.** ions runs workflows made of `run` steps on your own machine. It does not run actions (`uses:`), containers or services yet: a job that needs them is reported as not supported, with the reason, and never run in a way that only looks right. There is no release yet.
+> **Status: second milestone.** ions runs workflows on your own machine: `run` steps, composite, JavaScript and Docker actions, `docker://` steps, reusable workflows, and what `actions/checkout`, `upload-artifact`, `download-artifact` and `cache` do. It does not run `container:` and `services:` of a job yet: a job that needs them is reported as not supported, with the reason, and never run in a way that only looks right. There is no release yet.
 
 ions runs a workflow file on your own machine and tells you, as structured events, what it started, what it skipped and why, and how each step ended. It is built to repeat what GitHub does rather than approximate it, and to be read by people and by AI agents alike.
 
-It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary, no Docker needed for what it runs today.
+It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary. Docker is needed only for steps that run a container.
 
 ## Try it
 
-It needs Go 1.27 and, for the steps, `bash`.
+It needs Go 1.27 and, for the steps, `bash`. JavaScript actions need Node, which ions downloads when `PATH` has none that is new enough.
 
 ```sh
 go install github.com/dil-eight/ions/cmd/ions@main
@@ -18,13 +18,13 @@ ions plan .github/workflows/ci.yml     # which jobs would run, and why not the o
 ions run  .github/workflows/ci.yml     # run them here
 ```
 
-Steps run in your folder, as you: there is no fresh checkout and no sandbox. Run only workflows you trust.
+Every job gets an empty folder of its own, as on GitHub, and `actions/checkout` fills it from your repository: the commit that is checked out, with the changes you have not committed. Steps run as you, with no sandbox. Run only workflows you trust, and the actions they use.
 
 ```
 $ ions run ci.yml --host-labels ubuntu-latest
 Run Demo on push
 [docker] not run: not supported by ions
-[docker]   line 7: Step 1 uses the action actions/checkout@v4, and ions runs only run steps yet.
+[docker]   line 7: The job runs in a container, and ions runs steps on this machine only.
 [build[0]] started: build (1.26)
 [build[0]] step 1: Run echo ok
 [build[0]]   | ok
@@ -49,7 +49,7 @@ A job runs when its `runs-on` fits this machine: its operating system and archit
 
 ## How close to GitHub
 
-Two scenario workflows in this repository run on GitHub, their results are recorded, and a test runs the same files with ions and compares job names, job and step conclusions and output. [docs/differences.md](docs/differences.md) lists what has been compared this way, what is known to differ and what has not been checked.
+Scenario workflows in this repository run on GitHub, their results are recorded, and a test runs the same files with ions and compares job names, job and step conclusions and output. [docs/differences.md](docs/differences.md) lists what has been compared this way, what is known to differ and what has not been checked.
 
 ## Goals
 
@@ -60,7 +60,7 @@ Two scenario workflows in this repository run on GitHub, their results are recor
 ## Not a goal
 
 - Replacing GitHub as the place where workflows really run.
-- Running every action on day one. `uses:` actions, containers and services come after the first milestone; [docs/design.md](docs/design.md) has the plan.
+- Running every job of every workflow. `container:` and `services:` of a job come later; [docs/design.md](docs/design.md) has the plan.
 
 ## Development
 

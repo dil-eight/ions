@@ -4,19 +4,17 @@ ions is built to do what GitHub does with a workflow file. This page says how th
 
 ## How it is checked
 
-Two workflows in this repository hold scenarios made of `run` steps:
+Workflows in this repository hold scenarios, and each runs on GitHub:
 
-- [`.github/workflows/fidelity.yml`](../.github/workflows/fidelity.yml), which succeeds;
-- [`.github/workflows/fidelity-failing.yml`](../.github/workflows/fidelity-failing.yml), in which jobs fail and time out, so its runs are red on purpose.
+- [`fidelity.yml`](../.github/workflows/fidelity.yml): `run` steps, expressions, contexts, matrices, `needs`; it succeeds;
+- [`fidelity-failing.yml`](../.github/workflows/fidelity-failing.yml): jobs that fail and time out, so its runs are red on purpose;
+- [`fidelity-actions.yml`](../.github/workflows/fidelity-actions.yml) and [`fidelity-actions-failing.yml`](../.github/workflows/fidelity-actions-failing.yml): local composite and JavaScript actions, `actions/checkout`, a reusable workflow, and what happens when they fail;
+- [`fidelity-docker.yml`](../.github/workflows/fidelity-docker.yml): a Docker action and `docker://` steps; the test skips it on a machine that cannot run Linux containers;
+- [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
-`go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux and macOS.
+`go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
 
-The recordings in the repository are of these runs:
-
-- `fidelity.yml`: <https://github.com/dil-eight/ions/actions/runs/47713764238>
-- `fidelity-failing.yml`: <https://github.com/dil-eight/ions/actions/runs/47714279988>
-
-A recording is a fact about GitHub on the day it was made. Record again to see whether GitHub has changed.
+Every recording says which run it is of. A recording is a fact about GitHub on the day it was made. Record again to see whether GitHub has changed.
 
 ## Checked against GitHub
 
@@ -61,11 +59,44 @@ Jobs:
 - a job that runs past its `timeout-minutes` is cancelled: the running step is cancelled, steps with `always()` and `cancelled()` run, `needs.<id>.result` is `cancelled`;
 - job outputs, and an output without a value being absent from `needs.<id>.outputs`.
 
+Actions:
+
+- a composite action: inputs with their defaults, outputs read from its steps, `GITHUB_ENV` and `GITHUB_OUTPUT` between its steps, `github.action_path`, an `if` on its steps, a failing step and the steps after it with `always()` and `failure()`; with `continue-on-error` on the step that uses it;
+- `github.action` and `GITHUB_ACTION`: `__self` for a local action without an id, the id of the step that uses a composite action for all its steps, and `__run` counting only the `run` steps;
+- a JavaScript action: `INPUT_*` with defaults, `GITHUB_ACTION_PATH` not set, state saved with `::save-state` and read by the post, the post running after a failed step and after the steps that follow it, in the reverse order of the main steps, and not running for a step that was skipped;
+- the `pre` of a local action does not run, and GitHub says so with a warning;
+- an input the action does not declare is a warning that lists the valid ones in the order of the file;
+- a local action that is not there fails its step, and the steps with `always()` still run;
+- the steps `actions/checkout` has: `Run actions/checkout@v4` and `Post Run actions/checkout@v4`;
+- a Docker action built from a Dockerfile: `args` and `env` of the action with expressions, the step's `env`, `post-entrypoint`, state, outputs, the workspace under `/github/workspace`, and `HOME`;
+- a `docker://` step: the step `Pull <image>` once for each image and the step `Run <image>`, `entrypoint`, `args` split as GitHub's runner splits a command line (double quotes group, a single quote is a character), and `INPUT_ARGS`;
+- the name of a step: a name that reads only what the job knows from the start is worked out then, when `github.action` and `github.job` are empty and `job.status` has no value; a name that reads `env`, `steps` or `runner` is worked out as the step starts, and has them.
+
+Reusable workflows:
+
+- the jobs of the called workflow are named `caller / job`, and the job that calls is not a job of its own on GitHub;
+- `inputs` with their types and defaults, `workflow_call` outputs read from `jobs.<id>.outputs`, `needs.<caller>.result` and `.outputs` in the jobs behind it, a failed job of the called workflow failing the caller and skipping the jobs behind it, `if: always()` jobs after it;
+- `github.event_name` and `github.workflow` are those of the caller.
+
+Artifacts and caches (ions does these itself, see below):
+
+- `upload-artifact`: a folder, a file, several paths, a glob with `!`, the folder the files are named from, hidden files left out unless `include-hidden-files`, the outputs, a name that is taken, `overwrite`, and `if-no-files-found` as `warn`, `ignore` and `error`;
+- `download-artifact`: by name, all artifacts in a folder each, `pattern`, `merge-multiple`, and a name that is not there;
+- `cache` and `cache/restore` and `cache/save`: a miss, an exact hit, a hit on `restore-keys`, `lookup-only`, `fail-on-cache-miss`, the post that saves and does not save after an exact hit, and which outputs each action has.
+
 ## Known differences
 
-- **Only `run` steps.** A job with a `uses` step, a reusable workflow, a `container` or `services` is not run. ions reports it as `not_supported` with the line and the reason, and the jobs behind it are not run either. The run then concludes `incomplete`, never `success`.
+- **No `container` and no `services`.** A job with either is not run. ions reports it as `not_supported` with the line and the reason, and the jobs behind it are not run either. The run then concludes `incomplete`, never `success`. The same goes for a job whose step needs Docker on a machine that has none.
 - **This machine is the runner.** A job runs when its `runs-on` fits the machine: `self-hosted`, the operating system and architecture, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels` adds labels. What is installed on a GitHub-hosted runner is not installed for you.
-- **The workspace is your folder.** There is no fresh checkout: steps run in the folder given with `--workspace` and change it. On GitHub a job without a checkout step starts in an empty folder.
+- **The workspace of a job.** As on GitHub a job starts in an empty folder of its own, which a checkout step fills. `--in-place` makes the steps run in your folder itself, and then a checkout does nothing.
+- **`actions/checkout` of the repository of the run** is done by ions: the folder gets a clone of the commit that is checked out, with the changes that are not committed over it, and not the files git ignores. It does not ask GitHub, so `fetch-depth`, `ref` of another commit, `token`, `submodules`, `lfs` and `sparse-checkout` have no effect, and what the repository has on GitHub and not here is not there. A step that asks for another repository or another `path` runs the real action, which needs a token.
+- **Artifacts and caches are ions' own.** `actions/upload-artifact`, `download-artifact` and `cache` are not run: they talk to services that exist only on GitHub's runners, so ions does what they do on this machine. Artifacts are those of the run, in `--temp`, and `run-id` and `repository` of `download-artifact` are not supported. Caches are in the cache folder (`--cache`) and last between runs; they are not kept apart by branch, and nothing expires or is evicted. The digest of an artifact is of the files, not of GitHub's archive. Every version of those actions behaves as v4.
+- **Node.** A JavaScript action runs with the `node` on `PATH` when its major version is that of the action or newer; GitHub always runs the version the action names. When there is none, the official build is downloaded into the cache. `--node` names a binary.
+- **Docker.** Container actions and `docker://` steps run through the `docker` command, with Linux containers. The mounts, `HOME` and the environment are those GitHub uses; the network, the user and what else `docker run` is given on GitHub are not. A job that asks for `macos` or `windows` labels fails a container step, as on GitHub, whatever this machine can do.
+- **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
+- **The `pre` of an action used inside a composite action** is not run; its `post` is. GitHub runs both.
+- **Reusable workflows.** `github.workflow_ref` and `job.workflow_ref` in a called workflow are those of the caller, and `permissions` are not acted on. `ions plan` shows the job that calls and not the jobs of the workflow it calls.
+- **Step numbers.** The steps that `pre`, `post` and `Pull` make are numbered after the steps of the job; GitHub numbers them in the order they run. Events come in the order they run.
 - **Jobs share one machine.** They run one at a time unless `--parallel` is given, and they see each other's files. On GitHub every job has its own machine.
 - **`timeout-minutes` with a part of a minute.** ions takes `0.5` as thirty seconds. GitHub took no notice of `0.05`: the script ran for its whole two minutes. What GitHub does with other fractions has not been checked.
 - **Keys of `env` without case.** Two env keys that differ only in case are one key in ions. On GitHub's Linux and macOS runners they are two.
@@ -74,11 +105,11 @@ Jobs:
 - **`runner` values.** `runner.name` is `ions`, `runner.environment` is `self-hosted`, and `runner.os` and `runner.arch` are those of this machine.
 - **`permissions`, `concurrency` and `environment`** are read and not acted on. Nothing waits for another run or for an approval.
 - **Secrets** are only those given with `--secret` and `--secrets-file`. They are masked in the output, as on GitHub.
-- **Logs.** ions reports the output of the scripts. GitHub's log also has its own lines: the set-up of the job, the script and env of every step, the clean-up.
+- **Logs.** ions reports the output of the scripts and actions. GitHub's log also has its own lines: the set-up of the job, the script and env of every step, the clean-up.
 
 ## Not checked yet
 
-- Windows as the machine ions runs on. It builds for Windows, and nothing more is known.
+- Windows and macOS as the machine ions runs on, compared with GitHub's runners of those systems. ions builds and passes its own tests there in CI, and the scenarios above run there, with `ubuntu-latest` jobs answered by `bash`.
 - `pwsh`, `python` and custom shells against GitHub; `working-directory`; `defaults.run`.
 - `max-parallel` above 1. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
 - Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
@@ -86,3 +117,5 @@ Jobs:
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
 - Expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`.
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
+- Actions from other repositories than the ones tested against fakes: ions has run them in tests with a stand-in for the API of GitHub, and not against real actions other than `actions/checkout`. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
+- A composite action that uses other actions, and the actions with a `pre` or `post` inside it.

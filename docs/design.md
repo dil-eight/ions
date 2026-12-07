@@ -1,6 +1,6 @@
 # ions design
 
-Status: agreed, 2026-12-06. The first milestone is implemented; [differences.md](differences.md) says what of it has been compared with GitHub, and [events.md](events.md) describes the event stream.
+Status: agreed, 2026-12-06. The first and the second milestone are implemented; [differences.md](differences.md) says what of it has been compared with GitHub, and [events.md](events.md) describes the event stream.
 
 ## Why
 
@@ -31,7 +31,7 @@ Out of scope for the first milestone, reported as not supported when a workflow 
 
 ## Second milestone: actions
 
-Agreed 2026-12-06. The second milestone runs `uses`, on macOS, Linux and Windows from the start: every piece is tested on the three in CI.
+Agreed 2026-12-06, implemented the same day. The second milestone runs `uses`, on macOS, Linux and Windows from the start: every piece is tested on the three in CI.
 
 **A folder of its own for every job.** As on GitHub, a job starts in an empty workspace that ions makes for it, and nothing but outputs and artifacts passes between jobs. The folder the run was started from is read, never written. `--in-place` keeps the way of the first milestone: steps run in that folder itself.
 
@@ -45,7 +45,7 @@ Agreed 2026-12-06. The second milestone runs `uses`, on macOS, Linux and Windows
 2. JavaScript actions, with `pre` and `post`: all `pre` before the first step of the job, `post` after the last, in reverse order. Node is the `node` on `PATH` when it is new enough for the action; otherwise ions downloads the official build from nodejs.org into its cache and checks it against the published checksum. `--node` names a binary to use instead.
 3. Reusable workflows: a job with `uses` runs the jobs of the called workflow under its name.
 4. Docker actions and `docker://` steps, through the `docker` command. Without it the job is reported as not supported, with that reason.
-5. The cache and artifact services that `actions/cache`, `actions/upload-artifact` and `actions/download-artifact` talk to, kept on this machine.
+5. `actions/cache`, `actions/upload-artifact` and `actions/download-artifact`. They talk to services of GitHub's runners over protocols (Twirp and Azure blob storage) that ions does not stand in for. ions does what these actions do itself, as it does for `actions/checkout`, and keeps artifacts in the run and caches in its cache folder. A step with another action runs the real one.
 
 `container:` and `services:` of a job are not `uses` and stay for a later milestone.
 
@@ -87,4 +87,4 @@ A set of scenarios: a workflow and the result recorded from a real GitHub run of
 ## Open
 
 - The module path moves to `ions.run` once the domain is registered and serves the import path.
-- Windows: the first milestone targets macOS and Linux; `pwsh` steps are supported where `pwsh` is installed.
+- `pwsh` steps are supported where `pwsh` is installed; `powershell` otherwise on Windows.

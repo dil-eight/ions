@@ -30,6 +30,8 @@ A job that waits for other jobs is planned when they have finished, because its 
 - `key` tells the jobs of a matrix apart: `build` for a job without a matrix, `build[0]`, `build[1]` for the combinations of one, in the order GitHub makes them.
 - `name` is the name GitHub shows: `build (1.26)`, or the `name` of the job with its expressions worked out.
 
+A job that calls a reusable workflow (`uses:` on the job) has events of its own, and so do the jobs of the workflow it calls: their `job`, `key` and `name` start with the calling job, as `deploy/build`, `deploy[0]/build[1]` and `deploy / build (1.26)`; GitHub shows the name `deploy / build (1.26)`, and does not show the job that calls. `needs` of a called job holds ids with the same start. The summary lists the called jobs right after the job that calls them.
+
 ## Kinds
 
 ### run.started
@@ -52,7 +54,7 @@ A job that waits for other jobs is planned when they have finished, because its 
 | `skipped` | `true` when the job will not run. Then `reason` says why. |
 | `reason` | `condition`: its `if` is false. `needs`: a job it needs did not succeed or was not run. `not_supported`: it asks for something ions does not do. `runner`: `runs-on` asks for another machine. `invalid`: the job could not be worked out, for example its matrix is wrong. `deferred`: in a plan only, the job depends on results a plan does not have. |
 | `detail` | A sentence for a person: which job, which label. |
-| `unsupported` | For `not_supported`: a list of `{feature, line, reason}`. `feature` is `uses`, `reusable-workflow`, `container` or `services`. |
+| `unsupported` | For `not_supported`: a list of `{feature, line, reason}`. `feature` is `container` or `services`. |
 
 ### job.started
 
@@ -73,7 +75,9 @@ Written for every planned job, also one that was not run.
 
 ### step.started
 
-`job`, `key`, `step` (counts from 1), `step_id` (the `id` of the step, if it has one), `name` (as GitHub shows it: the `name`, or `Run ` and the first line of the script).
+`job`, `key`, `step` (counts from 1), `step_id` (the `id` of the step, if it has one), `name` (as GitHub shows it: the `name`, or `Run ` and the first line of the script, or `Run ` and the action).
+
+A step that uses an action with a `pre` or `post` has steps for them too, named `Pre Run <action>` and `Post Run <action>`, and an action that runs in a container from a registry has a step `Pull <image>` before the first step. They are numbered after the steps of the job, and their events come in the order they run. The steps of a composite action are not steps of their own: their output is told as part of the step that uses the action, and what they report as a problem has that step's number.
 
 ### step.finished
 
