@@ -1,0 +1,43 @@
+# Scenarios with real actions from other repositories, that compare ions with
+# GitHub. The test needs a token to download them, and skips them without
+# one. See fidelity-actions.yml and docs/differences.md.
+name: Fidelity real actions
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  setup-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          echo "=> go=$(go env GOVERSION | cut -d. -f1,2)"
+          echo "=> output=$(echo '${{ steps.go.outputs.go-version }}' | cut -d. -f1,2)"
+          echo "=> hit=${{ steps.go.outputs.cache-hit }}"
+
+  setup-node:
+    runs-on: ubuntu-latest
+    steps:
+      - id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          echo "=> node=$(node --version | cut -d. -f1)"
+          echo "=> output=$(echo '${{ steps.node.outputs.node-version }}' | cut -d. -f1)"
+
+  setup-python:
+    runs-on: ubuntu-latest
+    steps:
+      - id: py
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo "=> python=$(python --version | cut -d. -f1,2)"
+          echo "=> output=$(echo '${{ steps.py.outputs.python-version }}' | cut -d. -f1,2)"
