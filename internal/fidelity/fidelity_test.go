@@ -165,6 +165,14 @@ func compare(t *testing.T, rec Recording) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if rec.Conclusion == "startup_failure" {
+		// GitHub rejected the run before it started a job: it has nothing to
+		// compare but that ions does not call it a success either.
+		if conclusion == event.Success {
+			t.Errorf("the run: %s, and on GitHub startup_failure", conclusion)
+		}
+		return
+	}
 	if conclusion != rec.Conclusion && !byOS {
 		t.Errorf("the run: %s, and on GitHub %s", conclusion, rec.Conclusion)
 	}

@@ -98,11 +98,19 @@ func (in *instance) call() (string, *expr.Object) {
 	}
 	// A called workflow gets only the secrets it declares, unless the caller
 	// passes them all with inherit.
+	declared := map[string]bool{}
+	for _, s := range callee.Call.Secrets {
+		declared[strings.ToUpper(s.Name)] = true
+	}
 	if !job.InheritSecrets {
-		declared := map[string]bool{}
-		for _, s := range callee.Call.Secrets {
-			declared[strings.ToUpper(s.Name)] = true
+		// GitHub does not start a run whose caller passes a secret that the
+		// called workflow does not declare ("startup_failure").
+		for name := range secrets {
+			if !declared[strings.ToUpper(name)] {
+				return fail("Invalid secret, %s is not defined in the referenced workflow: %s", name, job.Uses)
+			}
 		}
+	} else {
 		for name := range secrets {
 			if !declared[strings.ToUpper(name)] {
 				delete(secrets, name)

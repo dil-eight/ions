@@ -76,8 +76,8 @@ var scenarios = []scenario{
 	{dir: "uses-nested-composite", event: "push"},
 	{dir: "remote-action-composite-js-pre-with-defaults", event: "push"},
 	{dir: "remote-action-composite-action-ref", event: "push"},
-	{dir: "uses-workflow", event: "push", secrets: map[string]string{"secret": "keep_it_private"}},
-	{dir: "uses-workflow", event: "pull_request", secrets: map[string]string{"secret": "keep_it_private"}},
+	{dir: "uses-workflow", event: "push", secrets: map[string]string{"secret": "keep_it_private"}, skip: "the caller passes a secret that the called workflow does not declare, which GitHub refuses to start (fidelity-call-undeclared-secret.yml)"},
+	{dir: "uses-workflow", event: "pull_request", secrets: map[string]string{"secret": "keep_it_private"}, skip: "the caller passes a secret that the called workflow does not declare, which GitHub refuses to start (fidelity-call-undeclared-secret.yml)"},
 	{dir: "uses-docker-url", event: "push", skip: "the args are split by spaces and double quotes only, as on GitHub (fidelity-docker-args.yml); act also takes single quotes and an entrypoint with a flag"},
 	{dir: "act-composite-env-test", event: "push"},
 
