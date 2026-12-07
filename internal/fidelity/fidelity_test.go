@@ -44,7 +44,7 @@ func TestAgainstGitHub(t *testing.T) {
 }
 
 func compare(t *testing.T, rec Recording) {
-	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container")) && !linuxContainers() {
+	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
 	w, err := workflow.Load(filepath.Join("..", "..", ".github", "workflows", rec.Workflow))
@@ -62,6 +62,17 @@ func compare(t *testing.T, rec Recording) {
 	}
 	if rec.Workflow == "fidelity-real-actions.yml" && token == "" {
 		t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the actions")
+	}
+	// The credentials of a container are given only where the token belongs
+	// to the run: a token of this machine's user is not sent to a registry.
+	var secrets map[string]string
+	actor := "ions"
+	if rec.Workflow == "fidelity-container-credentials.yml" {
+		if os.Getenv("GITHUB_ACTIONS") != "true" || token == "" {
+			t.Skip("it logs in to ghcr.io with the token of a GitHub run")
+		}
+		secrets = map[string]string{"GITHUB_TOKEN": token}
+		actor = os.Getenv("GITHUB_ACTOR")
 	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
@@ -96,8 +107,9 @@ func compare(t *testing.T, rec Recording) {
 		Actions: &action.Store{Dir: t.TempDir(), Token: token},
 		// The scenarios hold timeouts of a minute, which is as short as
 		// GitHub takes them.
-		Minute: time.Second,
-		GitHub: map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000"},
+		Minute:  time.Second,
+		Secrets: secrets,
+		GitHub:  map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor},
 		Emit: func(e event.Event) {
 			mu.Lock()
 			defer mu.Unlock()

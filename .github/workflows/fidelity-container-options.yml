@@ -1,0 +1,56 @@
+# Scenarios for what a container of a job takes besides its image: volumes and
+# options. They compare ions with GitHub. See fidelity-containers.yml and
+# docs/differences.md.
+name: Fidelity container options
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  volumes:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+      volumes:
+        - ions_scenario_data:/data
+        - /anonymous
+        - /proc/sys/kernel/random/boot_id:/current/boot_id
+    steps:
+      - run: |
+          echo "=> named=$(test -d /data && echo yes || echo no)"
+          echo "=> anonymous=$(test -d /anonymous && echo yes || echo no)"
+          echo hello > /data/file
+          echo "=> written=$(cat /data/file)"
+          echo "=> bind=$(test "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat /current/boot_id)" && echo same || echo different)"
+          echo "=> workspace=$([ "$(pwd)" = "$GITHUB_WORKSPACE" ] && echo yes || echo no)"
+
+  options:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+      env:
+        FROM_ENV: from-env
+      options: >-
+        --user 1001
+        --hostname boxed
+        --env FROM_OPTIONS=from-options
+        --label ions=scenario
+        --tmpfs /scratch
+        --ulimit nofile=2048:2048
+        --cpus 1
+    steps:
+      - run: |
+          echo "=> uid=$(id -u)"
+          echo "=> hostname=$(hostname)"
+          echo "=> env=$FROM_ENV $FROM_OPTIONS"
+          echo "=> tmpfs=$(test -d /scratch && echo yes || echo no)"
+          echo "=> ulimit=$(ulimit -n)"
+          echo "=> home=$HOME"
+          echo "=> write=$(echo ok > "$RUNNER_TEMP/probe" && cat "$RUNNER_TEMP/probe")"
+
+  options-network:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+      options: --network host
+    steps:
+      - run: echo "=> ran"

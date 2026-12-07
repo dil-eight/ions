@@ -1,0 +1,71 @@
+# Scenarios where services talk to each other and to a container, that compare
+# ions with GitHub. See fidelity-containers.yml and docs/differences.md.
+name: Fidelity services network
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  services-reach-each-other:
+    runs-on: ubuntu-latest
+    container:
+      image: node:20-slim
+    services:
+      web:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-retries 15
+      # Healthy only when it can reach the first service by its name.
+      proxy:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://web/"
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - run: |
+          echo "=> web=$(node -e "fetch('http://web').then(r => r.text()).then(t => console.log(t.includes('Welcome to nginx')))")"
+          echo "=> proxy=$(node -e "fetch('http://proxy').then(r => r.status).then(s => console.log(s))")"
+          echo "=> hosts=${{ job.services.web.id != '' }} ${{ job.services.proxy.id != '' }}"
+
+  later-service-reaches-earlier:
+    runs-on: ubuntu-latest
+    services:
+      web:
+        image: nginx:alpine
+        ports:
+          - 8081:80
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-retries 15
+      proxy:
+        image: nginx:alpine
+        ports:
+          - 8082:80
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://web/"
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - run: |
+          echo "=> web=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081)"
+          echo "=> proxy=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082)"
+
+  earlier-service-cannot-wait-for-later:
+    runs-on: ubuntu-latest
+    services:
+      first:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://second/"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 3
+      second:
+        image: nginx:alpine
+    steps:
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> always"
