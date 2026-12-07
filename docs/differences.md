@@ -14,6 +14,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-os.yml`](../.github/workflows/fidelity-os.yml): shells, `defaults.run` and the files of the runner on `ubuntu-latest`, `macos-latest` and `windows-latest`. It runs on all three on GitHub, and the test compares the job of the system it runs on, so each of the three systems in CI is compared with GitHub's runner of its own; the test skips it where `pwsh` is not installed;
 - [`fidelity-real-actions.yml`](../.github/workflows/fidelity-real-actions.yml): `actions/setup-go` and `actions/setup-node`, real actions from another repository, downloaded and run; the test needs `GITHUB_TOKEN` or `GH_TOKEN` and skips them without one;
 - `fidelity-container-options.yml`, `fidelity-container-credentials.yml`, `fidelity-services-network.yml`: the `options`, `volumes` and `credentials` of a container, and services that reach one another; the test skips them where there are no Linux containers, and the one job of the credentials that needs GitHub's own token runs only on GitHub;
+- [`fidelity-composite-pre.yml`](../.github/workflows/fidelity-composite-pre.yml): the `pre` of an action that a composite action from another repository uses;
 - `fidelity-matrix-insert.yml`, `fidelity-matrix-key.yml`, `fidelity-input-defaults.yml` (with `fidelity-called-defaults.yml`), `fidelity-call-secrets.yml` and `fidelity-call-undeclared-secret.yml` (with `fidelity-called-secrets.yml`), `fidelity-docker-args.yml` and `fidelity-action-context.yml`: the matrix directives, the defaults of inputs, the secrets a called workflow gets, the arguments of a Docker action, and what an action knows about itself;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
@@ -126,7 +127,8 @@ Actions:
 - a Docker action: `args` of `docker://` steps are split on spaces and double quotes only (a single quote and `\ ` stay as they are), `entrypoint` is one program, and `with.args` and `with.entrypoint` reach an action that does not declare them;
 - a folder with only a `Dockerfile` is an action that can run;
 - `GITHUB_ACTION_REPOSITORY` and `GITHUB_ACTION_REF` are set for every step, empty where the step has no repository, and `github.action_repository` and `github.action_ref` are filled inside a remote composite action;
-- a local action has no "Pre Run" step.
+- a local action has no "Pre Run" step;
+- a remote composite action that uses an action with a `pre`: GitHub runs that `pre` before the first step, in a "Pre Run" step of the composite action, once for every use of it, and so does ions.
 
 ## Known differences
 
@@ -139,7 +141,6 @@ Actions:
 - **Node.** A JavaScript action runs with the `node` on `PATH` when its major version is that of the action or newer; GitHub always runs the version the action names. When there is none, the official build is downloaded into the cache. `--node` names a binary.
 - **Docker.** Container actions and `docker://` steps run through the `docker` command, with Linux containers. The mounts, `HOME` and the environment are those GitHub uses; the network, the user and what else `docker run` is given on GitHub are not. A job that asks for `macos` or `windows` labels fails a container step, as on GitHub, whatever this machine can do.
 - **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
-- **The `pre` of an action used inside a composite action** is not run; its `post` is. GitHub runs both.
 - **Reusable workflows.** `github.workflow_ref` and `job.workflow_ref` in a called workflow are those of the caller, and `permissions` are not acted on. `ions plan` shows the job that calls and not the jobs of the workflow it calls.
 - **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given. That has not been recorded on GitHub.
 - **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub.
@@ -157,7 +158,7 @@ Actions:
 ## Not checked yet
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
-- `python` and custom shells (`shell: "...{0}"`) against GitHub, and `powershell` (Windows PowerShell) against `pwsh`.
+- Custom shells with a program other than `python` (`shell: "...{0}"`).
 - `max-parallel` above 1. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
 - Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
 - Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
@@ -166,7 +167,6 @@ Actions:
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
-- A composite action that uses other actions, and the actions with a `pre` or `post` inside it.
 
 ## Self-checking scenarios
 
@@ -176,4 +176,4 @@ A scenario that needs Docker, a network or a tool (`python`, `pwsh`) is skipped 
 
 What a scenario says is held to GitHub: `go run ./internal/scenarios/check` pushes the scenarios that start with `push` to a branch of their own, `scenarios-check`, lets GitHub run each, and says where a run ends otherwise than the table expects. A run that GitHub does not start (`startup_failure`) counts as a failure. It found, among others, that a job with `continue-on-error` has the result `success` in `needs`, that a local action needs `actions/checkout` on GitHub (ions has the folder already), and that the cache of another `path` is another cache.
 
-Not run on GitHub: the scenarios that need a payload or the values ions gives to the `github` context, and those with `runs-on` labels that GitHub's runners do not have (`self-hosted`).
+Not run on GitHub: the scenarios that start with another event than `push` (`pull_request`, `workflow_dispatch`, `workflow_call`), since a branch with new workflows cannot be dispatched; the recordings of `internal/fidelity` cover `workflow_dispatch` and `workflow_call`. The `pull_request` refs from the payload are not compared at all.

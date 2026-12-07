@@ -1,0 +1,37 @@
+{
+  "workflow": "fidelity-composite-pre.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47868023723",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "nested-pre",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Pre Run dil-eight/ions/.github/actions/scenario-remote-composite@main",
+          "conclusion": "success"
+        },
+        {
+          "name": "Pre Run dil-eight/ions/.github/actions/scenario-remote-composite@main",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run dil-eight/ions/.github/actions/scenario-remote-composite@main",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run dil-eight/ions/.github/actions/scenario-remote-composite@main",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e one fallback\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "one fallback"
+      ]
+    }
+  ]
+}
