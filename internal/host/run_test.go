@@ -215,7 +215,9 @@ func TestRunIsStoppedWithItsChildren(t *testing.T) {
 	s.InterruptGrace, s.TerminateGrace = 200*time.Millisecond, 200*time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
-		time.Sleep(300 * time.Millisecond)
+		// A slow machine, Windows in CI above all, may take a while to start
+		// the shell.
+		time.Sleep(2 * time.Second)
 		cancel()
 	}()
 	start := time.Now()
@@ -223,7 +225,7 @@ func TestRunIsStoppedWithItsChildren(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}
-	if took := time.Since(start); took > 4*time.Second {
+	if took := time.Since(start); took > 6*time.Second {
 		t.Errorf("stopping took %v", took)
 	}
 	if strings.Join(*lines, "|") != "started" {
