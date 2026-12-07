@@ -1,0 +1,74 @@
+{
+  "workflow": "fidelity-services-failing.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47721093923",
+  "recorded": "2026-12-07",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "artifacts",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo x \u003e f.txt",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e end\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "end"
+      ]
+    },
+    {
+      "name": "caches",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/cache/restore@v4",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e after the miss outcome=failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after the miss outcome=failure"
+      ]
+    }
+  ]
+}

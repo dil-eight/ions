@@ -47,8 +47,13 @@ jobs:
           path: |
             out/**/*.txt
             !out/sub/*
-      - run: |
-          echo "=> outputs id=${{ steps.bundle.outputs.artifact-id != '' }} url=${{ steps.bundle.outputs.artifact-url != '' }} digest=${{ startsWith(steps.bundle.outputs.artifact-digest, 'sha256:') }}"
+      - env:
+          DIGEST: ${{ steps.bundle.outputs.artifact-digest }}
+          URL: ${{ steps.bundle.outputs.artifact-url }}
+          ID: ${{ steps.bundle.outputs.artifact-id }}
+        run: |
+          echo "=> outputs id-number=$(echo "$ID" | grep -Ec '^[0-9]+$') digest-len=${#DIGEST} digest-hex=$(echo "$DIGEST" | grep -Ec '^[0-9a-f]+$')"
+          echo "=> url ends with the id: $(echo "$URL" | grep -c "/artifacts/$ID$") url starts: ${URL%%/actions*}"
 
   download:
     needs: upload
@@ -102,8 +107,12 @@ jobs:
             deps
             tools/bin
           key: ${{ env.KEY }}-v1
-      - run: |
-          echo "=> save job hit=[${{ steps.c.outputs.cache-hit }}] primary=${{ steps.c.outputs.cache-primary-key == format('{0}-v1', env.KEY) }} matched=[${{ steps.c.outputs.cache-matched-key }}]"
+      - env:
+          P: ${{ steps.c.outputs.cache-primary-key }}
+          M: ${{ steps.c.outputs.cache-matched-key }}
+        run: |
+          norm() { echo "$1" | sed "s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/"; }
+          echo "=> save job hit=[${{ steps.c.outputs.cache-hit }}] primary=$(norm "$P") matched=[$(norm "$M")]"
           mkdir -p deps tools/bin
           echo built > deps/lib.txt
           echo tool > tools/bin/tool
@@ -120,8 +129,12 @@ jobs:
             deps
             tools/bin
           key: ${{ env.KEY }}-v1
-      - run: |
-          echo "=> restore job hit=[${{ steps.c.outputs.cache-hit }}] matched=${{ steps.c.outputs.cache-matched-key == format('{0}-v1', env.KEY) }}"
+      - env:
+          P: ${{ steps.c.outputs.cache-primary-key }}
+          M: ${{ steps.c.outputs.cache-matched-key }}
+        run: |
+          norm() { echo "$1" | sed "s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/"; }
+          echo "=> restore job hit=[${{ steps.c.outputs.cache-hit }}] primary=$(norm "$P") matched=$(norm "$M")"
           echo "=> $(cat deps/lib.txt) $(cat tools/bin/tool) other=$(test -e tools/other.txt && echo yes || echo no)"
 
   cache-restore-keys:
@@ -138,7 +151,12 @@ jobs:
           restore-keys: |
             nothing-like-this-
             ${{ env.KEY }}-
-      - run: echo "=> restore keys hit=[${{ steps.c.outputs.cache-hit }}] matched=${{ steps.c.outputs.cache-matched-key == format('{0}-v1', env.KEY) }} $(cat deps/lib.txt)"
+      - env:
+          P: ${{ steps.c.outputs.cache-primary-key }}
+          M: ${{ steps.c.outputs.cache-matched-key }}
+        run: |
+          norm() { echo "$1" | sed "s/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/RUN/"; }
+          echo "=> restore keys hit=[${{ steps.c.outputs.cache-hit }}] primary=$(norm "$P") matched=$(norm "$M") $(cat deps/lib.txt)"
 
   cache-lookup:
     needs: cache-save

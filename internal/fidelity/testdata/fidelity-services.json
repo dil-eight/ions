@@ -1,0 +1,218 @@
+{
+  "workflow": "fidelity-services.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47721036255",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "cache-lookup",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/cache/restore@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e lookup hit=[true] restored=$(test -e deps/lib.txt \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/cache/restore@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e miss hit=[]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "lookup hit=[true] restored=no",
+        "miss hit=[]"
+      ]
+    },
+    {
+      "name": "cache-restore",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/cache@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e restore job hit=[true] matched=false\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/cache@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "restore job hit=[true] matched=false",
+        "built tool other=no"
+      ]
+    },
+    {
+      "name": "cache-restore-keys",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/cache/restore@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e restore keys hit=[false] matched=true $(cat deps/lib.txt)\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "restore keys hit=[false] matched=true built"
+      ]
+    },
+    {
+      "name": "cache-save",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/cache@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e save job hit=[] primary=false matched=[]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/cache@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "save job hit=[] primary=false matched=[]"
+      ]
+    },
+    {
+      "name": "cache-save-only",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir -p saved \u0026\u0026 echo saved \u003e saved/f.txt",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/cache/save@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e done\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "done"
+      ]
+    },
+    {
+      "name": "download",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e path ends with got-bundle: true\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "path ends with got-bundle: true",
+        "file all/bundle/a.txt",
+        "file all/bundle/sub/b.txt",
+        "file all/glob/a.txt",
+        "file all/single/a.txt",
+        "file all/two-paths/other/c.txt",
+        "file all/two-paths/out/sub/b.txt",
+        "file all/with-hidden/.hidden",
+        "file all/with-hidden/a.txt",
+        "file all/with-hidden/sub/b.txt",
+        "file got-bundle/a.txt",
+        "file got-bundle/sub/b.txt",
+        "file got-glob/a.txt",
+        "file got-hidden/.hidden",
+        "file got-hidden/a.txt",
+        "file got-hidden/sub/b.txt",
+        "file got-single/a.txt",
+        "file got-two/other/c.txt",
+        "file got-two/out/sub/b.txt",
+        "file merged/a.txt",
+        "file pattern/single/a.txt",
+        "content one two"
+      ]
+    },
+    {
+      "name": "upload",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir -p out/sub other",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e outputs id=true url=true digest=false\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "outputs id=true url=true digest=false"
+      ]
+    }
+  ]
+}
