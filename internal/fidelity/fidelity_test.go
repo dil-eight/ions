@@ -84,6 +84,18 @@ func compare(t *testing.T, rec Recording) {
 			rec.Jobs = rest
 		}
 	}
+	// The setup script of Python for macOS installs a system package, which a
+	// machine of yours does not allow.
+	if rec.Workflow == "fidelity-real-actions.yml" && runtime.GOOS == "darwin" {
+		var rest []Job
+		for _, job := range rec.Jobs {
+			if job.Name != "setup-python" {
+				rest = append(rest, job)
+				only = append(only, job.Name)
+			}
+		}
+		rec.Jobs = rest
+	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
 	if byOS {

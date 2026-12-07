@@ -781,6 +781,9 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	set("RUNNER_ENVIRONMENT", "self-hosted")
 	set("RUNNER_TEMP", j.temp)
 	set("RUNNER_TOOL_CACHE", filepath.Join(r.cacheDir(), "tool-cache"))
+	// The same folder, under the name that older tools and the setup scripts
+	// of the tool cache look for.
+	set("AGENT_TOOLSDIRECTORY", filepath.Join(r.cacheDir(), "tool-cache"))
 	// The folder that holds the workspace of the job.
 	set("RUNNER_WORKSPACE", filepath.Dir(j.workspace))
 	set("GITHUB_WORKFLOW_REF", github("workflow_ref"))
@@ -789,7 +792,7 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	if boxed {
 		c := j.inBox()
 		for _, name := range []string{"GITHUB_WORKSPACE", "GITHUB_ACTION_PATH", "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH",
-			"GITHUB_STEP_SUMMARY", "GITHUB_STATE", "RUNNER_TEMP", "RUNNER_TOOL_CACHE"} {
+			"GITHUB_STEP_SUMMARY", "GITHUB_STATE", "RUNNER_TEMP", "RUNNER_TOOL_CACHE", "AGENT_TOOLSDIRECTORY"} {
 			if v, ok := values[key(name)]; ok {
 				set(name, c.toBox(v))
 			}

@@ -164,16 +164,17 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 			}
 		}
 		remap := map[string]string{
-			"GITHUB_WORKSPACE":    "/github/workspace",
-			"GITHUB_EVENT_PATH":   "/github/workflow/event.json",
-			"RUNNER_TEMP":         "/github/runner_temp",
-			"RUNNER_TOOL_CACHE":   "/opt/hostedtoolcache",
-			"GITHUB_ENV":          "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_ENV")),
-			"GITHUB_OUTPUT":       "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_OUTPUT")),
-			"GITHUB_PATH":         "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_PATH")),
-			"GITHUB_STEP_SUMMARY": "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_STEP_SUMMARY")),
-			"GITHUB_STATE":        "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_STATE")),
-			"HOME":                "/github/home",
+			"GITHUB_WORKSPACE":     "/github/workspace",
+			"GITHUB_EVENT_PATH":    "/github/workflow/event.json",
+			"RUNNER_TEMP":          "/github/runner_temp",
+			"RUNNER_TOOL_CACHE":    "/opt/hostedtoolcache",
+			"AGENT_TOOLSDIRECTORY": "/opt/hostedtoolcache",
+			"GITHUB_ENV":           "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_ENV")),
+			"GITHUB_OUTPUT":        "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_OUTPUT")),
+			"GITHUB_PATH":          "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_PATH")),
+			"GITHUB_STEP_SUMMARY":  "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_STEP_SUMMARY")),
+			"GITHUB_STATE":         "/github/file_commands/" + filepath.Base(envValue(penv, "GITHUB_STATE")),
+			"HOME":                 "/github/home",
 		}
 
 		// The environment goes in a file, where a secret is not in the list

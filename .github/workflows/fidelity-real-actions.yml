@@ -30,3 +30,16 @@ jobs:
       - run: |
           echo "=> node=$(node --version | cut -d. -f1)"
           echo "=> output=$(echo '${{ steps.node.outputs.node-version }}' | cut -d. -f1)"
+
+  setup-python:
+    runs-on: ubuntu-latest
+    steps:
+      - id: py
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          update-environment: true
+      - run: |
+          echo "=> python=$(python --version)"
+          echo "=> output=$(echo '${{ steps.py.outputs.python-version }}' | cut -d. -f1,2)"
+          echo "=> path=$(command -v python | grep -c hostedtoolcache)"

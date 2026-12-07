@@ -34,9 +34,20 @@ type scenario struct {
 	secrets map[string]string
 	// model is set for the workflows in pkg/model/testdata.
 	model bool
-	// linux marks scenarios that only make sense on Linux: they use paths
-	// or tools of a Linux image, which a Mac or Windows host has not.
-	linux bool
+	// linux and windows mark scenarios that only make sense there: they use
+	// paths or tools of that system.
+	linux, windows bool
+	// skip is why ions does not do what act's test expects: where ions
+	// follows GitHub and act does not. It is written in
+	// docs/differences.md.
+	skip string
+	// inputs are the inputs act's test gives with its command line.
+	inputs map[string]string
+	// dotEnv and dotSecrets say that the scenario has a .env and a .secrets
+	// file, which act's test reads.
+	dotEnv, dotSecrets bool
+	// hidden are texts that must not be in what the run prints.
+	hidden []string
 }
 
 // scenarios are the entries of TestRunEvent in act's runner_test.go.
@@ -144,6 +155,21 @@ var scenarios = []scenario{
 	// The ones the act runs for the host only (self-hosted).
 	{dir: "nix-prepend-path", event: "push"},
 	{dir: "inputs-via-env-context", event: "push"},
+
+	// The other tests of runner_test.go.
+	{dir: "secrets", event: "push", dotEnv: true, dotSecrets: true},
+	{dir: "pull-request", event: "pull_request"},
+	{dir: "mask-values", event: "push", hidden: []string{"composite secret", "YWJjCg=="}},
+	{dir: "input-from-cli", event: "workflow_dispatch", inputs: map[string]string{"SOME_INPUT": "input"}},
+	{dir: "post-step-failure-is-job-failure", event: "push", fails: true},
+	{dir: "action-cache-v2-fetch-failure-is-job-error", event: "push", fails: true},
+
+	// The tests for Windows hosts.
+	{dir: "windows-prepend-path", event: "push", windows: true},
+	{dir: "windows-add-env", event: "push", windows: true},
+	{dir: "windows-prepend-path-powershell-5", event: "push", windows: true},
+	{dir: "windows-add-env-powershell-5", event: "push", windows: true},
+	{dir: "windows-shell-cmd", event: "push", windows: true},
 }
 
 func TestActScenarios(t *testing.T) {
@@ -168,8 +194,14 @@ func TestActScenarios(t *testing.T) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
+			if sc.skip != "" {
+				t.Skip(sc.skip)
+			}
 			if sc.linux && runtime.GOOS != "linux" {
 				t.Skip("it needs a Linux machine")
+			}
+			if sc.windows && runtime.GOOS != "windows" {
+				t.Skip("it needs a Windows machine")
 			}
 			if !dockerOK && needsDocker(root, sc) {
 				t.Skip("this machine cannot run Linux containers")
@@ -240,6 +272,23 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 		}
 	}
 
+	env := cleanEnv()
+	secrets := sc.secrets
+	if sc.dotEnv {
+		env = append(env, readDotenv(t, filepath.Join(dir, ".env"))...)
+	}
+	if sc.dotSecrets {
+		secrets = map[string]string{}
+		for _, kv := range readDotenv(t, filepath.Join(dir, ".secrets")) {
+			name, value, _ := strings.Cut(kv, "=")
+			secrets[name] = value
+		}
+	}
+	for name, value := range sc.inputs {
+		inputs[name] = value
+	}
+	var printed strings.Builder
+
 	ran := 0
 	for _, file := range files {
 		w, err := workflow.Load(file)
@@ -262,11 +311,11 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 			InPlace:    true,
 			Event:      sc.event,
 			Payload:    payload,
-			Secrets:    sc.secrets,
+			Secrets:    secrets,
 			Inputs:     inputs,
 			HostLabels: hostLabels,
 			Parallel:   4,
-			Env:        cleanEnv(),
+			Env:        env,
 			Actions:    &action.Store{Dir: cache, Token: token},
 			// What act's tests expect of the github context.
 			GitHub: map[string]string{"repository": "nektos/act", "ref": "refs/heads/main", "sha": "5b8e7ea3c9b7bb8c4a6a5d6b2c3f1c5d0a9e8f77", "actor": "nektos/act"},
@@ -280,6 +329,7 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 						unsupported = append(unsupported, e.Name)
 					}
 				case event.Log:
+					printed.WriteString(e.Line + "\n")
 					if testing.Verbose() {
 						t.Logf("[%s] %s", e.Key, e.Line)
 					}
@@ -303,6 +353,11 @@ func runScenario(t *testing.T, root string, sc scenario, token, cache string) {
 			t.Errorf("%s: act expects an error, ions ended with %s", filepath.Base(file), conclusion)
 		case !sc.fails && conclusion != event.Success:
 			t.Errorf("%s: ended with %s, jobs that failed: %v", filepath.Base(file), conclusion, failedJobs)
+		}
+	}
+	for _, text := range sc.hidden {
+		if strings.Contains(printed.String(), text) {
+			t.Errorf("the output has %q, which must be masked", text)
 		}
 	}
 	if ran == 0 {
@@ -335,4 +390,29 @@ func cleanEnv() []string {
 		}
 	}
 	return env
+}
+
+// readDotenv reads a file of NAME=value lines as act's tests do: a value in
+// double quotes has \n for a line break.
+func readDotenv(t *testing.T, file string) []string {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		if len(value) >= 2 && strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+			value = strings.ReplaceAll(value[1:len(value)-1], `\n`, "\n")
+		}
+		out = append(out, name+"="+value)
+	}
+	return out
 }
