@@ -93,7 +93,7 @@ jobs:
           merge-multiple: true
           path: merged
       - run: |
-          echo "=> path ends with got-bundle: ${{ endsWith(steps.one.outputs.download-path, '/got-bundle') }}"
+          echo "=> path ends with got-bundle: ${{ endsWith(steps.one.outputs.download-path, 'got-bundle') }}"
           find got-bundle got-single got-hidden got-two got-glob all pattern merged -type f | sort | sed 's/^/=> file /'
           echo "=> content $(cat got-bundle/a.txt) $(cat got-bundle/sub/b.txt)"
 

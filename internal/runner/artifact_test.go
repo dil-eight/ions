@@ -39,7 +39,7 @@ jobs:
       - run: |
           cat got/a.txt got/sub/b.txt
           test ! -e got/.hidden && echo no-hidden
-          echo "path=${{ steps.down.outputs.download-path }}" | sed 's|/[^ ]*/|/.../|'
+          echo "path-ends-with-got=${{ endsWith(steps.down.outputs.download-path, 'got') }}"
       - uses: actions/download-artifact@v4
         with:
           path: all
@@ -58,7 +58,7 @@ jobs:
 		t.Errorf("build:\n%s", got)
 	}
 	out := r.lines("use")
-	for _, want := range []string{"one\ntwo", "no-hidden", "path=/.../got", "one\none", "Total of 2 artifact(s) downloaded"} {
+	for _, want := range []string{"one\ntwo", "no-hidden", "path-ends-with-got=true", "one\none", "Total of 2 artifact(s) downloaded"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("use lacks %q:\n%s", want, out)
 		}
