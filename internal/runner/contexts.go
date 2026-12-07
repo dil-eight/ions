@@ -184,7 +184,7 @@ func (r *run) writePayload() (string, error) {
 		payload = expr.NewObject()
 	}
 	file := filepath.Join(r.temp, "event.json")
-	return file, os.WriteFile(file, []byte(expr.ToJSON(payload)+"\n"), 0o600)
+	return file, os.WriteFile(file, []byte(expr.ToJSON(payload)+"\n"), 0o644)
 }
 
 // git runs git in a folder and gives what it prints, or "" when it fails.

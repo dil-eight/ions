@@ -100,7 +100,7 @@ func compare(t *testing.T, rec Recording) {
 	if rec.Workflow == "fidelity-action-context.yml" && !linuxContainers() {
 		var rest []Job
 		for _, job := range rec.Jobs {
-			if job.Name != "dockerfile-only" {
+			if job.Name != "dockerfile-only" && job.Name != "docker-args-input" {
 				rest = append(rest, job)
 				only = append(only, job.Name)
 			}
