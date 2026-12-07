@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-containers.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47743755655",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47744449852",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -51,6 +51,10 @@
           "conclusion": "success"
         },
         {
+          "name": "Run echo \"=\u003e bash=$([ -n \"$BASH_VERSION\" ] \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
           "name": "Run echo \"=\u003e in directory $(basename \"$(pwd)\")\"",
           "conclusion": "success"
         },
@@ -89,7 +93,8 @@
       ],
       "lines": [
         "user=root home=/github/home",
-        "workspace=/__w/ions/ions ctx=/home/runner/work/ions/ions ***",
+        "workspace=/__w/ions/ions",
+        "***",
         "temp=/__w/_temp",
         "env=container-env job-env from-job",
         "shell=sh",
@@ -98,6 +103,7 @@
         "output=ok env=file-env path=/opt/extra",
         "container=true network=true",
         "sh /_",
+        "bash=yes",
         "in directory .github",
         "main word=boxed unused=dflt state=-",
         "main action=__self path-set=no",

@@ -22,7 +22,7 @@ jobs:
         run: |
           echo "=> user=$(id -un) home=$HOME"
           echo "=> workspace=$GITHUB_WORKSPACE"
-          echo "=> pwd=$(pwd)"
+          echo "=> in workspace=$([ "$(pwd)" = "$GITHUB_WORKSPACE" ] && echo yes || echo no)"
           echo "ctx=${{ github.workspace }}"
           echo "=> temp=$RUNNER_TEMP"
           echo "=> env=$FROM_CONTAINER $FROM_JOB $OVERRIDDEN"
