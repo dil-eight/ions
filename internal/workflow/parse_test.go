@@ -259,7 +259,7 @@ jobs:
 	}
 }
 
-func TestParseUnsupported(t *testing.T) {
+func TestParseContainers(t *testing.T) {
 	w := mustParse(t, `on: push
 jobs:
   call:
@@ -285,15 +285,15 @@ jobs:
 		!call.InheritSecrets || text(t, call.With.Get("a")) != "b" {
 		t.Errorf("call = %+v", call)
 	}
-	var features []string
-	for _, u := range boxed.Unsupported {
-		features = append(features, u.Feature)
-		if u.Reason == "" || u.Line == 0 {
-			t.Errorf("unsupported without a reason or a line: %+v", u)
-		}
+	if len(boxed.Unsupported) != 0 {
+		t.Errorf("unsupported = %+v", boxed.Unsupported)
 	}
-	if got := strings.Join(features, ","); got != "container,services" {
-		t.Errorf("boxed = %s", got)
+	if boxed.Container == nil || boxed.Container.Raw != "node:22" {
+		t.Errorf("container = %+v", boxed.Container)
+	}
+	if len(boxed.Services) != 1 || boxed.Services[0].ID != "db" || boxed.Services[0].Line != 12 ||
+		text(t, boxed.Services[0].Spec.Get("image")) != "postgres" {
+		t.Errorf("services = %+v", boxed.Services)
 	}
 	if boxed.Steps[0].Uses != "actions/checkout@v7" || boxed.Steps[0].Run != nil || boxed.Steps[0].With.Get("fetch-depth").Literal != 0.0 {
 		t.Errorf("uses step = %+v", boxed.Steps[0])

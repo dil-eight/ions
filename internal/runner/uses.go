@@ -100,6 +100,13 @@ func (j *jobRun) setUp() string {
 		return event.Failure
 	}
 
+	if j.wantsContainers() {
+		if msg := r.dockerProblem(); msg != "" {
+			in.annotate(0, "error", "The job needs containers: "+msg)
+			return event.NotSupported
+		}
+	}
+
 	seen := map[string]bool{}
 	var walk func(steps []*workflow.Step) string
 	walk = func(steps []*workflow.Step) string {

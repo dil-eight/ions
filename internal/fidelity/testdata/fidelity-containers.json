@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-containers.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47744449852",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47744576007",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -94,7 +94,7 @@
       "lines": [
         "user=root home=/github/home",
         "workspace=/__w/ions/ions",
-        "***",
+        "in workspace=yes",
         "temp=/__w/_temp",
         "env=container-env job-env from-job",
         "shell=sh",

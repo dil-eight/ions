@@ -496,11 +496,6 @@ func TestNotSupported(t *testing.T) {
 	r := runWorkflow(t, `
 on: push
 jobs:
-  checkout:
-    runs-on: ubuntu-latest
-    container: node:22
-    steps:
-      - run: echo never
   windows:
     runs-on: windows-latest
     steps:
@@ -510,7 +505,7 @@ jobs:
     steps:
       - run: echo never
   after:
-    needs: checkout
+    needs: windows
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -520,15 +515,10 @@ jobs:
     steps:
       - run: echo runs
 `)
-	check(t, "jobs", r.jobs(), "checkout=not_supported windows=not_supported mixed=not_supported after=not_supported fine=success")
+	check(t, "jobs", r.jobs(), "windows=not_supported mixed=not_supported after=not_supported fine=success")
 	check(t, "conclusion", r.conclusion, "incomplete")
 	check(t, "log", r.lines("fine"), "runs")
 
-	checkout := r.find(event.JobPlanned, "checkout")[0]
-	if !checkout.Skipped || checkout.Reason != event.ReasonNotSupported || len(checkout.Unsupported) != 1 ||
-		checkout.Unsupported[0].Feature != "container" || checkout.Unsupported[0].Line != 6 || !strings.Contains(checkout.Unsupported[0].Reason, "container") {
-		t.Errorf("job.planned of checkout = %+v", checkout)
-	}
 	windows := r.find(event.JobPlanned, "windows")[0]
 	if windows.Reason != event.ReasonRunner || windows.Detail != "runs-on asks for windows-latest, and this machine is Linux (amd64)" {
 		t.Errorf("job.planned of windows = %+v", windows)
@@ -538,10 +528,10 @@ jobs:
 		t.Errorf("job.planned of mixed = %+v", mixed)
 	}
 	after := r.find(event.JobPlanned, "after")[0]
-	if after.Reason != event.ReasonNeeds || after.Detail != "it needs the job checkout, which was not run" {
+	if after.Reason != event.ReasonNeeds || after.Detail != "it needs the job windows, which was not run" {
 		t.Errorf("job.planned of after = %+v", after)
 	}
-	if len(r.find(event.StepStarted, "checkout")) != 0 {
+	if len(r.find(event.StepStarted, "windows")) != 0 {
 		t.Error("a step of a job that is not supported ran")
 	}
 }
@@ -1066,8 +1056,7 @@ jobs:
     steps:
       - run: echo never
   action:
-    runs-on: ubuntu-latest
-    container: node:22
+    runs-on: windows-latest
     steps:
       - run: echo never
   behind:
@@ -1094,7 +1083,7 @@ jobs:
 		}
 	}
 	check(t, "plan", strings.Join(got, " "),
-		"list: build:deferred test[0]: test[1]:skipped:runner docs:skipped:condition action:skipped:not_supported behind:skipped:needs")
+		"list: build:deferred test[0]: test[1]:skipped:runner docs:skipped:condition action:skipped:runner behind:skipped:needs")
 }
 
 func TestRunCannotStart(t *testing.T) {

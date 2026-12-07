@@ -23,8 +23,7 @@ jobs:
       - run: echo "hello ${{ inputs.who }} from ${{ github.repository }} on ${{ github.event_name }}"
       - run: echo "${{ secrets.TOKEN }} ${{ secrets.FROM_ENV }} ${{ vars.COLOR }} ${{ vars.SIZE }} ${{ github.event.number }}"
   action:
-    runs-on: self-hosted
-    container: node:22
+    runs-on: [self-hosted, gpu]
     steps:
       - run: echo never
 `
@@ -125,9 +124,10 @@ func TestPlanCommand(t *testing.T) {
 	if code != exitSuccess {
 		t.Fatalf("exit code %d: %s", code, errOut)
 	}
-	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] not run: not supported by ions\n[action]   line 16: The job runs in a container, and ions runs steps on this machine only.\n"
-	if out != want {
-		t.Errorf("plan:\n%s\nwant:\n%s", out, want)
+	// The last line names the machine, which depends on where this runs.
+	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] not run: it asks for another machine: runs-on asks for gpu, and this machine is "
+	if !strings.HasPrefix(out, want) {
+		t.Errorf("plan:\n%s\nwant it to start:\n%s", out, want)
 	}
 }
 
