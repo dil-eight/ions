@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-real-actions.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47766843050",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47766920753",
   "recorded": "2026-12-07",
   "conclusion": "success",
   "jobs": [
@@ -66,7 +66,7 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e python=$(python --version)\"",
+          "name": "Run echo \"=\u003e python=$(python --version | cut -d. -f1,2)\"",
           "conclusion": "success"
         },
         {
@@ -75,7 +75,7 @@
         }
       ],
       "lines": [
-        "python=Python 3.12.16",
+        "python=Python 3.12",
         "output=3.12"
       ]
     }
