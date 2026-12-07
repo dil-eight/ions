@@ -1,0 +1,83 @@
+{
+  "workflow": "fidelity-real-actions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47745950443",
+  "recorded": "2026-12-07",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "setup-go",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-go@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e go=$(go env GOVERSION | cut -d. -f1,2)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-go@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "go=go1.27",
+        "output=1.27",
+        "hit="
+      ]
+    },
+    {
+      "name": "setup-node",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e node=$(node --version | cut -d. -f1)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "node=v20",
+        "output=v20"
+      ]
+    },
+    {
+      "name": "setup-python",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e python=$(python --version | cut -d. -f1,2)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "python=Python 3.12",
+        "output=3.12"
+      ]
+    }
+  ]
+}

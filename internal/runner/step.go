@@ -781,6 +781,11 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	set("RUNNER_ENVIRONMENT", "self-hosted")
 	set("RUNNER_TEMP", j.temp)
 	set("RUNNER_TOOL_CACHE", filepath.Join(r.cacheDir(), "tool-cache"))
+	// The folder that holds the workspace of the job.
+	set("RUNNER_WORKSPACE", filepath.Dir(j.workspace))
+	set("GITHUB_WORKFLOW_REF", github("workflow_ref"))
+	set("GITHUB_WORKFLOW_SHA", github("workflow_sha"))
+	set("GITHUB_RETENTION_DAYS", "90")
 	if boxed {
 		c := j.inBox()
 		for _, name := range []string{"GITHUB_WORKSPACE", "GITHUB_ACTION_PATH", "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH",
@@ -789,6 +794,7 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 				set(name, c.toBox(v))
 			}
 		}
+		set("RUNNER_WORKSPACE", path.Dir(c.toBox(j.workspace)))
 		if values[key("GITHUB_EVENT_PATH")] != "" {
 			set("GITHUB_EVENT_PATH", boxEvent)
 		}

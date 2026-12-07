@@ -54,6 +54,15 @@ func compare(t *testing.T, rec Recording) {
 	// The scenario of the operating systems runs on all three on GitHub, and
 	// here only the job of the system this test runs on is compared.
 	byOS := rec.Workflow == "fidelity-os.yml"
+	// Real actions are downloaded from GitHub, which allows few requests
+	// without a token.
+	token := os.Getenv("GITHUB_TOKEN")
+	if token == "" {
+		token = os.Getenv("GH_TOKEN")
+	}
+	if rec.Workflow == "fidelity-real-actions.yml" && token == "" {
+		t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the actions")
+	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
 	if byOS {
@@ -74,7 +83,7 @@ func compare(t *testing.T, rec Recording) {
 	var mu sync.Mutex
 	jobs := map[string]*Job{} // by key
 	var order []string
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow: w,
@@ -84,7 +93,7 @@ func compare(t *testing.T, rec Recording) {
 		Event:      "workflow_dispatch",
 		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.
-		Actions: &action.Store{Dir: t.TempDir()},
+		Actions: &action.Store{Dir: t.TempDir(), Token: token},
 		// The scenarios hold timeouts of a minute, which is as short as
 		// GitHub takes them.
 		Minute: time.Second,
