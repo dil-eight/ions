@@ -1,0 +1,61 @@
+# Scenarios with actions that fail, and a reusable workflow that fails: this
+# run is red on purpose. See fidelity-actions.yml and docs/differences.md.
+name: Fidelity actions failing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  post-after-failure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fidelity-js
+      - run: |
+          echo "=> failing"
+          exit 1
+      - if: failure()
+        run: echo "=> after the failure"
+
+  skipped-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - if: false
+        uses: ./.github/actions/fidelity-js
+      - run: echo "=> done"
+
+  composite-failure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: ./.github/actions/fidelity-composite-fail
+      - if: always()
+        run: echo "=> outer early=${{ steps.c.outputs.early }} outcome=${{ steps.c.outcome }}"
+
+  composite-continue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        continue-on-error: true
+        uses: ./.github/actions/fidelity-composite-fail
+      - run: echo "=> outer outcome=${{ steps.c.outcome }} conclusion=${{ steps.c.conclusion }}"
+
+  missing-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/nowhere
+      - if: always()
+        run: echo "=> after the missing action"
+
+  call:
+    uses: ./.github/workflows/fidelity-callee-failing.yml
+
+  after:
+    needs: call
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after result=${{ needs.call.result }} output=${{ needs.call.outputs.result }}"

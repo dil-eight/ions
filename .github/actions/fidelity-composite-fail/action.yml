@@ -1,0 +1,26 @@
+name: Fidelity composite that fails
+description: A composite action whose second step fails.
+outputs:
+  early:
+    description: Set before the failure.
+    value: ${{ steps.first.outputs.early }}
+runs:
+  using: composite
+  steps:
+    - id: first
+      shell: bash
+      run: |
+        echo "=> c1"
+        echo "early=yes" >> "$GITHUB_OUTPUT"
+    - shell: bash
+      run: |
+        echo "=> c2 fails"
+        exit 3
+    - shell: bash
+      if: always()
+      run: echo "=> c3 always"
+    - shell: bash
+      if: failure()
+      run: echo "=> c4 failure()"
+    - shell: bash
+      run: echo "=> c5 never"
