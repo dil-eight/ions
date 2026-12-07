@@ -1,0 +1,31 @@
+name: composite
+description: a composite action
+inputs:
+  who:
+    description: who
+    required: true
+outputs:
+  result:
+    description: the result
+    value: ${{ steps.make.outputs.value }}
+  inner:
+    description: another
+    value: ${{ steps.second.outputs.value }}
+runs:
+  using: composite
+  steps:
+    - id: make
+      shell: bash
+      run: echo "value=got ${{ inputs.who }}" >> "$GITHUB_OUTPUT"
+    - id: second
+      shell: bash
+      env:
+        LEAKED: "yes"
+      run: echo "value=inner step" >> "$GITHUB_OUTPUT"
+    - shell: bash
+      run: |
+        echo "FROM_COMPOSITE=yes" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/cbin"
+        printf '#!/bin/sh\necho hello\n' > "$RUNNER_TEMP/cbin/from-composite"
+        chmod +x "$RUNNER_TEMP/cbin/from-composite"
+        echo "$RUNNER_TEMP/cbin" >> "$GITHUB_PATH"

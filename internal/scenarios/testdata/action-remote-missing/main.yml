@@ -1,0 +1,7 @@
+name: an action from a repository that does not exist
+on: push
+jobs:
+  missing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dil-eight/this-repository-does-not-exist@v1

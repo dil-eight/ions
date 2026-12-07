@@ -1,0 +1,22 @@
+name: pwsh as a shell
+on: push
+jobs:
+  pwsh:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: pwsh
+        run: |
+          if ($PSVersionTable.PSVersion.Major -lt 5) { exit 1 }
+          Write-Output "ran pwsh"
+      - shell: pwsh
+        env:
+          WHO: somebody
+        run: |
+          if ($env:WHO -ne 'somebody') { throw "WHO is $env:WHO" }
+      - name: pwsh fails on throw
+        id: throws
+        continue-on-error: true
+        shell: pwsh
+        run: throw "boom"
+      - shell: bash
+        run: test "${{ steps.throws.outcome }}" = failure

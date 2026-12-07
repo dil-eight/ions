@@ -1,0 +1,10 @@
+name: a matrix job that fails fails the matrix
+on: push
+jobs:
+  combos:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: test "${{ matrix.n }}" != 2

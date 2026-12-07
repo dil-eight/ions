@@ -1,0 +1,13 @@
+name: GITHUB_STEP_SUMMARY
+on: push
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "### Heading" >> "$GITHUB_STEP_SUMMARY"
+          echo "text" >> "$GITHUB_STEP_SUMMARY"
+      - name: every step has its own file
+        run: |
+          test -e "$GITHUB_STEP_SUMMARY"
+          test ! -s "$GITHUB_STEP_SUMMARY"

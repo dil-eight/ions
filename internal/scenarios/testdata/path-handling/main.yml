@@ -1,0 +1,16 @@
+name: PATH from several steps, in order
+on: push
+jobs:
+  path:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p "$RUNNER_TEMP/one" "$RUNNER_TEMP/two"
+          printf '#!/bin/sh\necho one\n' > "$RUNNER_TEMP/one/who"
+          printf '#!/bin/sh\necho two\n' > "$RUNNER_TEMP/two/who"
+          chmod +x "$RUNNER_TEMP/one/who" "$RUNNER_TEMP/two/who"
+          echo "$RUNNER_TEMP/one" >> "$GITHUB_PATH"
+      - run: test "$(who)" = one || test "$(command -v who)" = "$RUNNER_TEMP/one/who"
+      - run: echo "$RUNNER_TEMP/two" >> "$GITHUB_PATH"
+      - name: the folder added last comes first
+        run: test "$(command -v who)" = "$RUNNER_TEMP/two/who"

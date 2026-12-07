@@ -1,0 +1,8 @@
+name: an action that does not exist
+on: push
+jobs:
+  missing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/not-there

@@ -1,0 +1,11 @@
+name: the env of a step reaches a composite action, and the env inside does not leave
+on: push
+jobs:
+  env:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/env
+        env:
+          GIVEN: from the using step
+      - run: test -z "${INSIDE:-}"

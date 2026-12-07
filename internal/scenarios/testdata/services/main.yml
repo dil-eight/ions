@@ -1,0 +1,45 @@
+name: service containers
+on: push
+jobs:
+  on-the-machine:
+    runs-on: ubuntu-latest
+    services:
+      web:
+        image: nginx:alpine
+        ports:
+          - 80
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - name: a service is reached through the port on the machine
+        run: |
+          port="${{ job.services.web.ports['80'] }}"
+          test -n "$port"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS "http://localhost:$port/" > /dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: test "${{ job.services.web.network }}" != ""
+  in-a-container:
+    runs-on: ubuntu-latest
+    container: alpine:3.20
+    services:
+      web:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://localhost/"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - name: a service is reached by its name from the container
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            wget -q -O /dev/null http://web/ && exit 0
+            sleep 1
+          done
+          exit 1

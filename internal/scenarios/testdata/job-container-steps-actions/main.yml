@@ -1,0 +1,10 @@
+name: actions in the container of a job
+on: push
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    container: debian:bookworm-slim
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/inside
+      - uses: ./.github/actions/inside-js

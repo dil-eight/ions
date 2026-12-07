@@ -68,7 +68,7 @@ go test ./...
 go vet ./...
 ```
 
-The workflows of [act's tests](https://github.com/nektos/act/tree/master/pkg/runner/testdata) can be run with ions too, to see how far ions goes where act does: `ACT_TESTDATA=<act>/pkg/runner/testdata go test ./internal/acttests -v`. [docs/differences.md](docs/differences.md) lists what is skipped on purpose.
+`internal/scenarios` holds workflows that check themselves. `go run ./internal/scenarios/check` runs them on GitHub as well, to see that what they say is true there. [docs/differences.md](docs/differences.md) says what each kind of scenario covers.
 
 ## License
 

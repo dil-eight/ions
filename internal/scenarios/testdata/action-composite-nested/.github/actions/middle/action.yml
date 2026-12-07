@@ -1,0 +1,11 @@
+name: middle
+description: level two
+outputs:
+  depth:
+    description: depth
+    value: ${{ steps.bottom.outputs.depth }}
+runs:
+  using: composite
+  steps:
+    - id: bottom
+      uses: ./.github/actions/bottom

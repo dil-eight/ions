@@ -1,0 +1,10 @@
+name: actions that install tools
+on: push
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --version | grep -q '^v20\.'

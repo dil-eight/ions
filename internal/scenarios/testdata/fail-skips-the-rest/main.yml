@@ -1,0 +1,11 @@
+name: the steps after a failure are skipped, those with always() run
+on: push
+jobs:
+  fail:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/temp"
+      - run: exit 1
+      - run: touch "$GITHUB_WORKSPACE/should-not-exist"
+      - if: always()
+        run: test ! -e "$GITHUB_WORKSPACE/should-not-exist"

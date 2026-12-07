@@ -1,0 +1,28 @@
+name: workflow_dispatch inputs
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: a string
+        default: default text
+      flag:
+        type: boolean
+        default: false
+      choice:
+        type: choice
+        options: [a, b]
+        default: b
+      number:
+        type: number
+        default: 3
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ inputs.text }}" = "given text"
+          test "${{ inputs.flag }}" = true
+          test "${{ inputs.choice }}" = b
+          test "${{ inputs.number }}" = 3
+          test "${{ github.event.inputs.text }}" = "given text"
+          test "${{ github.event_name }}" = workflow_dispatch

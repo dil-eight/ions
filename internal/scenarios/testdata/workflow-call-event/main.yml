@@ -1,0 +1,18 @@
+name: a workflow that is started as workflow_call
+on:
+  workflow_call:
+    inputs:
+      who:
+        type: string
+        required: true
+      number:
+        type: number
+        default: 5
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ inputs.who }}" = tester
+          test "${{ inputs.number }}" = 5
+          test "${{ github.event_name }}" = workflow_call

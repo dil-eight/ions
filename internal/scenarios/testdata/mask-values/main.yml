@@ -1,0 +1,19 @@
+name: "::add-mask:: and secrets"
+on: push
+env:
+  VISIBLE: not secret
+jobs:
+  mask:
+    runs-on: ubuntu-latest
+    steps:
+      - name: a masked value
+        run: |
+          echo "::add-mask::topsecretvalue"
+          echo "the value is topsecretvalue"
+      - name: a secret is masked
+        run: echo "token is ${{ secrets.TOKEN }}"
+      - name: a masked value that is made of a secret
+        run: |
+          value=$(printf '%s' "${{ secrets.TOKEN }}" | base64)
+          echo "::add-mask::$value"
+          echo "encoded $value"

@@ -1,0 +1,25 @@
+name: bash is bash -e, with pipefail where asked
+on: push
+jobs:
+  shells:
+    runs-on: ubuntu-latest
+    steps:
+      - name: bash by default stops at the first error
+        shell: bash
+        run: |
+          [ -n "$BASH_VERSION" ]
+      - name: pipefail can be switched off inside the script
+        shell: bash
+        run: |
+          set +o pipefail
+          false | true
+          echo "status=$?"
+      - name: pipefail is on for shell bash
+        id: pipe
+        continue-on-error: true
+        shell: bash
+        run: |
+          false | true
+      - name: the step above failed on its pipe
+        shell: bash
+        run: test "${{ steps.pipe.outcome }}" = failure

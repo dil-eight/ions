@@ -1,0 +1,38 @@
+name: callee
+on:
+  workflow_call:
+    inputs:
+      text:
+        type: string
+        required: true
+      flag:
+        type: boolean
+        required: true
+      count:
+        type: number
+        required: true
+      optional:
+        type: string
+        default: ${{ format('{0}!', 'dflt') }}
+    secrets:
+      token:
+        required: false
+    outputs:
+      echoed:
+        value: ${{ jobs.echo.outputs.echoed }}
+      secret_seen:
+        value: ${{ jobs.echo.outputs.secret_seen }}
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    outputs:
+      echoed: ${{ steps.e.outputs.echoed }}
+      secret_seen: ${{ steps.e.outputs.secret_seen }}
+    steps:
+      - id: e
+        env:
+          TOKEN: ${{ secrets.token }}
+        run: |
+          test "${{ inputs.optional }}" = "dflt!"
+          echo "echoed=${{ inputs.text }}/${{ inputs.flag }}/${{ inputs.count }}" >> "$GITHUB_OUTPUT"
+          if [ -n "$TOKEN" ]; then echo "secret_seen=yes" >> "$GITHUB_OUTPUT"; else echo "secret_seen=no" >> "$GITHUB_OUTPUT"; fi

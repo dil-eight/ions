@@ -1,0 +1,25 @@
+name: success(), failure(), always() and cancelled()
+on: push
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: runs while nothing has failed
+        if: success()
+        run: echo ok
+      - name: does not run while nothing has failed
+        if: failure()
+        run: exit 1
+      - run: exit 1
+      - name: skipped after a failure
+        run: echo never
+        id: skipped
+      - name: runs after a failure
+        if: failure()
+        run: echo cleanup
+      - name: always runs
+        if: always()
+        run: echo always
+      - name: not cancelled
+        if: ${{ !cancelled() }}
+        run: echo not cancelled

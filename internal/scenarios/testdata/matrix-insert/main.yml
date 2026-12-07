@@ -1,0 +1,36 @@
+name: insert in a matrix
+on: push
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      extra: ${{ steps.e.outputs.extra }}
+      more: ${{ steps.e.outputs.more }}
+    steps:
+      - id: e
+        run: |
+          echo 'extra={"key3":"val3"}' >> "$GITHUB_OUTPUT"
+          echo 'more=[{"name":"x"},{"name":"y"}]' >> "$GITHUB_OUTPUT"
+  merged:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        a:
+          - env:
+              key1: val1
+              ${{ insert }}:
+                key2: val2
+              ${{ insert }}: ${{ fromJSON(needs.plan.outputs.extra) }}
+    steps:
+      - run: test "${{ matrix.a.env.key1 }} ${{ matrix.a.env.key2 }} ${{ matrix.a.env.key3 }}" = "val1 val2 val3"
+  spliced:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        item:
+          - name: first
+          - ${{ fromJSON(needs.plan.outputs.more) }}
+    steps:
+      - run: test "${{ strategy.job-total }}" = 3

@@ -1,0 +1,15 @@
+name: a Docker step gets the workspace and the env of the runner
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      FROM_JOB: job
+    steps:
+      - run: echo content > "$GITHUB_WORKSPACE/file"
+      - uses: docker://alpine:3.20
+        env:
+          FROM_STEP: step
+        with:
+          entrypoint: /bin/sh
+          args: -c "test -f /github/workspace/file && test $FROM_JOB = job && test $FROM_STEP = step && test $GITHUB_WORKSPACE = /github/workspace && test $HOME = /github/home"

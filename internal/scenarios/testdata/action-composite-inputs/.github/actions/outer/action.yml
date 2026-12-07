@@ -1,0 +1,17 @@
+name: outer
+description: calls an inner action with an input of the same name
+inputs:
+  who:
+    description: who
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: test "${{ inputs.who }}" = outer
+    - uses: ./.github/actions/inner
+      with:
+        who: inner
+    - name: an input of the outer action is still the outer one
+      shell: bash
+      run: test "${{ inputs.who }}" = outer

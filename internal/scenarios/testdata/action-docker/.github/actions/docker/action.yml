@@ -1,0 +1,14 @@
+name: docker
+description: says hello
+inputs:
+  who:
+    description: who
+    default: nobody
+outputs:
+  said:
+    description: what was said
+runs:
+  using: docker
+  image: Dockerfile
+  args:
+    - ${{ inputs.who }}

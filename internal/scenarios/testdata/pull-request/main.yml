@@ -1,0 +1,12 @@
+name: pull_request
+on: pull_request
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ github.event_name }}" = pull_request
+          test "${{ github.head_ref }}" = feature
+          test "${{ github.base_ref }}" = main
+          test "${{ github.event.pull_request.number }}" = 7
+          test "${{ github.ref }}" = refs/pull/7/merge

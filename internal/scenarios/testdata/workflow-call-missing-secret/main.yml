@@ -1,0 +1,5 @@
+name: a required secret that is not given
+on: push
+jobs:
+  call:
+    uses: ./.github/workflows/needs-secret.yml

@@ -1,0 +1,44 @@
+name: env, GITHUB_ENV and GITHUB_PATH
+on: push
+env:
+  FROM_WORKFLOW: workflow
+jobs:
+  env:
+    runs-on: ubuntu-latest
+    env:
+      FROM_JOB: job
+      FROM_WORKFLOW: job beats workflow
+    steps:
+      - name: the narrowest env wins
+        env:
+          FROM_JOB: step beats job
+        run: |
+          test "$FROM_JOB" = "step beats job"
+          test "$FROM_WORKFLOW" = "job beats workflow"
+      - name: GITHUB_ENV is for the steps after
+        run: |
+          echo "LATER=set" >> "$GITHUB_ENV"
+          test -z "$LATER"
+      - run: test "$LATER" = set
+      - name: a multi-line value
+        run: |
+          {
+            echo "TWO<<END"
+            echo "a"
+            echo "b"
+            echo "END"
+          } >> "$GITHUB_ENV"
+      - run: test "$(printf '%s' "$TWO")" = "$(printf 'a\nb')"
+      - name: GITHUB_ENV reaches the env context
+        run: echo "viaenv=${{ env.LATER }}" | grep -q "viaenv=set"
+      - name: a step env beats GITHUB_ENV for that step
+        env:
+          LATER: step
+        run: test "$LATER" = step
+      - name: GITHUB_PATH
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho from-path\n' > "$RUNNER_TEMP/bin/ions-tool"
+          chmod +x "$RUNNER_TEMP/bin/ions-tool"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: test "$(ions-tool)" = from-path

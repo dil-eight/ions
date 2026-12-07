@@ -1,0 +1,11 @@
+name: env
+description: reads the env of the step that uses it
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: test "$GIVEN" = "from the using step"
+    - shell: bash
+      env:
+        INSIDE: only here
+      run: test "$INSIDE" = "only here"

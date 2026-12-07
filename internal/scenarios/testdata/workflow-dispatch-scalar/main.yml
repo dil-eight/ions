@@ -1,0 +1,7 @@
+name: workflow_dispatch written as a scalar
+on: workflow_dispatch
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ github.event_name }}" = workflow_dispatch

@@ -1,0 +1,20 @@
+name: a matrix
+on: push
+jobs:
+  combos:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [a, b]
+        n: [1, 2, 3]
+    steps:
+      - run: |
+          test -n "${{ matrix.os }}"
+          test "${{ matrix.n }}" -ge 1
+          test "${{ strategy.job-total }}" = 6
+          test "${{ strategy.job-index }}" -lt 6
+  collect:
+    needs: combos
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.combos.result }}" = success

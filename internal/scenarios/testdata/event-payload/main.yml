@@ -1,0 +1,10 @@
+name: the event payload
+on: push
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ github.event.head_commit.message }}" = "the message"
+          test "${{ github.event.pusher.name }}" = somebody
+          grep -q somebody "$GITHUB_EVENT_PATH"

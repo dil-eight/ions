@@ -1,0 +1,18 @@
+name: fail-fast false and continue-on-error
+on: push
+jobs:
+  keep-going:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        n: [1, 2, 3]
+    continue-on-error: ${{ matrix.n == 2 }}
+    steps:
+      - run: test "${{ matrix.n }}" != 2
+  after:
+    needs: keep-going
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.keep-going.result }}" = success

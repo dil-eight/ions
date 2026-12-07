@@ -1,0 +1,16 @@
+name: runs-on
+on: push
+jobs:
+  string:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  list:
+    runs-on: [self-hosted, linux]
+    steps:
+      - run: echo ok
+  group:
+    runs-on:
+      labels: ubuntu-latest
+    steps:
+      - run: echo ok

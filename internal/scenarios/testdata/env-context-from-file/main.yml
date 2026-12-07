@@ -1,0 +1,14 @@
+name: GITHUB_ENV in the env context and in expressions
+on: push
+jobs:
+  env:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "FROM_FILE=file" >> "$GITHUB_ENV"
+      - name: it is in env.* but not in env of the job
+        if: env.FROM_FILE == 'file'
+        run: echo ok
+      - name: it can be used in a later env
+        env:
+          COPY: ${{ env.FROM_FILE }}-copy
+        run: test "$COPY" = file-copy

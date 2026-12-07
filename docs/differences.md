@@ -142,7 +142,7 @@ Actions:
 - **The `pre` of an action used inside a composite action** is not run; its `post` is. GitHub runs both.
 - **Reusable workflows.** `github.workflow_ref` and `job.workflow_ref` in a called workflow are those of the caller, and `permissions` are not acted on. `ions plan` shows the job that calls and not the jobs of the workflow it calls.
 - **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given. That has not been recorded on GitHub.
-- **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub, so a workflow of act that uses them fails here.
+- **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub.
 - **Step numbers.** The steps that `pre`, `post` and `Pull` make are numbered after the steps of the job; GitHub numbers them in the order they run. Events come in the order they run.
 - **Jobs share one machine.** They run one at a time unless `--parallel` is given, and they see each other's files. On GitHub every job has its own machine.
 - **`timeout-minutes` with a part of a minute.** ions takes `0.5` as thirty seconds. GitHub took no notice of `0.05`: the script ran for its whole two minutes. What GitHub does with other fractions has not been checked.
@@ -168,15 +168,12 @@ Actions:
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
 - A composite action that uses other actions, and the actions with a `pre` or `post` inside it.
 
-## The workflows of act's tests
+## Self-checking scenarios
 
-Most of what act's own tests do is also run with ions: `internal/acttests` takes the workflows from act's `pkg/runner/testdata` (set `ACT_TESTDATA` to that folder; `ACT_ONLY` takes a part of a name to run fewer), runs each with ions the way act's test does, and expects success, or failure where act's test expects it. CI runs it in the job "The workflows of act's tests", with act's code at a commit written in `ci.yml`. Where ions follows GitHub and act does not, the scenario carries a reason and is skipped:
+`internal/scenarios` holds workflows that test themselves: each folder of `testdata` is a small repository, `main.yml` is the workflow, and a step that finds something different from what GitHub does exits with an error. `TestScenarios` runs each with ions and expects success, or, where the table in `table_test.go` says `fails`, a failure. They cover what the recordings of `internal/fidelity` do not: shells, `defaults`, the env and path files, `if` and the status functions, `needs`, outputs, matrices (`include`, `exclude`, `insert`, expressions), local composite, JavaScript and Docker actions (`pre`, `post`, state, inputs and outputs, nesting), actions and workflows from other repositories, reusable workflows (inputs, secrets, outputs, the other notations of `on`), `workflow_dispatch` and `workflow_call` as the event, a container for a job, its `options`, volumes and user, and services.
 
-- `uses-docker-url`, `local-action-docker-url`: the `args` of a `docker://` step are split on spaces and double quotes, as GitHub does;
-- `commands`: `::set-env::` is off;
-- `if-env-act`, `secrets`: act puts its `.env` files into the `env` context and `ACT` into the environment;
-- `input-from-cli`: ions asks for required inputs;
-- `services-with-container`, `local-remote-action-overrides`, `uses-workflow`: they rely on act's own behaviour (a service in a container job reached by `localhost`, replaced remote actions, a secret passed to a workflow that does not declare it);
-- `workdir`, `networking`: they need to be root on the machine, as act's own runners are.
+A scenario that needs Docker, a network or a tool (`python`, `pwsh`) is skipped on a machine that has none; CI shows what ran on each system.
 
-On macOS a few scenarios fail only because of the machine (`/bin/sh` is bash, there is no `python`, `$SHELL`, a Docker Desktop mount); on Linux they pass.
+What a scenario says is held to GitHub: `go run ./internal/scenarios/check` pushes the scenarios that start with `push` to a branch of their own, `scenarios-check`, lets GitHub run each, and says where a run ends otherwise than the table expects. A run that GitHub does not start (`startup_failure`) counts as a failure. It found, among others, that a job with `continue-on-error` has the result `success` in `needs`, that a local action needs `actions/checkout` on GitHub (ions has the folder already), and that the cache of another `path` is another cache.
+
+Not run on GitHub: the scenarios that need a payload or the values ions gives to the `github` context, and those with `runs-on` labels that GitHub's runners do not have (`self-hosted`).

@@ -1,0 +1,7 @@
+name: a failing step fails the run
+on: push
+jobs:
+  fail:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 3

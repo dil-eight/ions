@@ -1,0 +1,7 @@
+name: as string
+on: workflow_call
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok

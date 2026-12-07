@@ -1,0 +1,19 @@
+name: expressions in env
+on: push
+env:
+  A: ${{ 'a' }}
+  B: ${{ format('{0}{1}', github.event_name, 'b') }}
+jobs:
+  env:
+    runs-on: ubuntu-latest
+    env:
+      C: ${{ format('{0}c', github.job) }}
+    steps:
+      - run: |
+          test "$A" = a
+          test "$B" = pushb
+          test "$C" = envc
+      - name: the env context is there in a step
+        env:
+          D: ${{ env.A }}${{ env.C }}d
+        run: test "$D" = aenvcd

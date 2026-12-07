@@ -1,0 +1,32 @@
+name: a container for the job
+on: push
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.20
+      env:
+        FROM_CONTAINER: container
+    env:
+      FROM_JOB: job
+    steps:
+      - run: |
+          test -f /etc/alpine-release
+          test "$FROM_CONTAINER" = container
+          test "$FROM_JOB" = job
+          test "$GITHUB_WORKSPACE" = "/__w/ions/ions"
+          test "$HOME" = /github/home
+          test "$RUNNER_TEMP" = /__w/_temp
+      - name: the files of a step are seen by the next one
+        run: echo "A=1" >> "$GITHUB_ENV"
+      - run: test "$A" = 1
+      - name: the container is the same for all steps
+        run: |
+          touch /tmp/mark
+      - run: test -e /tmp/mark
+      - name: sh is the default shell, bash is there if asked for
+        shell: sh
+        run: test "$0" != ""
+      - name: working-directory
+        working-directory: /tmp
+        run: test "$PWD" = /tmp

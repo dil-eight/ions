@@ -1,0 +1,25 @@
+name: the default shell
+on: push
+jobs:
+  default:
+    runs-on: ubuntu-latest
+    steps:
+      - name: the default shell runs a multi-line script
+        shell: bash
+        run: |
+          a=1
+          b=2
+          test $((a + b)) -eq 3
+      - name: the environment of a step reaches its script
+        shell: bash
+        env:
+          GREETING: hello
+        run: test "$GREETING" = hello
+      - name: the runner variables are set
+        shell: bash
+        run: |
+          test "$CI" = true
+          test "$GITHUB_ACTIONS" = true
+          test -n "$RUNNER_TEMP"
+          test -n "$GITHUB_WORKSPACE"
+          test -n "$RUNNER_OS"

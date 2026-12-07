@@ -1,0 +1,7 @@
+name: a secret that the called workflow does not declare
+on: push
+jobs:
+  call:
+    uses: ./.github/workflows/no-secrets.yml
+    secrets:
+      other: x

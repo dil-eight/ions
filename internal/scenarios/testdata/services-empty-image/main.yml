@@ -1,0 +1,10 @@
+name: a service without an image is left out
+on: push
+jobs:
+  left-out:
+    runs-on: ubuntu-latest
+    services:
+      none:
+        image: ${{ false || '' }}
+    steps:
+      - run: echo runs on the machine

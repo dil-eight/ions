@@ -1,0 +1,7 @@
+name: workflow_call written as a string and as a list
+on: push
+jobs:
+  string:
+    uses: ./.github/workflows/as-string.yml
+  list:
+    uses: ./.github/workflows/as-list.yml

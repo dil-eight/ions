@@ -1,0 +1,20 @@
+name: working-directory and the workspace
+on: push
+jobs:
+  dirs:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p a/b
+          test "$(pwd -P)" = "$(cd "$GITHUB_WORKSPACE" && pwd -P)"
+      - working-directory: a/b
+        run: test "$(basename "$PWD")" = b
+      - name: an absolute path
+        working-directory: ${{ runner.temp }}
+        run: test "$(pwd -P)" = "$(cd "$RUNNER_TEMP" && pwd -P)"
+      - name: a folder that is not there fails the step
+        id: nodir
+        continue-on-error: true
+        working-directory: not/there
+        run: echo never
+      - run: test "${{ steps.nodir.outcome }}" = failure

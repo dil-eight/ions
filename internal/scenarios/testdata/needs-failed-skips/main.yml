@@ -1,0 +1,18 @@
+name: a job whose need failed does not run
+on: push
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+  second:
+    needs: first
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "never runs"
+  cleanup:
+    needs: first
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "runs because the need failed"

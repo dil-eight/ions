@@ -1,0 +1,17 @@
+name: a called workflow of a matrix, and needs between callers
+on: push
+jobs:
+  first:
+    uses: ./.github/workflows/value.yml
+    with:
+      value: one
+  second:
+    needs: first
+    uses: ./.github/workflows/value.yml
+    with:
+      value: ${{ needs.first.outputs.value }}-two
+  check:
+    needs: second
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.second.outputs.value }}" = one-two

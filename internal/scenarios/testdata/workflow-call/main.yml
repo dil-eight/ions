@@ -1,0 +1,33 @@
+name: a reusable workflow of the repository
+on: push
+jobs:
+  call:
+    uses: ./.github/workflows/callee.yml
+    with:
+      text: given
+      flag: true
+      count: 2
+    secrets:
+      token: shh
+  inherit:
+    uses: ./.github/workflows/callee.yml
+    with:
+      text: given
+      flag: true
+      count: 2
+    secrets: inherit
+  defaults:
+    uses: ./.github/workflows/callee.yml
+    with:
+      text: only the required one
+      flag: false
+      count: 1
+  check:
+    needs: [call, defaults]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.call.outputs.echoed }}" = "given/true/2"
+          test "${{ needs.defaults.outputs.echoed }}" = "only the required one/false/1"
+          test "${{ needs.call.outputs.secret_seen }}" = yes
+          test "${{ needs.defaults.outputs.secret_seen }}" = no

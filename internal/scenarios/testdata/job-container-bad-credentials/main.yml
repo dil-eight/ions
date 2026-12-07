@@ -1,0 +1,12 @@
+name: credentials that evaluate to nothing make the job invalid
+on: push
+jobs:
+  empty:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.20
+      credentials:
+        username: ${{ secrets.NOT_GIVEN }}
+        password: ${{ secrets.NOT_GIVEN }}
+    steps:
+      - run: echo never

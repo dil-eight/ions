@@ -1,0 +1,14 @@
+name: strategy and matrix contexts
+on: push
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        item: [{name: a, v: 1}, {name: b, v: 2}]
+    steps:
+      - run: |
+          test "${{ matrix.item.name }}" != ""
+          test "${{ fromJSON(toJSON(matrix)).item.v }}" -ge 1
+          test "${{ strategy.fail-fast }}" = true
+
