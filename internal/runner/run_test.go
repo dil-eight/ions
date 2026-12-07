@@ -76,7 +76,8 @@ func runWorkflow(t *testing.T, src string) result {
 func (r result) lines(key string) string {
 	var out []string
 	for _, e := range r.events {
-		if e.Kind == event.Log && e.Key == key && !e.Debug && e.Group == "" {
+		// Git Bash on Windows complains about a fork it was stopped in.
+		if e.Kind == event.Log && e.Key == key && !e.Debug && e.Group == "" && !strings.Contains(e.Line, "child_copy:") {
 			out = append(out, e.Line)
 		}
 	}
