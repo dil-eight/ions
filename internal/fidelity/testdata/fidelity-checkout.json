@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-checkout.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47977861027",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47978535733",
   "recorded": "2026-12-08",
   "conclusion": "failure",
   "annotations": true,
@@ -18,7 +18,7 @@
           "conclusion": "success"
         },
         {
-          "name": "Run echo \"=\u003e default outputs [refs/heads/main] commit is HEAD $([ \"0a580f7ca516b4e165c878aee176199d81246d76\" = \"$(git rev-parse HEAD)\" ] \u0026\u0026 echo yes || echo no)\"",
+          "name": "Run echo \"=\u003e default outputs [refs/heads/main] commit is HEAD $([ \"69961e2e95c72518e2736a5368f148b20a44e1d2\" = \"$(git rev-parse HEAD)\" ] \u0026\u0026 echo yes || echo no)\"",
           "conclusion": "success"
         },
         {
