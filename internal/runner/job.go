@@ -176,13 +176,21 @@ func (in *instance) prepare(j *jobRun) string {
 		v, _ := github.Get(key)
 		return expr.ToString(v)
 	}
-	// GitHub also has check_run_id here, the id of the job in its API.
+	// GitHub also has check_run_id here, the id of the job in its API. In a
+	// called workflow these are about its own file, while github.workflow_ref
+	// stays that of the workflow the run is for.
 	j.job = expr.NewObject().
 		Set("workflow_ref", value("workflow_ref")).
 		Set("workflow_sha", value("workflow_sha")).
 		Set("workflow_repository", value("repository")).
 		Set("workflow_file_path", r.workflowFile()).
 		Set("status", event.Success)
+	if c := r.o.called; c != nil {
+		j.job.Set("workflow_ref", c.workflowRef()).
+			Set("workflow_sha", c.sha).
+			Set("workflow_repository", c.repository).
+			Set("workflow_file_path", c.path)
+	}
 	j.named.Set("job", j.job)
 	j.root = newFrame(nil, j.named)
 	j.env, j.steps = j.root.env, j.root.steps

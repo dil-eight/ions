@@ -75,6 +75,9 @@ type Options struct {
 	// how many workflows deep it is.
 	callInputs *expr.Object
 	depth      int
+	// called says which file a called workflow is, for the job context of
+	// its jobs; nil for the workflow the run is for.
+	called *calledWorkflow
 	// artifacts are those of the run that has this one as a called
 	// workflow.
 	artifacts *artifactStore

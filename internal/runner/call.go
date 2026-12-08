@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -50,7 +51,7 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 	if r.o.depth+1 >= maxCallDepth {
 		return fail("Workflows are nested too deep: at most %d levels may call one another.", maxCallDepth)
 	}
-	callee, err := r.loadCallee(in.soft, job.Uses)
+	callee, called, err := r.loadCallee(in.soft, job.Uses)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -124,6 +125,7 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 	o.Secrets = secrets
 	o.callInputs = inputs
 	o.depth = r.o.depth + 1
+	o.called = called
 	o.artifacts = r.artifacts
 	o.TempDir = filepath.Join(r.temp, "call-"+unsafeInPath.ReplaceAllString(in.key, "_"))
 	o.Emit = in.nestedSink()
@@ -236,41 +238,79 @@ func (in *instance) nest(jobs []event.JobSummary) []event.JobSummary {
 	return jobs
 }
 
+// calledWorkflow is what the job context tells the jobs of a called workflow
+// about the file they are in.
+type calledWorkflow struct {
+	repository, ref, sha, path string
+}
+
+// workflowRef is job.workflow_ref: the repository, the file and the ref.
+func (c *calledWorkflow) workflowRef() string {
+	return c.repository + "/" + c.path + "@" + c.ref
+}
+
+var versionTag = regexp.MustCompile(`^v?[0-9]+(\.[0-9]+)*$`)
+
 // loadCallee reads the workflow a job calls: from the repository of the run
 // when it is written ./.github/workflows/name.yml, else from GitHub.
-func (r *run) loadCallee(ctx context.Context, uses string) (*workflow.Workflow, error) {
+func (r *run) loadCallee(ctx context.Context, uses string) (*workflow.Workflow, *calledWorkflow, error) {
 	ref, err := action.ParseRef(uses)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !ref.IsWorkflow() {
-		return nil, fmt.Errorf("A job can only call a workflow of .github/workflows, and '%s' is not one.", uses)
+		return nil, nil, fmt.Errorf("A job can only call a workflow of .github/workflows, and '%s' is not one.", uses)
+	}
+	value := func(key string) string {
+		v, _ := r.github.Get(key)
+		return expr.ToString(v)
 	}
 	var path string
+	called := &calledWorkflow{}
 	switch ref.Kind {
 	case action.Local:
 		path = filepath.Join(r.o.Dir, filepath.FromSlash(ref.Dir))
 		if info, err := os.Stat(path); err != nil || info.IsDir() {
-			return nil, fmt.Errorf("The workflow '%s' was not found in the repository.", uses)
+			return nil, nil, fmt.Errorf("The workflow '%s' was not found in the repository.", uses)
 		}
+		// A workflow of the same repository is that of the commit of the
+		// workflow that calls it.
+		called.repository, called.ref, called.sha = value("repository"), value("ref"), value("sha")
+		if parent := r.o.called; parent != nil {
+			called.repository, called.ref, called.sha = parent.repository, parent.ref, parent.sha
+		}
+		called.path = strings.TrimPrefix(ref.Dir, "./")
 	case action.Remote:
 		fetched, err := r.store().Fetch(ctx, ref)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		path = fetched.Dir
 		if info, err := os.Stat(path); err != nil || info.IsDir() {
-			return nil, fmt.Errorf("The workflow '%s' was not found in %s.", ref.Path, ref.Repository())
+			return nil, nil, fmt.Errorf("The workflow '%s' was not found in %s.", ref.Path, ref.Repository())
+		}
+		// GitHub writes the ref in full. Whether a name is a branch or a
+		// tag is not asked: what looks like a version is taken for a tag.
+		called.repository, called.sha, called.path = ref.Repository(), fetched.SHA, ref.Path
+		switch {
+		case fullSHA.MatchString(ref.Version), strings.HasPrefix(ref.Version, "refs/"):
+			called.ref = ref.Version
+		case versionTag.MatchString(ref.Version):
+			called.ref = "refs/tags/" + ref.Version
+		default:
+			called.ref = "refs/heads/" + ref.Version
 		}
 	default:
-		return nil, fmt.Errorf("'%s' is not a workflow ions can call.", uses)
+		return nil, nil, fmt.Errorf("'%s' is not a workflow ions can call.", uses)
 	}
 	w, err := workflow.Load(path)
 	if err != nil {
-		return nil, fmt.Errorf("The workflow %s: %v", uses, err)
+		return nil, nil, fmt.Errorf("The workflow %s: %v", uses, err)
 	}
-	return w, nil
+	return w, called, nil
 }
+
+var fullSHA = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 
 // callInputs makes the inputs context of a called workflow from what the
 // caller passes with with: each takes its type, and a missing one its

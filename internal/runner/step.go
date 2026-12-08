@@ -339,7 +339,8 @@ func readsRuntime(step *workflow.Step) bool {
 }
 
 // atJobStart gives the contexts as the job has them before its first step:
-// github without the action and the job, and a job without a status.
+// github without the action and the job, and a job that knows its workflow
+// file and has no status.
 func atJobStart(ctx *expr.Context) *expr.Context {
 	named := copyObject(ctx.Named)
 	if g, ok := named.Get("github"); ok {
@@ -348,7 +349,19 @@ func atJobStart(ctx *expr.Context) *expr.Context {
 		github.Set("job", "")
 		named.Set("github", github)
 	}
-	named.Set("job", expr.NewObject())
+	// The job knows which file it is of, and not yet how it goes.
+	job := expr.NewObject()
+	if j, ok := named.Get("job"); ok {
+		if jo, ok := j.(*expr.Object); ok {
+			for _, key := range jo.Keys() {
+				if strings.HasPrefix(key, "workflow_") {
+					v, _ := jo.Get(key)
+					job.Set(key, v)
+				}
+			}
+		}
+	}
+	named.Set("job", job)
 	c := *ctx
 	c.Named = named
 	return &c

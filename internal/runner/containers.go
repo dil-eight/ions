@@ -51,6 +51,9 @@ type containers struct {
 	started []string
 	// pulled are the images already pulled.
 	pulled map[string]bool
+	// musl says whether the container of the job is Alpine, whose C library
+	// needs a Node of its own; nil until it has been looked at.
+	musl *bool
 }
 
 // toBox gives the path inside the container of a path on this machine. A path
@@ -563,7 +566,27 @@ func (s *stepRun) boxNodeProgram(major int) (string, error) {
 	if arch == "" {
 		arch = "amd64"
 	}
-	program, note, err := in.r.store().NodeForLinux(in.soft, major, arch)
+	if j.cont.musl == nil {
+		// As GitHub's runner does it: an image that says it is Alpine gets
+		// the build of Node for musl.
+		release, _ := in.r.dockerCmd(in.soft, nil, "exec", j.cont.job, "sh", "-c", "cat /etc/*release")
+		musl := false
+		for _, line := range strings.Split(release, "\n") {
+			if id, ok := strings.CutPrefix(strings.TrimSpace(line), "ID="); ok && strings.Trim(id, `"'`) == "alpine" {
+				musl = true
+			}
+		}
+		j.cont.musl = &musl
+	}
+	if *j.cont.musl && arch != "amd64" {
+		// GitHub runs JavaScript actions in Alpine on x64 only. For other
+		// architectures there is the musl build of the Node.js project,
+		// which needs the C++ library of the image.
+		if _, err := in.r.dockerCmd(in.soft, nil, "exec", j.cont.job, "sh", "-c", "test -e /usr/lib/libstdc++.so.6"); err != nil {
+			return "", fmt.Errorf("JavaScript actions in an Alpine container on %s need libstdc++ in the image (apk add libstdc++). GitHub runs them on x64 only.", arch)
+		}
+	}
+	program, note, err := in.r.store().NodeForLinux(in.soft, major, arch, *j.cont.musl)
 	if err != nil {
 		return "", err
 	}
