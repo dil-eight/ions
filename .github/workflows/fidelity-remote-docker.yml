@@ -1,0 +1,26 @@
+# A Docker action of another repository, which is built from its Dockerfile:
+# the steps GitHub makes for it. Recorded on GitHub and compared with ions,
+# see docs/differences.md.
+name: Fidelity remote docker
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  remote-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> before"
+      - id: hello
+        uses: actions/hello-world-docker-action@v2
+        with:
+          who-to-greet: ions
+      - run: echo "=> after outcome=${{ steps.hello.outcome }} has-output=${{ steps.hello.outputs.time != '' }}"
+
+  twice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/hello-world-docker-action@v2
+      - uses: actions/hello-world-docker-action@v2
+        with:
+          who-to-greet: again
+      - run: echo "=> twice"
