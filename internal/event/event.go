@@ -56,6 +56,9 @@ const (
 	ReasonRunner = "runner"
 	// ReasonCancelled: the run, or the matrix of the job, was stopped first.
 	ReasonCancelled = "cancelled"
+	// ReasonConcurrency: another job took the place of the job in its
+	// concurrency group, or the group is that of the workflow itself.
+	ReasonConcurrency = "concurrency"
 	// ReasonInvalid: the job could not be worked out, for example because
 	// its matrix is wrong.
 	ReasonInvalid = "invalid"

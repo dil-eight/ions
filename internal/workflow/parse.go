@@ -394,7 +394,9 @@ func (b *builder) workflow(w *Workflow, y *yaml.Node) {
 		case "jobs":
 			jobs = true
 			b.jobs(w, p.value)
-		case "permissions", "concurrency":
+		case "concurrency":
+			w.Concurrency = b.concurrency(p.value, scopeRunName)
+		case "permissions":
 			// Read by GitHub, not by a run on this machine.
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
@@ -684,7 +686,9 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 			} else {
 				job.Secrets = b.env(p.value, scopeJobEnv)
 			}
-		case "permissions", "environment", "concurrency":
+		case "concurrency":
+			job.Concurrency = b.concurrency(p.value, scopeJob)
+		case "permissions", "environment":
 			// Read by GitHub, and not acted on by ions.
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
@@ -702,6 +706,29 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 }
 
 // containerKeys are the keys of a container: of a job, or of a service.
+// concurrency reads a concurrency key: the name of a group, or a mapping
+// with group and cancel-in-progress.
+func (b *builder) concurrency(y *yaml.Node, s scope) *Node {
+	y = resolve(y)
+	n := b.node(y, s)
+	switch n.Kind {
+	case Scalar:
+		return n
+	case Sequence:
+		b.errorf(y, "A mapping was expected")
+		return n
+	}
+	for _, e := range n.Entries {
+		if e.Key != "group" && e.Key != "cancel-in-progress" {
+			b.errorf(y, "Unexpected value '%s'", e.Key)
+		}
+	}
+	if n.Get("group") == nil {
+		b.errorf(y, "Required property is missing: group")
+	}
+	return n
+}
+
 var containerKeys = map[string]bool{"image": true, "credentials": true, "env": true, "ports": true, "volumes": true, "options": true}
 
 // container reads the container key of a job, or one service: an image, or a

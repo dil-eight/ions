@@ -1,0 +1,39 @@
+{
+  "workflow": "fidelity-concurrency-deadlock.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48106944789",
+  "recorded": "2026-12-08",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after success failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after success failure"
+      ]
+    },
+    {
+      "name": "free",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e free ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "free ran"
+      ]
+    },
+    {
+      "name": "same",
+      "conclusion": "failure"
+    }
+  ]
+}

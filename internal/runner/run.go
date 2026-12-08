@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
 )
 
 // Run runs the workflow and gives the conclusion of the run: success,
@@ -110,6 +111,11 @@ func (r *run) prepare() error {
 		return err
 	}
 	r.buildGitHub(eventPath)
+	if r.w.Concurrency != nil {
+		// A group that cannot be worked out is no group here.
+		named := expr.NewObject().Set("github", r.github).Set("inputs", r.inputs).Set("vars", r.vars)
+		r.topGroup, _, _ = concurrencyOf(r.w.Concurrency, &expr.Context{Named: named})
+	}
 	return nil
 }
 
@@ -151,7 +157,7 @@ func (r *run) next() *instance {
 				r.aggregate(js)
 				continue
 			}
-			if running < js.maxParallel {
+			if running < js.maxParallel && !r.waits(in) {
 				return in
 			}
 		}
@@ -163,6 +169,7 @@ func (r *run) next() *instance {
 func (r *run) instanceDone(in *instance) {
 	js := in.js
 	in.finished = true
+	r.leave(in)
 	if in.conclusion == event.Failure && !in.allowedFailure && js.failFast {
 		for _, other := range js.instances {
 			switch {

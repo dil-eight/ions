@@ -66,6 +66,10 @@ type instance struct {
 	// its continue-on-error.
 	timeout time.Duration
 	mayFail bool
+	// group is the concurrency group of the job, or ""; replaces is its
+	// cancel-in-progress.
+	group    string
+	replaces bool
 
 	soft     context.Context
 	cancel   context.CancelFunc
@@ -353,6 +357,15 @@ func (r *run) plan(js *jobState) {
 			}
 		}
 
+		if in.conclusion == "" && job.Concurrency != nil {
+			group, replaces, err := concurrencyOf(job.Concurrency, jobCtx)
+			if err != nil {
+				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "concurrency: "+r.mask(err.Error())
+			} else {
+				in.group, in.replaces = group, replaces
+			}
+		}
+
 		if in.conclusion != "" {
 			planned.Skipped, planned.Reason, planned.Detail = true, in.reason, in.detail
 			r.emit(planned)
@@ -360,6 +373,9 @@ func (r *run) plan(js *jobState) {
 			continue
 		}
 		r.emit(planned)
+		if !r.planOnly {
+			r.enter(in)
+		}
 		if r.planOnly {
 			in.finished, in.conclusion = true, event.Success
 			if job.Uses != "" {
@@ -368,6 +384,99 @@ func (r *run) plan(js *jobState) {
 		}
 	}
 	r.aggregate(js)
+}
+
+// group is a concurrency group: the job that has it, and the one that waits
+// for it. GitHub lets one job wait, the last that asked.
+type group struct {
+	holder, pending *instance
+}
+
+// concurrencyOf gives the group a concurrency key names and whether a job
+// with it stops the one that has the group.
+func concurrencyOf(n *workflow.Node, ctx *expr.Context) (name string, replaces bool, err error) {
+	v, err := n.Eval(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	obj, ok := v.(*expr.Object)
+	if !ok {
+		return expr.ToString(v), false, nil
+	}
+	g, _ := obj.Get("group")
+	if c, ok := obj.Get("cancel-in-progress"); ok {
+		replaces, ok = c.(bool)
+		if !ok {
+			return "", false, fmt.Errorf("Unexpected value '%s'", expr.ToString(c))
+		}
+	}
+	return expr.ToString(g), replaces, nil
+}
+
+// enter puts a job that has been worked out into its concurrency group, as
+// GitHub does when it queues the job. The job has the group when no other
+// has it. Otherwise it waits, in the place of the job that waited before,
+// which is cancelled; and with cancel-in-progress the job that has the
+// group is stopped.
+func (r *run) enter(in *instance) {
+	if in.group == "" {
+		return
+	}
+	if in.group == r.topGroup {
+		// The run has the group, and waits for the job that waits for it.
+		msg := fmt.Sprintf("Canceling since a deadlock was detected for concurrency group: '%s' between a top level workflow and '%s'", in.group, in.js.job.ID)
+		r.emit(event.Event{Kind: event.Annotation, Level: "error", Message: r.mask(msg)})
+		r.finishUnstarted(in, event.Failure, event.ReasonConcurrency, msg)
+		return
+	}
+	if r.groups == nil {
+		r.groups = map[string]*group{}
+	}
+	g := r.groups[in.group]
+	if g == nil {
+		g = &group{}
+		r.groups[in.group] = g
+	}
+	if g.holder == nil {
+		g.holder = in
+		return
+	}
+	msg := "Canceling since a higher priority waiting request for " + in.group + " exists"
+	stop := func(other *instance) {
+		other.annotate(0, "error", r.mask(msg))
+		if other.started {
+			other.cancel()
+			return
+		}
+		r.finishUnstarted(other, event.Cancelled, event.ReasonConcurrency, msg)
+		r.aggregate(other.js)
+	}
+	if waiting := g.pending; waiting != nil {
+		stop(waiting)
+	}
+	g.pending = in
+	if in.replaces {
+		stop(g.holder)
+	}
+}
+
+// leave takes a job that has finished out of its concurrency group, and
+// gives the group to the job that waits for it.
+func (r *run) leave(in *instance) {
+	g := r.groups[in.group]
+	switch {
+	case g == nil:
+	case g.holder == in:
+		g.holder, g.pending = g.pending, nil
+	case g.pending == in:
+		g.pending = nil
+	}
+}
+
+// waits reports whether a job waits for its concurrency group.
+func (r *run) waits(in *instance) bool {
+	g := r.groups[in.group]
+	return g != nil && g.holder != in
 }
 
 // planCall plans the jobs of the workflow a job calls, for a plan: they are
@@ -489,6 +598,7 @@ func (r *run) leaveOut(js *jobState, conclusion, reason, detail string, unsuppor
 // finishUnstarted gives a job that never started its conclusion.
 func (r *run) finishUnstarted(in *instance, conclusion, reason, detail string) {
 	in.finished = true
+	r.leave(in)
 	in.conclusion, in.reason, in.detail = conclusion, reason, detail
 	if !r.planOnly {
 		r.emit(event.Event{Kind: event.JobFinished, Job: in.js.job.ID, Key: in.key, Name: in.name,

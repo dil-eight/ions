@@ -23,6 +23,9 @@ type Workflow struct {
 	Call     *Call
 	Env      *Node
 	Defaults Defaults
+	// Concurrency is the concurrency key of the workflow as written: the
+	// name of a group, or a mapping with group and cancel-in-progress.
+	Concurrency *Node
 	// Jobs are the jobs in file order.
 	Jobs []*Job
 }
@@ -85,7 +88,9 @@ type Job struct {
 	Strategy        Strategy
 	ContinueOnError *Node
 	TimeoutMinutes  *Node
-	Steps           []*Step
+	// Concurrency is the concurrency key of the job, as that of a workflow.
+	Concurrency *Node
+	Steps       []*Step
 	// Uses is the reusable workflow the job calls, or "" for a job with
 	// steps. With and Secrets are what it passes; InheritSecrets is
 	// secrets: inherit.

@@ -135,9 +135,19 @@ func compare(t *testing.T, rec Recording) {
 	invalid := map[string]bool{}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	// The jobs that hold a concurrency group sleep for a time that covers the
+	// wait for a runner on GitHub, which there is none of here; and the jobs
+	// of a group meet only when several run at a time.
+	var inputs map[string]string
+	parallel := 0
+	if rec.Workflow == "fidelity-concurrency.yml" {
+		inputs, parallel = map[string]string{"long": "15"}, 32
+	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow: w,
 		Jobs:     only,
+		Inputs:   inputs,
+		Parallel: parallel,
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
 		Dir:        filepath.Join("..", ".."),

@@ -451,3 +451,21 @@ jobs:
 		t.Errorf("a call has no dispatch inputs: %+v", w.Inputs)
 	}
 }
+
+func TestConcurrencyKeys(t *testing.T) {
+	for src, want := range map[string]string{
+		"concurrency: a": "",
+		"concurrency:\n  group: a\n  cancel-in-progress: true": "",
+		"concurrency:\n  group: a\n  other: 1":                 "Unexpected value 'other'",
+		"concurrency:\n  cancel-in-progress: true":             "Required property is missing: group",
+		"concurrency: [a]":                                     "A mapping was expected",
+	} {
+		_, err := Parse("ci.yml", []byte("on: push\n"+src+"\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n"))
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%q: %v", src, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%q: %v, want %q", src, err, want)
+		}
+	}
+}

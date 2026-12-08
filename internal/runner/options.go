@@ -106,6 +106,11 @@ type run struct {
 	// cancelled is set once the run is being cancelled.
 	cancelled bool
 
+	// groups are the concurrency groups that jobs of the run are in, by
+	// name. topGroup is the group of the workflow itself, or "".
+	groups   map[string]*group
+	topGroup string
+
 	// loadedActions are the actions from GitHub that jobs have set up, by
 	// the uses key.
 	actionsMu     sync.Mutex

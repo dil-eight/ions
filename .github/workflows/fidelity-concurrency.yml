@@ -99,7 +99,8 @@ jobs:
     steps:
       - run: echo "=> behind replace first ran"
 
-  # The names of groups do not tell upper case from lower case.
+  # Groups whose names differ only in upper and lower case: on GitHub the
+  # second job ran beside the first and did not stop it.
   case-first:
     runs-on: ubuntu-latest
     concurrency: Fidelity-Case
@@ -126,22 +127,21 @@ jobs:
     steps:
       - run: echo "=> apart ${{ matrix.v }}"
 
-  # One group for the jobs of a matrix.
+  # One group for the jobs of a matrix: one runs after the other. With three
+  # jobs one of them is cancelled, and GitHub does not always pick the same.
   together:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
       matrix:
-        v: [1, 2, 3]
+        v: [1, 2]
     concurrency: fidelity-together
     steps:
       - run: |
           echo "=> together ${{ matrix.v }}"
-          sleep 20
+          sleep 10
 
   after-together:
     needs: together
-    if: always()
     runs-on: ubuntu-latest
     steps:
       - run: echo "=> after together ${{ needs.together.result }}"
