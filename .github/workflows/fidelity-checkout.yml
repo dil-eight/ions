@@ -14,7 +14,10 @@ jobs:
       - id: c
         uses: actions/checkout@v4
       - run: echo "=> default commits $(git rev-list --count HEAD) branch [$(git branch --show-current)] shallow $(git rev-parse --is-shallow-repository) tags [$(git tag | wc -l | tr -d ' ')]"
-      - run: echo "=> default outputs [${{ steps.c.outputs.ref }}] commit is HEAD $([ "${{ steps.c.outputs.commit }}" = "$(git rev-parse HEAD)" ] && echo yes || echo no)"
+      - name: The outputs
+        env:
+          COMMIT: ${{ steps.c.outputs.commit }}
+        run: echo "=> default outputs [${{ steps.c.outputs.ref }}] commit is HEAD $([ "$COMMIT" = "$(git rev-parse HEAD)" ] && echo yes || echo no)"
       - run: echo "=> default upstream [$(git rev-parse --abbrev-ref '@{u}')] remotes [$(git branch -r | tr -d ' ' | tr '\n' ' ')]"
 
   depth-zero:
