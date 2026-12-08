@@ -179,6 +179,10 @@ func compare(t *testing.T, rec Recording) {
 					j.Annotations = append(j.Annotations, a)
 				}
 			case event.Log:
+				if rec.Workflow == "fidelity-cancel.yml" && e.Line == Marker+"cancel me" {
+					// The run on GitHub was cancelled while this step ran.
+					cancel()
+				}
 				if strings.HasPrefix(e.Line, Marker) && !e.Debug && e.Group == "" {
 					jobs[e.Key].Lines = append(jobs[e.Key].Lines, strings.TrimPrefix(e.Line, Marker))
 				}
@@ -244,7 +248,7 @@ func compare(t *testing.T, rec Recording) {
 				var out []string
 				for _, a := range list {
 					// What GitHub says about its own runners is not ions' to say.
-					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") {
+					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
 					}
 					out = append(out, fmt.Sprintf("%s [%s] %q %s:%d-%d:%d-%d", a.Level, a.Title, a.Message, a.File, a.StartLine, a.EndLine, a.StartColumn, a.EndColumn))

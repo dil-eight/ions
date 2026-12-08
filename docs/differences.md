@@ -19,6 +19,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-job-expressions.yml` and `fidelity-job-expression-types.yml`: expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`, and what happens when one gives a value of another type than the key takes;
 - `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
+- [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, the lines of output that start with `=> `, and the annotations of every job (the recordings made before 2026-12-08 do not have those). The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -91,6 +92,13 @@ Actions:
 - a Docker action built from a Dockerfile: `args` and `env` of the action with expressions, the step's `env`, `post-entrypoint`, state, outputs, the workspace under `/github/workspace`, and `HOME`;
 - a `docker://` step: the step `Pull <image>` once for each image and the step `Run <image>`, `entrypoint`, `args` split as GitHub's runner splits a command line (double quotes group, a single quote is a character), and `INPUT_ARGS`;
 - the name of a step: a name that reads only what the job knows from the start is worked out then, when `github.action` and `github.job` are empty and `job.status` has no value; a name that reads `env`, `steps` or `runner` is worked out as the step starts, and has them.
+
+A run that is cancelled (`fidelity-cancel.yml`):
+
+- the step that runs is `cancelled`, with the annotation `The operation was canceled.`; the steps after it are skipped, but for those with `cancelled()` and `always()`, which run with `job.status` being `cancelled`; a step with `!cancelled()` is skipped;
+- the job is `cancelled`, and so is `needs.<id>.result`; the outputs it set before are there for the jobs behind it;
+- a job behind it with `always()` or `cancelled()` runs, and inside such a job a step with `cancelled()` is skipped, since that job is not being cancelled; a job behind it with no condition, with `failure()` or with `!cancelled()` is `cancelled`, not skipped;
+- the run concludes `cancelled`.
 
 Annotations (`fidelity-annotations.yml`):
 
@@ -182,7 +190,7 @@ Actions:
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
 - How many jobs of a matrix run at once with `max-parallel` above 1: the value in the `strategy` context is compared, the timing is not. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
-- Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
+- What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
 - `GITHUB_STEP_SUMMARY` against what GitHub stores, and the columns of an annotation (`col`, `endColumn`): GitHub keeps them only for a place within one line, and no such annotation is recorded. GitHub also warns about the version of Node an action asks for, which ions does not.
