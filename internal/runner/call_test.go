@@ -161,3 +161,42 @@ func TestReusableWorkflowMissing(t *testing.T) {
 		t.Errorf("annotations: %s", r.annotations("call"))
 	}
 }
+
+// A plan shows the jobs of a called workflow after the job that calls it.
+func TestPlanOfACalledWorkflow(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  call:
+    strategy:
+      matrix:
+        who: [x, y]
+    uses: ./.github/workflows/callee.yml
+    with:
+      who: ${{ matrix.who }}
+    secrets:
+      token: t
+  missing:
+    uses: ./.github/workflows/nothing.yml
+`)
+	writeFile(t, h.o.Dir, ".github/workflows/callee.yml", callee)
+	if err := Plan(h.o); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range h.events {
+		switch e.Kind {
+		case event.JobPlanned:
+			got = append(got, e.Key+" = "+e.Name+" needs "+strings.Join(e.Needs, ","))
+		case event.Annotation:
+			got = append(got, e.Key+" "+e.Level+": "+e.Message)
+		}
+	}
+	check(t, "the plan", strings.Join(got, "\n"), `call[0] = call (x) needs 
+call[0]/a = call (x) / a needs 
+call[0]/b = call (x) / b needs call/a
+call[1] = call (y) needs 
+call[1]/a = call (y) / a needs 
+call[1]/b = call (y) / b needs call/a
+missing = missing needs 
+missing warning: The workflow './.github/workflows/nothing.yml' was not found in the repository.`)
+}

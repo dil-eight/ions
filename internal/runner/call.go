@@ -39,12 +39,12 @@ func (in *instance) runCall() {
 		Outputs: stringMap(in.outputs), DurationMS: &in.durationMS})
 }
 
-// call does the work of runCall.
-func (in *instance) call() (string, *expr.Object) {
+// subRun makes the run of the workflow a job calls, with the inputs and the
+// secrets the job gives it. Its events are told with the job in front.
+func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 	r, job := in.r, in.js.job
-	fail := func(format string, args ...any) (string, *expr.Object) {
-		in.annotate(0, "error", r.mask(fmt.Sprintf(format, args...)))
-		return event.Failure, nil
+	fail := func(format string, args ...any) (*run, *workflow.Workflow, error) {
+		return nil, nil, fmt.Errorf(format, args...)
 	}
 
 	if r.o.depth+1 >= maxCallDepth {
@@ -136,6 +136,17 @@ func (in *instance) call() (string, *expr.Object) {
 	}
 	// What a called workflow reads of github is that of its caller.
 	sub.github = copyObject(r.github)
+	return sub, callee, nil
+}
+
+// call does the work of runCall.
+func (in *instance) call() (string, *expr.Object) {
+	r := in.r
+	sub, callee, err := in.subRun()
+	if err != nil {
+		in.annotate(0, "error", r.mask(err.Error()))
+		return event.Failure, nil
+	}
 
 	conclusion := sub.execute(in.soft)
 	in.nested = in.nest(sub.summary())
