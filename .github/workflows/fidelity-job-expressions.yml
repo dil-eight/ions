@@ -19,17 +19,17 @@ jobs:
   runs-on-input:
     runs-on: ${{ inputs.os }}
     steps:
-      - run: echo "=> runs-on input ${{ runner.os }}"
+      - run: echo "=> runs-on input ran"
 
   runs-on-list:
     runs-on: ${{ fromJSON('["ubuntu-latest"]') }}
     steps:
-      - run: echo "=> runs-on list ${{ runner.os }}"
+      - run: echo "=> runs-on list ran"
 
   runs-on-in-list:
     runs-on: ["${{ inputs.os }}"]
     steps:
-      - run: echo "=> runs-on in a list ${{ runner.os }}"
+      - run: echo "=> runs-on in a list ran"
 
   runs-on-matrix:
     strategy:
@@ -43,7 +43,7 @@ jobs:
   runs-on-format:
     runs-on: ${{ format('{0}-{1}', 'ubuntu', 'latest') }}
     steps:
-      - run: echo "=> runs-on format ${{ runner.os }}"
+      - run: echo "=> runs-on format ran"
 
   seed:
     runs-on: ubuntu-latest

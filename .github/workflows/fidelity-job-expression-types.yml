@@ -170,4 +170,4 @@ jobs:
     runs-on:
       labels: ${{ fromJSON('["ubuntu-latest"]') }}
     steps:
-      - run: echo "=> runs-on mapping ${{ runner.os }}"
+      - run: echo "=> runs-on mapping ran"
