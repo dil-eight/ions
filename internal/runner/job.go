@@ -40,6 +40,9 @@ type jobRun struct {
 	acts map[actKey]*actionRun
 	// pulled are the images already pulled for steps of the pre phase.
 	pulled map[string]bool
+	// images are the images the Build steps made, by the folder of the
+	// action.
+	images map[string]string
 	// workspace is the folder the steps run in: github.workspace.
 	workspace string
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
@@ -69,7 +72,7 @@ func (in *instance) run() {
 	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
 	defer in.cancel()
 
-	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}}
+	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}, images: map[string]string{}}
 	conclusion := in.prepare(j)
 	if conclusion == "" {
 		timeout := defaultJobTimeout

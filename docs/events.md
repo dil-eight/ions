@@ -77,7 +77,7 @@ Written for every planned job, also one that was not run.
 
 `job`, `key`, `step` (counts from 1), `step_id` (the `id` of the step, if it has one), `name` (as GitHub shows it: the `name`, or `Run ` and the first line of the script, or `Run ` and the action).
 
-A step that uses an action with a `pre` or `post` has steps for them too, named `Pre Run <action>` and `Post Run <action>`, and an action that runs in a container from a registry has a step `Pull <image>` before the first step. A job with `container:` or `services:` has the steps `Initialize containers`, before the first, and `Stop containers`, after the last. They are numbered after the steps of the job, and their events come in the order they run. The steps of a composite action are not steps of their own: their output is told as part of the step that uses the action, and what they report as a problem has that step's number.
+A step that uses an action with a `pre` or `post` has steps for them too, named `Pre Run <action>` and `Post Run <action>`, and an action that runs in a container has a step before the first step: `Pull <image>` for an image from a registry, `Build <action>` for an action from GitHub with a Dockerfile. A job with `container:` or `services:` has the steps `Initialize containers`, before the first, and `Stop containers`, after the last. They are numbered after the steps of the job, and their events come in the order they run. The steps of a composite action are not steps of their own: their output is told as part of the step that uses the action, and what they report as a problem has that step's number.
 
 ### step.finished
 

@@ -31,6 +31,9 @@ const (
 	// phasePull is the step that pulls the image of a container action
 	// before the first step.
 	phasePull = "pull"
+	// phaseBuild is the step that builds the image of a container action
+	// from GitHub that has a Dockerfile, before the first step of the job.
+	phaseBuild = "build"
 	// phaseInit and phaseStop are the steps that start and remove the
 	// containers of a job.
 	phaseInit = "init-containers"
@@ -203,7 +206,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		cond = act.loaded.action.Runs.PreIf
 	case phase == phasePost && act != nil:
 		cond = act.loaded.action.Runs.PostIf
-	case phase == phasePull, phase == phaseInit:
+	case phase == phasePull, phase == phaseBuild, phase == phaseInit:
 		cond, _ = expr.ParseCondition("success()")
 	case phase == phaseStop:
 		cond, _ = expr.ParseCondition("always()")
@@ -312,6 +315,8 @@ func (s *stepRun) setName(script string, scriptErr error, ctx *expr.Context, pha
 		s.name = "Post " + s.name
 	case phasePull:
 		s.name = "Pull " + strings.TrimPrefix(act.loaded.action.Runs.Image, "docker://")
+	case phaseBuild:
+		s.name = "Build " + s.step.Uses
 	case phaseInit:
 		s.name = "Initialize containers"
 	case phaseStop:

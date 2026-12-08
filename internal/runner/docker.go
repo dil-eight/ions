@@ -298,6 +298,9 @@ func (s *stepRun) dockerImage(la *loaded) (string, error) {
 	if act != nil && act.image != "" {
 		return act.image, nil
 	}
+	if tag := s.j.images[la.dir]; tag != "" {
+		return tag, nil
+	}
 	dockerfile := filepath.Join(la.dir, filepath.FromSlash(image))
 	if info, err := os.Stat(dockerfile); err != nil || info.IsDir() {
 		return "", fmt.Errorf("Can't find the Dockerfile '%s' of the action.", dockerfile)
@@ -322,6 +325,11 @@ func (s *stepRun) dockerImage(la *loaded) (string, error) {
 	}
 	if act != nil {
 		act.image = tag
+	}
+	if s.phase == phaseBuild {
+		// The image the Build step made is the one of every step of the job
+		// that uses the action.
+		s.j.images[la.dir] = tag
 	}
 	return tag, nil
 }

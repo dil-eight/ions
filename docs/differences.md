@@ -18,6 +18,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-matrix-insert.yml`, `fidelity-matrix-key.yml`, `fidelity-input-defaults.yml` (with `fidelity-called-defaults.yml`), `fidelity-call-secrets.yml` and `fidelity-call-undeclared-secret.yml` (with `fidelity-called-secrets.yml`), `fidelity-docker-args.yml` and `fidelity-action-context.yml`: the matrix directives, the defaults of inputs, the secrets a called workflow gets, the arguments of a Docker action, and what an action knows about itself;
 - `fidelity-job-expressions.yml` and `fidelity-job-expression-types.yml`: expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`, and what happens when one gives a value of another type than the key takes;
 - `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
+- [`fidelity-remote-docker.yml`](../.github/workflows/fidelity-remote-docker.yml): a Docker action of another repository that is built from its Dockerfile;
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
@@ -158,6 +159,7 @@ Actions:
 - a folder with only a `Dockerfile` is an action that can run;
 - `GITHUB_ACTION_REPOSITORY` and `GITHUB_ACTION_REF` are set for every step, empty where the step has no repository, and `github.action_repository` and `github.action_ref` are filled inside a remote composite action;
 - a local action has no "Pre Run" step;
+- a Docker action of another repository with a Dockerfile: its image is built in a step `Build <action>` before the first step of the job, once for the job however many steps use it; the image of an action of the repository itself is built by the step that uses it;
 - a remote composite action that uses an action with a `pre`: GitHub runs that `pre` before the first step, in a "Pre Run" step of the composite action, once for every use of it, and so does ions.
 
 ## Known differences
@@ -195,7 +197,7 @@ Actions:
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
 - `GITHUB_STEP_SUMMARY` against what GitHub stores, and the columns of an annotation (`col`, `endColumn`): GitHub keeps them only for a place within one line, and no such annotation is recorded. GitHub also warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
-- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one), and a Docker action from another repository (and its `Build` step, if GitHub shows one).
+- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
 
 ## Self-checking scenarios
 

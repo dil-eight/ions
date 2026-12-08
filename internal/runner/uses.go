@@ -264,8 +264,12 @@ func (j *jobRun) preSteps(f *frame, outer *stepRun, steps []*workflow.Step) {
 		}
 		runs := la.action.Runs
 		pulls := runs.Using == workflow.UsingDocker && strings.HasPrefix(runs.Image, "docker://")
+		// An action from GitHub with a Dockerfile is built before the first
+		// step, once for the job; one of the repository itself is built by
+		// the step that uses it, since the repository is not there yet.
+		builds := runs.Using == workflow.UsingDocker && !pulls && la.ref.Kind == action.Remote
 		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != "" || j.nestedPre(runs, 0)
-		if !pulls && !hasPre {
+		if !pulls && !builds && !hasPre {
 			continue
 		}
 		act, err := j.actionFor(f, step)
@@ -275,6 +279,10 @@ func (j *jobRun) preSteps(f *frame, outer *stepRun, steps []*workflow.Step) {
 		if pulls && !j.pulled[runs.Image] {
 			j.pulled[runs.Image] = true
 			j.runStep(f, step, outer, phasePull, act)
+		}
+		if builds && !j.pulled["build:"+la.dir] {
+			j.pulled["build:"+la.dir] = true
+			j.runStep(f, step, outer, phaseBuild, act)
 		}
 		if hasPre {
 			j.runStep(f, step, outer, phasePre, act)
@@ -347,6 +355,15 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	}
 	if s.phase == phasePull {
 		return s.pull()
+	}
+	if s.phase == phaseBuild {
+		if msg := j.in.r.dockerProblem(); msg != "" {
+			return fail("Docker is needed for this step: %s", msg)
+		}
+		if _, err := s.dockerImage(s.act.loaded); err != nil {
+			return fail("%v", err)
+		}
+		return event.Success, nil
 	}
 	act := s.act
 	if act == nil {

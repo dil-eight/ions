@@ -1,0 +1,60 @@
+{
+  "workflow": "fidelity-remote-docker.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47966665969",
+  "recorded": "2026-12-08",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "remote-docker",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Build actions/hello-world-docker-action@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/hello-world-docker-action@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after outcome=success has-output=true\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "after outcome=success has-output=true"
+      ]
+    },
+    {
+      "name": "twice",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Build actions/hello-world-docker-action@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/hello-world-docker-action@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/hello-world-docker-action@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e twice\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "twice"
+      ]
+    }
+  ]
+}
