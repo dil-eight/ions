@@ -1,0 +1,137 @@
+# The parameters of actions/checkout for the repository of the run: ref, path,
+# fetch-depth, fetch-tags and sparse-checkout. Recorded on GitHub and compared
+# with ions, see docs/differences.md. The tag fidelity-checkout is on the
+# first commit of the repository.
+name: Fidelity checkout
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  default:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/checkout@v4
+      - run: echo "=> default commits $(git rev-list --count HEAD) branch [$(git branch --show-current)] shallow $(git rev-parse --is-shallow-repository) tags [$(git tag | wc -l | tr -d ' ')]"
+      - run: echo "=> default outputs [${{ steps.c.outputs.ref }}] commit is HEAD $([ "${{ steps.c.outputs.commit }}" = "$(git rev-parse HEAD)" ] && echo yes || echo no)"
+      - run: echo "=> default upstream [$(git rev-parse --abbrev-ref '@{u}')] remotes [$(git branch -r | tr -d ' ' | tr '\n' ' ')]"
+
+  depth-zero:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: echo "=> depth zero more than one commit $([ "$(git rev-list --count HEAD)" -gt 1 ] && echo yes || echo no) branch [$(git branch --show-current)] shallow $(git rev-parse --is-shallow-repository)"
+      - run: echo "=> depth zero tag [$(git tag -l fidelity-checkout)] origin/main $(git rev-parse -q --verify refs/remotes/origin/main >/dev/null && echo yes || echo no)"
+
+  depth-two:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: echo "=> depth two commits $(git rev-list --count HEAD) shallow $(git rev-parse --is-shallow-repository) tags [$(git tag | wc -l | tr -d ' ')]"
+
+  depth-one-tags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-tags: true
+      - run: echo "=> depth one with tags commits $(git rev-list --count HEAD) tag [$(git tag -l fidelity-checkout)]"
+
+  ref-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/checkout@v4
+        with:
+          ref: fidelity-checkout
+      - run: echo "=> ref tag head $(git rev-parse HEAD) branch [$(git branch --show-current)] commits $(git rev-list --count HEAD) tags [$(git tag | tr '\n' ' ')]"
+      - run: echo "=> ref tag outputs [${{ steps.c.outputs.ref }}] [${{ steps.c.outputs.commit }}]"
+
+  ref-tag-qualified:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/fidelity-checkout
+      - run: echo "=> ref qualified tag head $(git rev-parse HEAD) branch [$(git branch --show-current)] tags [$(git tag | tr '\n' ' ')]"
+
+  ref-sha:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/checkout@v4
+        with:
+          ref: 88307c1262cde08493faa467478d8d03b68752e7
+      - run: echo "=> ref sha head $(git rev-parse HEAD) branch [$(git branch --show-current)] tags [$(git tag | tr '\n' ' ')]"
+      - run: echo "=> ref sha outputs [${{ steps.c.outputs.ref }}] [${{ steps.c.outputs.commit }}]"
+
+  ref-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: echo "=> ref branch [$(git branch --show-current)] upstream [$(git rev-parse --abbrev-ref '@{u}')] outputs [${{ steps.c.outputs.ref }}]"
+
+  path:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: a/b
+      - run: echo "=> path inside $([ -d a/b/.github ] && echo yes || echo no) at the root $([ -e .github ] && echo yes || echo no) branch [$(git -C a/b branch --show-current)]"
+
+  path-outside:
+    runs-on: ubuntu-latest
+    steps:
+      - id: c
+        uses: actions/checkout@v4
+        with:
+          path: ../outside
+      - if: always()
+        run: echo "=> path outside ${{ steps.c.outcome }}"
+
+  twice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: fidelity-checkout
+          path: old
+      - run: echo "=> twice here $(git rev-list --count HEAD) [$(git branch --show-current)] old $(git -C old rev-parse HEAD) status [$(git status --short)]"
+
+  sparse-cone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs
+      - run: echo "=> sparse cone README $([ -f README.md ] && echo yes || echo no) docs $([ -f docs/design.md ] && echo yes || echo no) internal $([ -e internal ] && echo yes || echo no) .github $([ -e .github ] && echo yes || echo no)"
+
+  sparse-cone-two:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            docs
+            internal/expr
+      - run: echo "=> sparse cone two expr $([ -d internal/expr ] && echo yes || echo no) runner $([ -e internal/runner ] && echo yes || echo no) docs $([ -d docs ] && echo yes || echo no)"
+
+  sparse-patterns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/
+            !/docs/design.md
+      - run: echo "=> sparse patterns README $([ -f README.md ] && echo yes || echo no) differences $([ -f docs/differences.md ] && echo yes || echo no) design $([ -e docs/design.md ] && echo yes || echo no)"
