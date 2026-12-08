@@ -52,7 +52,7 @@ A job that calls a reusable workflow (`uses:` on the job) has events of its own,
 | `runs_on` | The labels of `runs-on`. |
 | `needs` | The ids of the jobs it waits for. |
 | `skipped` | `true` when the job will not run. Then `reason` says why. |
-| `reason` | `condition`: its `if` is false. `needs`: a job it needs did not succeed or was not run. `not_supported`: it asks for something ions does not do. `runner`: `runs-on` asks for another machine. `invalid`: the job could not be worked out, for example its matrix is wrong. `deferred`: in a plan only, the job depends on results a plan does not have. |
+| `reason` | `condition`: its `if` is false. `needs`: a job it needs did not succeed or was not run. `not_supported`: it asks for something ions does not do. `runner`: `runs-on` asks for another machine. `invalid`: the job could not be worked out, for example its matrix is wrong. `concurrency`: the job is in the concurrency group of its own workflow. `deferred`: in a plan only, the job depends on results a plan does not have. |
 | `detail` | A sentence for a person: which job, which label. |
 | `unsupported` | A list of `{feature, line, reason}` for what a job asks for that ions does not do. There is nothing at present that a job can ask for and ions does not do, so the list is empty; a job for another machine, or without Docker, is `not_supported` with `reason` and `detail` instead. |
 
@@ -69,7 +69,7 @@ Written for every planned job, also one that was not run.
 | `job`, `key`, `name` | |
 | `conclusion` | `success`, `failure`, `cancelled`, `skipped`, or `not_supported` for a job ions could not run. Always. |
 | `allowed_failure` | `true` for a job that failed with `continue-on-error`. Its conclusion is `failure`, as GitHub shows it, but the run and the jobs that need it go on as after a success. |
-| `reason`, `detail` | For a job that was not run, as in `job.planned`; also `cancelled` with a detail for a job that was stopped before it started. |
+| `reason`, `detail` | For a job that was not run, as in `job.planned`; also `cancelled` with a detail for a job that was stopped before it started. `concurrency` is for a job that lost its place in a concurrency group before it started, or that is in the group of its own workflow. |
 | `outputs` | The outputs of the job. An output without a value, or one that holds a secret, is left out. |
 | `duration_ms` | For a job that ran. |
 
@@ -111,7 +111,7 @@ An `::error::`, `::warning::` or `::notice::` of a step, or a message of ions ab
 
 | Field | |
 | --- | --- |
-| `job`, `key`, `step` | `step` is left out for a message about the job. |
+| `job`, `key`, `step` | `step` is left out for a message about the job, and `job` and `key` too for a message about the run. |
 | `level` | `error`, `warning` or `notice`. |
 | `message` | |
 | `title`, `file`, `start_line`, `end_line`, `start_column`, `end_column` | As given to the command. |

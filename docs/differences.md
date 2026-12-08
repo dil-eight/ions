@@ -21,6 +21,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-remote-docker.yml`](../.github/workflows/fidelity-remote-docker.yml): a Docker action of another repository that is built from its Dockerfile;
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
 - [`fidelity-checkout.yml`](../.github/workflows/fidelity-checkout.yml): `ref`, `path`, `fetch-depth`, `fetch-tags` and `sparse-checkout` of `actions/checkout` for the repository of the run, and its outputs;
+- [`fidelity-concurrency.yml`](../.github/workflows/fidelity-concurrency.yml) and [`fidelity-concurrency-deadlock.yml`](../.github/workflows/fidelity-concurrency-deadlock.yml): the concurrency groups of jobs within one run;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
@@ -105,6 +106,16 @@ Actions:
 - `path` puts the repository in that folder and leaves the workspace itself alone; a path outside the workspace fails the step with `Repository path '...' is not under '...'`, and the post step still runs;
 - two checkouts in a job, one into a `path`, give two repositories, and the outer one sees the inner folder as untracked;
 - `sparse-checkout` with folders has the files of the root and those folders; with `sparse-checkout-cone-mode: false` it has what the patterns say, and not the files of the root.
+
+Concurrency groups of jobs within one run (`fidelity-concurrency.yml`, `fidelity-concurrency-deadlock.yml`):
+
+- a job gets its group when it is queued, which is when the jobs it needs have finished. While another job has the group it waits, and runs when that one has finished;
+- only one job waits for a group: a job that asks later takes the place of the one that waited, which is cancelled without a step, with the annotation `Canceling since a higher priority waiting request for <group> exists`;
+- with `cancel-in-progress: true` the job that has the group is stopped as a cancelled run stops a job: the step that runs is cancelled, steps with `always()` or `cancelled()` run, and the job has that annotation and `The operation was canceled.`;
+- a job that needs a job cancelled this way is skipped, `needs.<job>.result` is `cancelled`, and the run ends as `cancelled`, though nobody cancelled it;
+- groups whose names differ only in upper and lower case were two groups: a job in `fidelity-case` with `cancel-in-progress` ran beside a job in `Fidelity-Case` and did not stop it. GitHub's documentation says otherwise;
+- a group with `${{ matrix.v }}` in its name is a group for each job of the matrix; two jobs of a matrix in one group run one after the other;
+- a job in the group of its own workflow never runs: it fails without a step, the other jobs run, the run fails, and the run has the error `Canceling since a deadlock was detected for concurrency group: '<group>' between a top level workflow and '<job>'`.
 
 A run that is cancelled (`fidelity-cancel.yml`):
 
@@ -203,7 +214,8 @@ Actions:
 - **`github` values.** The repository, ref and sha come from git in the workspace, and can be set with `--github`. `github.actor` is `ions` unless given. `run_id`, `run_number` and `run_attempt` are `1`. `github.token` and `secrets.GITHUB_TOKEN` are empty unless a secret of that name is given.
 - **`job.check_run_id`** is not there: it is the id of the job in GitHub's API.
 - **`runner` values.** `runner.name` is `ions`, `runner.environment` is `self-hosted`, and `runner.os` and `runner.arch` are those of this machine.
-- **`permissions`, `concurrency` and `environment`** are read and not acted on. Nothing waits for another run or for an approval.
+- **`concurrency`** works between the jobs of one run, which is all a run on this machine knows: nothing waits for another run, and the group of the workflow itself has no other run to meet. The group of a workflow that a job calls is kept apart from the groups of the caller. Where GitHub picks one of several jobs that ask for a group at the same moment, as the jobs of a matrix do, ions takes them in their order: in two runs on GitHub of three such jobs, once the second was cancelled and once the third. A group or a `cancel-in-progress` that cannot be worked out, or is of another type, leaves the job out as one that cannot be worked out; what GitHub says then is not recorded. With one job at a time (`--parallel 1`) a job that would be stopped by `cancel-in-progress` may not have started yet, and is then cancelled without running.
+- **`permissions` and `environment`** are read and not acted on. Nothing waits for an approval.
 - **Secrets** are only those given with `--secret` and `--secrets-file`. They are masked in the output, as on GitHub.
 - **Logs.** ions reports the output of the scripts and actions. GitHub's log also has its own lines: the set-up of the job, the script and env of every step, the clean-up.
 

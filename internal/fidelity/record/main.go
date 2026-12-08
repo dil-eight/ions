@@ -62,10 +62,6 @@ func record(repo, ref, workflow, id, outDir string) error {
 		_ = watch.Run()
 	}
 
-	view, err := gh("run", "view", id, "--repo", repo, "--json", "jobs,conclusion,url,status")
-	if err != nil {
-		return err
-	}
 	var run struct {
 		Conclusion, URL, Status string
 		Jobs                    []struct {
@@ -79,11 +75,34 @@ func record(repo, ref, workflow, id, outDir string) error {
 			}
 		}
 	}
-	if err := json.Unmarshal([]byte(view), &run); err != nil {
-		return err
-	}
-	if run.Status != "completed" {
-		return fmt.Errorf("the run %s is %s, not completed", id, run.Status)
+	// GitHub tells the steps of a job some time after the job has finished,
+	// and a job that succeeded has steps: wait for them, a few minutes.
+	for try := 0; ; try++ {
+		view, err := gh("run", "view", id, "--repo", repo, "--json", "jobs,conclusion,url,status")
+		if err != nil {
+			return err
+		}
+		run.Jobs = nil
+		if err := json.Unmarshal([]byte(view), &run); err != nil {
+			return err
+		}
+		if run.Status != "completed" {
+			return fmt.Errorf("the run %s is %s, not completed", id, run.Status)
+		}
+		missing := ""
+		for _, job := range run.Jobs {
+			if job.Conclusion == "success" && len(job.Steps) == 0 {
+				missing = job.Name
+			}
+		}
+		if missing == "" {
+			break
+		}
+		if try == 20 {
+			return fmt.Errorf("GitHub does not tell the steps of the job %s", missing)
+		}
+		fmt.Fprintln(os.Stderr, "waiting for the steps of", missing)
+		time.Sleep(15 * time.Second)
 	}
 
 	rec := fidelity.Recording{
