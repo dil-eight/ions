@@ -1,0 +1,70 @@
+# A run that is cancelled from outside while a step runs. It is recorded by
+# hand: start it, cancel it once the step that says "cancel me" is running
+# (gh run cancel), and give the run to the recorder with -run. The test
+# cancels ions when it prints that line. See docs/differences.md.
+name: Fidelity cancel
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  running:
+    runs-on: ubuntu-latest
+    outputs:
+      early: ${{ steps.early.outputs.v }}
+    steps:
+      - id: early
+        run: |
+          echo "=> before"
+          echo "v=set-before" >> "$GITHUB_OUTPUT"
+      - id: slow
+        run: |
+          echo "=> cancel me"
+          sleep 300
+          echo "=> never"
+      - run: echo "=> a step after it"
+      - if: success()
+        run: echo "=> success"
+      - if: failure()
+        run: echo "=> failure"
+      - if: cancelled()
+        run: echo "=> cancelled ${{ job.status }} slow=${{ steps.slow.outcome }}/${{ steps.slow.conclusion }}"
+      - if: always()
+        run: echo "=> always ${{ job.status }}"
+      - if: ${{ !cancelled() }}
+        run: echo "=> not cancelled"
+
+  waiting:
+    needs: running
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> waiting ran"
+
+  after-always:
+    needs: running
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after always result=${{ needs.running.result }} early=${{ needs.running.outputs.early }}"
+      - if: cancelled()
+        run: echo "=> after always sees cancelled"
+
+  after-cancelled:
+    needs: running
+    if: cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after cancelled result=${{ needs.running.result }}"
+
+  after-failure:
+    needs: running
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after failure"
+
+  after-not-cancelled:
+    needs: running
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after not cancelled"
