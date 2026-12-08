@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -69,11 +70,23 @@ func (in *instance) run() {
 	}
 	r, job := in.r, in.js.job
 	start := r.o.now()
-	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name})
+	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}, images: map[string]string{}}
+	j.named = r.named(in.js, in)
+	var envErr error
+	if job.Environment != nil {
+		in.environment, envErr = job.Environment.Text(&expr.Context{Named: j.named})
+	}
+	r.emit(event.Event{Kind: event.JobStarted, Job: job.ID, Key: in.key, Name: in.name, Environment: in.environment})
 	defer in.cancel()
 
-	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}, images: map[string]string{}}
-	conclusion := in.prepare(j)
+	conclusion := ""
+	if envErr != nil {
+		in.annotate(0, "error", "The template is not valid. "+r.mask(envErr.Error()))
+		conclusion = event.Failure
+	} else {
+		j.enterEnvironment()
+		conclusion = in.prepare(j)
+	}
 	if conclusion == "" {
 		timeout := defaultJobTimeout
 		if in.timeout > 0 {
@@ -98,6 +111,14 @@ func (in *instance) run() {
 			conclusion = event.Success
 		}
 		in.outputs = j.jobOutputs()
+		if job.EnvironmentURL != nil && in.environment != "" {
+			// A url that cannot be worked out, or that holds a secret, is
+			// not told.
+			url, err := job.EnvironmentURL.Text(&expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace})
+			if err == nil && !r.masker.Holds(url) {
+				in.environmentURL = url
+			}
+		}
 	}
 
 	// A job that may fail still ends as a failure, as GitHub shows it; but
@@ -108,7 +129,38 @@ func (in *instance) run() {
 	in.conclusion = conclusion
 	in.durationMS = r.o.now().Sub(start).Milliseconds()
 	r.emit(event.Event{Kind: event.JobFinished, Job: job.ID, Key: in.key, Name: in.name, Conclusion: conclusion,
-		AllowedFailure: in.allowedFailure, Outputs: stringMap(in.outputs), DurationMS: &in.durationMS})
+		AllowedFailure: in.allowedFailure, Outputs: stringMap(in.outputs), DurationMS: &in.durationMS,
+		EnvironmentURL: in.environmentURL})
+}
+
+// enterEnvironment puts the secrets and the variables of the environment
+// the job names over those of the run. The contexts the job was planned
+// with do not have them: on GitHub too a job gets its environment only when
+// it starts.
+func (j *jobRun) enterEnvironment() {
+	r := j.in.r
+	for name, env := range r.o.Environments {
+		if j.in.environment == "" || !strings.EqualFold(name, j.in.environment) {
+			continue
+		}
+		secrets, vars := copyObject(r.secrets), copyObject(r.vars)
+		for _, k := range sortedKeys(env.Secrets) {
+			secrets.Set(k, env.Secrets[k])
+		}
+		for _, k := range sortedKeys(env.Vars) {
+			vars.Set(k, env.Vars[k])
+		}
+		j.named.Set("secrets", secrets).Set("vars", vars)
+	}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func minutesText(d time.Duration) string {
@@ -142,7 +194,6 @@ func (in *instance) prepare(j *jobRun) string {
 		}
 	}
 
-	j.named = r.named(in.js, in)
 	osName, archName := runnerOS(r.o.goos), runnerArch(r.o.goarch)
 	if err := j.evalSpecs(); err != nil {
 		return fail("The template is not valid. %s", r.mask(err.Error()))

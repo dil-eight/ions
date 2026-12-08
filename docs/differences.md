@@ -215,8 +215,9 @@ Actions:
 - **`job.check_run_id`** is not there: it is the id of the job in GitHub's API.
 - **`runner` values.** `runner.name` is `ions`, `runner.environment` is `self-hosted`, and `runner.os` and `runner.arch` are those of this machine.
 - **`concurrency`** works between the jobs of one run, which is all a run on this machine knows: nothing waits for another run, and the group of the workflow itself has no other run to meet. The group of a workflow that a job calls is kept apart from the groups of the caller. Where GitHub picks one of several jobs that ask for a group at the same moment, as the jobs of a matrix do, ions takes them in their order: in two runs on GitHub of three such jobs, once the second was cancelled and once the third. A group or a `cancel-in-progress` that cannot be worked out, or is of another type, leaves the job out as one that cannot be worked out; what GitHub says then is not recorded. With one job at a time (`--parallel 1`) a job that would be stopped by `cancel-in-progress` may not have started yet, and is then cancelled without running.
-- **`permissions` and `environment`** are read and not acted on. Nothing waits for an approval.
-- **Secrets** are only those given with `--secret` and `--secrets-file`. They are masked in the output, as on GitHub.
+- **`environment`.** ions keeps no environments: what one holds comes from outside, with `--environments-file`. A job that names an environment reads its secrets and variables over those of the run, from the moment it starts: its `if`, its matrix, its `runs-on`, its name and its `concurrency` are worked out before, with the values of the run, which is what GitHub's documentation says of them. The name is compared without case. An environment that was not given adds nothing, as one that GitHub has just made for the job. Nothing waits for an approval or a timer, and no branch rule is looked at. None of this is recorded on GitHub yet: the repository has no environment.
+- **`permissions`** are read and not acted on.
+- **Secrets** are only those given with `--secret`, `--secrets-file` and `--environments-file`. They are masked in the output, as on GitHub.
 - **Logs.** ions reports the output of the scripts and actions. GitHub's log also has its own lines: the set-up of the job, the script and env of every step, the clean-up.
 
 ## Not checked yet

@@ -52,6 +52,11 @@ Flags:
   --secrets-file FILE    secrets as a JSON object
   --var NAME=VALUE       a configuration variable (vars); may be repeated
   --vars-file FILE       variables as a JSON object
+  --environments-file FILE
+                         what the environments of the repository hold, as a JSON
+                         object by name: {"production": {"secrets": {...}, "vars": {...}}}.
+                         A job that names an environment reads these over the
+                         secrets and variables of the run
   --github KEY=VALUE     a value of the github context, such as repository, ref, sha,
                          actor, head_ref, base_ref; may be repeated
   --host-labels A,B      runner labels this machine answers to besides its own
@@ -137,19 +142,20 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ions "+command, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var (
-		dir         = fs.String("dir", ".", "")
-		inPlace     = fs.Bool("in-place", false, "")
-		eventName   = fs.String("event", "", "")
-		eventFile   = fs.String("event-file", "", "")
-		secretsFile = fs.String("secrets-file", "", "")
-		varsFile    = fs.String("vars-file", "", "")
-		hostLabels  = fs.String("host-labels", "", "")
-		parallel    = fs.Int("parallel", 1, "")
-		events      = fs.String("events", "text", "")
-		temp        = fs.String("temp", "", "")
-		cache       = fs.String("cache", "", "")
-		offline     = fs.Bool("offline", false, "")
-		node        = fs.String("node", "", "")
+		dir              = fs.String("dir", ".", "")
+		inPlace          = fs.Bool("in-place", false, "")
+		eventName        = fs.String("event", "", "")
+		eventFile        = fs.String("event-file", "", "")
+		secretsFile      = fs.String("secrets-file", "", "")
+		varsFile         = fs.String("vars-file", "", "")
+		environmentsFile = fs.String("environments-file", "", "")
+		hostLabels       = fs.String("host-labels", "", "")
+		parallel         = fs.Int("parallel", 1, "")
+		events           = fs.String("events", "text", "")
+		temp             = fs.String("temp", "", "")
+		cache            = fs.String("cache", "", "")
+		offline          = fs.Bool("offline", false, "")
+		node             = fs.String("node", "", "")
 
 		jobs, inputs, secrets, vars, github list
 	)
@@ -255,6 +261,34 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 				return fail("%s must be NAME=VALUE, and it is '%s'", pairs.flag, pair)
 			}
 			pairs.into[name] = value
+		}
+	}
+	if *environmentsFile != "" {
+		object, err := readObject(*environmentsFile)
+		if err != nil {
+			return fail("%v", err)
+		}
+		o.Environments = map[string]runner.Environment{}
+		for _, name := range object.Keys() {
+			v, _ := object.Get(name)
+			held, ok := v.(*expr.Object)
+			if !ok {
+				return fail("%s: the environment '%s' must be an object with secrets and vars", *environmentsFile, name)
+			}
+			env := runner.Environment{Secrets: map[string]string{}, Vars: map[string]string{}}
+			for _, key := range held.Keys() {
+				into := map[string]map[string]string{"secrets": env.Secrets, "vars": env.Vars}[key]
+				values, _ := held.Get(key)
+				object, ok := values.(*expr.Object)
+				if into == nil || !ok {
+					return fail("%s: the environment '%s' may hold secrets and vars, each an object, and it holds '%s'", *environmentsFile, name, key)
+				}
+				for _, k := range object.Keys() {
+					value, _ := object.Get(k)
+					into[k] = expr.ToString(value)
+				}
+			}
+			o.Environments[name] = env
 		}
 	}
 	if *eventFile != "" {

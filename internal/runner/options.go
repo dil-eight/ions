@@ -41,6 +41,11 @@ type Options struct {
 	GitHub map[string]string
 	// Secrets, Vars and Inputs fill the contexts of those names.
 	Secrets, Vars, Inputs map[string]string
+	// Environments are the secrets and variables of the environments a job
+	// may name with its environment key, by the name of the environment.
+	// A job that names one reads them over Secrets and Vars. ions keeps no
+	// environment of its own: one that is not here adds nothing.
+	Environments map[string]Environment
 	// Env is the environment the steps start from, as NAME=value. Nil means
 	// the environment of this process.
 	Env []string
@@ -86,6 +91,12 @@ type Options struct {
 	goos, goarch                   string
 	now                            func() time.Time
 	interruptGrace, terminateGrace time.Duration
+}
+
+// Environment is what an environment of the repository holds for the jobs
+// that name it.
+type Environment struct {
+	Secrets, Vars map[string]string
 }
 
 // run is one run of a workflow.
@@ -181,6 +192,12 @@ func newRun(o Options) (*run, error) {
 	var secretValues []string
 	for _, v := range o.Secrets {
 		secretValues = append(secretValues, v)
+	}
+	// The secrets of every environment are hidden in the whole run.
+	for _, env := range o.Environments {
+		for _, v := range env.Secrets {
+			secretValues = append(secretValues, v)
+		}
 	}
 	r.masker = host.NewMasker(secretValues...)
 	r.secrets = objectOf(o.Secrets)

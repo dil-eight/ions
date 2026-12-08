@@ -95,6 +95,12 @@ type Event struct {
 	Detail      string        `json:"detail,omitempty"`
 	Unsupported []Unsupported `json:"unsupported,omitempty"`
 
+	// Environment is the environment of a job that names one, in
+	// job.started, and EnvironmentURL the url the job gives for it, in
+	// job.finished.
+	Environment    string `json:"environment,omitempty"`
+	EnvironmentURL string `json:"environment_url,omitempty"`
+
 	// Step counts the steps of a job from 1.
 	Step   int    `json:"step,omitempty"`
 	StepID string `json:"step_id,omitempty"`

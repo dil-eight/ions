@@ -179,3 +179,31 @@ func TestVersionAndHelp(t *testing.T) {
 		t.Errorf("run --help: %d", code)
 	}
 }
+
+func TestEnvironmentsFile(t *testing.T) {
+	dir := write(t, map[string]string{
+		"ci.yml": `on: push
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - run: echo "${{ vars.HOST }} ${{ vars.COLOR }} ${{ secrets.KEY }}"
+`,
+		"environments.json": `{"production": {"vars": {"HOST": "example.com"}, "secrets": {"KEY": "of-production"}}}`,
+		"wrong.json":        `{"production": {"variables": {}}}`,
+	})
+	code, out, errOut := ions(t, "run", filepath.Join(dir, "ci.yml"), "--dir", dir,
+		"--var", "HOST=localhost", "--var", "COLOR=blue",
+		"--environments-file", filepath.Join(dir, "environments.json"))
+	if code != exitSuccess {
+		t.Fatalf("exit code %d\n%s\n%s", code, out, errOut)
+	}
+	if !strings.Contains(out, "| example.com blue ***") {
+		t.Errorf("the output:\n%s", out)
+	}
+	code, _, errOut = ions(t, "run", filepath.Join(dir, "ci.yml"), "--dir", dir, "--environments-file", filepath.Join(dir, "wrong.json"))
+	if code != exitUsage || !strings.Contains(errOut, "may hold secrets and vars") {
+		t.Errorf("exit code %d: %s", code, errOut)
+	}
+}

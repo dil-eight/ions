@@ -90,7 +90,10 @@ type Job struct {
 	TimeoutMinutes  *Node
 	// Concurrency is the concurrency key of the job, as that of a workflow.
 	Concurrency *Node
-	Steps       []*Step
+	// Environment is the name of the environment of the job, and
+	// EnvironmentURL the url it gives for it; nil for a job that has none.
+	Environment, EnvironmentURL *Node
+	Steps                       []*Step
 	// Uses is the reusable workflow the job calls, or "" for a job with
 	// steps. With and Secrets are what it passes; InheritSecrets is
 	// secrets: inherit.

@@ -688,7 +688,22 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 			}
 		case "concurrency":
 			job.Concurrency = b.concurrency(p.value, scopeJob)
-		case "permissions", "environment":
+		case "environment":
+			// A name, or a mapping with a name and a url. What else GitHub
+			// allows in it is not looked at.
+			if v := resolve(p.value); v.Kind == yaml.MappingNode {
+				for _, q := range b.pairs(v) {
+					switch q.key.Value {
+					case "name":
+						job.Environment = b.node(q.value, scopeJob)
+					case "url":
+						job.EnvironmentURL = b.node(q.value, scopeOutputs)
+					}
+				}
+			} else {
+				job.Environment = b.node(v, scopeJob)
+			}
+		case "permissions":
 			// Read by GitHub, and not acted on by ions.
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)

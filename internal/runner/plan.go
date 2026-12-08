@@ -70,6 +70,9 @@ type instance struct {
 	// cancel-in-progress.
 	group    string
 	replaces bool
+	// environment is the environment the job names, or "", and
+	// environmentURL the url it gives for it.
+	environment, environmentURL string
 
 	soft     context.Context
 	cancel   context.CancelFunc

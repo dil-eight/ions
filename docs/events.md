@@ -58,7 +58,7 @@ A job that calls a reusable workflow (`uses:` on the job) has events of its own,
 
 ### job.started
 
-`job`, `key`, `name`.
+`job`, `key`, `name`, and `environment` for a job that names one: the name as the job gives it.
 
 ### job.finished
 
@@ -72,6 +72,7 @@ Written for every planned job, also one that was not run.
 | `reason`, `detail` | For a job that was not run, as in `job.planned`; also `cancelled` with a detail for a job that was stopped before it started. `concurrency` is for a job that lost its place in a concurrency group before it started, or that is in the group of its own workflow. |
 | `outputs` | The outputs of the job. An output without a value, or one that holds a secret, is left out. |
 | `duration_ms` | For a job that ran. |
+| `environment_url` | The `url` of the `environment` of the job, for a job that ran and gives one. Left out when it cannot be worked out or holds a secret. |
 
 ### step.started
 
