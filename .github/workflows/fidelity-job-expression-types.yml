@@ -166,11 +166,6 @@ jobs:
       - if: always()
         run: echo "=> step timeout zero [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
 
-  runs-on-number:
-    runs-on: ${{ 1 }}
-    steps:
-      - run: echo "=> runs-on number"
-
   runs-on-mapping:
     runs-on:
       labels: ${{ fromJSON('["ubuntu-latest"]') }}
