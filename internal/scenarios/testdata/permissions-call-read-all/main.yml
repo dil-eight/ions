@@ -1,0 +1,10 @@
+name: a called workflow that writes under a caller that reads all
+on: push
+permissions: read-all
+jobs:
+  call:
+    uses: ./.github/workflows/callee.yml
+  other:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok

@@ -58,6 +58,23 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 	if callee.Call == nil {
 		return fail("The workflow %s does not have the trigger workflow_call, so a job cannot call it.", job.Uses)
 	}
+	// What the caller may do is the most a called workflow may ask for.
+	// Without permissions in the caller it is what the repository is set
+	// to on GitHub, which is not known here: nothing is checked then.
+	allowed := job.Permissions
+	if allowed == nil {
+		allowed = r.w.Permissions
+	}
+	if allowed == nil {
+		allowed = r.o.allowed
+	}
+	if msg := asksTooMuch(callee, allowed); msg != "" {
+		name := job.Uses
+		if called != nil && called.sha != "" {
+			name = called.repository + "/" + called.path + "@" + called.sha
+		}
+		return fail("Error calling workflow '%s'. %s", name, msg)
+	}
 
 	ctx := &expr.Context{Named: r.named(in.js, in), Status: r.needsStatus(in.js)}
 	given := expr.NewObject()
@@ -125,6 +142,7 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 	o.Secrets = secrets
 	o.callInputs = inputs
 	o.depth = r.o.depth + 1
+	o.allowed = allowed
 	o.called = called
 	o.artifacts = r.artifacts
 	o.TempDir = filepath.Join(r.temp, "call-"+unsafeInPath.ReplaceAllString(in.key, "_"))
@@ -381,4 +399,38 @@ func callInputs(c *workflow.Call, given *expr.Object, ctx *expr.Context) (*expr.
 		return nil, fmt.Errorf("Invalid input, %s is not defined in the referenced workflow.", strings.Join(unknown, ", "))
 	}
 	return out, nil
+}
+
+// asksTooMuch says, in GitHub's words, where a called workflow asks for
+// more than its caller may do, or gives "".
+func asksTooMuch(callee *workflow.Workflow, allowed *workflow.Permissions) string {
+	if allowed == nil {
+		return ""
+	}
+	rank := map[string]int{"none": 0, "read": 1, "write": 2}
+	check := func(who string, asked *workflow.Permissions) string {
+		if asked == nil {
+			return ""
+		}
+		var wants, may []string
+		for _, scope := range asked.Asked() {
+			if rank[asked.Level(scope)] > rank[allowed.Level(scope)] {
+				wants = append(wants, scope+": "+asked.Level(scope))
+				may = append(may, scope+": "+allowed.Level(scope))
+			}
+		}
+		if len(wants) == 0 {
+			return ""
+		}
+		return fmt.Sprintf("%s is requesting '%s', but is only allowed '%s'.", who, strings.Join(wants, ", "), strings.Join(may, ", "))
+	}
+	if msg := check("The workflow", callee.Permissions); msg != "" {
+		return msg
+	}
+	for _, job := range callee.Jobs {
+		if msg := check(fmt.Sprintf("The nested job '%s'", job.ID), job.Permissions); msg != "" {
+			return msg
+		}
+	}
+	return ""
 }

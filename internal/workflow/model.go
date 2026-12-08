@@ -26,8 +26,57 @@ type Workflow struct {
 	// Concurrency is the concurrency key of the workflow as written: the
 	// name of a group, or a mapping with group and cancel-in-progress.
 	Concurrency *Node
+	// Permissions is the permissions key of the workflow; nil when it has
+	// none.
+	Permissions *Permissions
 	// Jobs are the jobs in file order.
 	Jobs []*Job
+}
+
+// Permissions is a permissions key: what the token of a job may do.
+type Permissions struct {
+	// All is read-all or write-all for a key that is that word, and ""
+	// for a mapping.
+	All string
+	// Scopes are the scopes a mapping names, each read, write or none, and
+	// Names the scopes in the order of the file. A scope that a mapping
+	// does not name is none.
+	Scopes map[string]string
+	Names  []string
+}
+
+// PermissionScopes are the scopes GitHub named for write-all on 2026-12-08,
+// in its order, as far as its message went; the three after pull-requests
+// are from its documentation. A scope in ReadOnlyScopes is read at most.
+var PermissionScopes = []string{"actions", "artifact-metadata", "attestations", "checks", "code-quality", "contents",
+	"deployments", "discussions", "drives", "issues", "models", "copilot-requests", "vulnerability-alerts", "packages",
+	"pages", "pull-requests", "repository-projects", "security-events", "statuses"}
+
+var ReadOnlyScopes = map[string]bool{"models": true, "vulnerability-alerts": true}
+
+// Level gives what the permissions allow for a scope: none, read or write.
+func (p *Permissions) Level(scope string) string {
+	switch {
+	case p.All == "read-all":
+		return "read"
+	case p.All == "write-all" && ReadOnlyScopes[scope]:
+		return "read"
+	case p.All == "write-all":
+		return "write"
+	}
+	if level := p.Scopes[scope]; level != "" {
+		return level
+	}
+	return "none"
+}
+
+// Asked gives the scopes the permissions ask for, in order: those a mapping
+// names, or all that are known for read-all and write-all.
+func (p *Permissions) Asked() []string {
+	if p.All != "" {
+		return PermissionScopes
+	}
+	return p.Names
 }
 
 // Job gives the job with an id, or nil.
@@ -90,6 +139,8 @@ type Job struct {
 	TimeoutMinutes  *Node
 	// Concurrency is the concurrency key of the job, as that of a workflow.
 	Concurrency *Node
+	// Permissions is the permissions key of the job; nil when it has none.
+	Permissions *Permissions
 	// Environment is the name of the environment of the job, and
 	// EnvironmentURL the url it gives for it; nil for a job that has none.
 	Environment, EnvironmentURL *Node

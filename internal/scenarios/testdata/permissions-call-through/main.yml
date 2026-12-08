@@ -1,0 +1,7 @@
+name: a workflow called through another may not ask for more than the first caller has
+on: push
+jobs:
+  call:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/middle.yml

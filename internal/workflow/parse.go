@@ -397,7 +397,7 @@ func (b *builder) workflow(w *Workflow, y *yaml.Node) {
 		case "concurrency":
 			w.Concurrency = b.concurrency(p.value, scopeRunName)
 		case "permissions":
-			// Read by GitHub, not by a run on this machine.
+			w.Permissions = b.permissions(p.value)
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
 		}
@@ -704,7 +704,7 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 				job.Environment = b.node(v, scopeJob)
 			}
 		case "permissions":
-			// Read by GitHub, and not acted on by ions.
+			job.Permissions = b.permissions(p.value)
 		default:
 			b.errorf(p.key, "Unexpected value '%s'", p.key.Value)
 		}
@@ -718,6 +718,46 @@ func (b *builder) job(job *Job, key, y *yaml.Node) {
 	if steps == nil {
 		b.missing(key, "steps")
 	}
+}
+
+// permissions reads a permissions key: read-all, write-all, or a mapping of
+// scopes to read, write or none. The names of the scopes are not checked:
+// GitHub adds to them.
+func (b *builder) permissions(y *yaml.Node) *Permissions {
+	y = resolve(y)
+	p := &Permissions{Scopes: map[string]string{}}
+	switch {
+	case y.Kind == yaml.ScalarNode && y.Tag == "!!null":
+		return nil
+	}
+	switch y.Kind {
+	case yaml.SequenceNode:
+		b.errorf(y, "A sequence was not expected")
+	case yaml.ScalarNode:
+		if y.Value != "read-all" && y.Value != "write-all" {
+			b.errorf(y, "Unexpected value '%s'", y.Value)
+		}
+		p.All = y.Value
+	default:
+		for _, q := range b.pairs(y) {
+			v := resolve(q.value)
+			level := v.Value
+			switch {
+			case v.Kind == yaml.SequenceNode:
+				b.errorf(v, "A sequence was not expected")
+			case v.Kind == yaml.MappingNode:
+				b.errorf(v, "A mapping was not expected")
+			case level != "read" && level != "write" && level != "none",
+				level == "read" && q.key.Value == "id-token":
+				b.errorf(v, "Unexpected value '%s'", level)
+			}
+			if _, seen := p.Scopes[q.key.Value]; !seen {
+				p.Names = append(p.Names, q.key.Value)
+			}
+			p.Scopes[q.key.Value] = level
+		}
+	}
+	return p
 }
 
 // containerKeys are the keys of a container: of a job, or of a service.

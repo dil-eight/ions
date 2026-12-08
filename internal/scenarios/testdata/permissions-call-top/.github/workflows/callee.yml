@@ -1,0 +1,7 @@
+on: workflow_call
+permissions: write-all
+jobs:
+  inner:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok

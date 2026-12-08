@@ -469,3 +469,30 @@ func TestConcurrencyKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestPermissionsKeys(t *testing.T) {
+	for src, want := range map[string]string{
+		"permissions: read-all":  "",
+		"permissions: write-all": "",
+		"permissions: {}":        "",
+		"permissions:\n  contents: read\n  id-token: write\n  checks: none": "",
+		"permissions:\n  a-scope-of-tomorrow: read":                         "",
+		"permissions: everything":                                           "Unexpected value 'everything'",
+		"permissions:\n  contents: admin":                                   "Unexpected value 'admin'",
+		"permissions:\n  id-token: read":                                    "Unexpected value 'read'",
+		"permissions: [contents]":                                           "A sequence was not expected",
+	} {
+		for _, text := range []string{
+			"on: push\n" + src + "\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n",
+			"on: push\njobs:\n  a:\n    " + strings.ReplaceAll(src, "\n", "\n    ") + "\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n",
+		} {
+			_, err := Parse("ci.yml", []byte(text))
+			switch {
+			case want == "" && err != nil:
+				t.Errorf("%q: %v", src, err)
+			case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+				t.Errorf("%q: %v, want %q", src, err, want)
+			}
+		}
+	}
+}
