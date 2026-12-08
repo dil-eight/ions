@@ -10,7 +10,7 @@ jobs:
   fail-fast-text:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: ${{ 'true' }}
+      fail-fast: ${{ false || 'true' }}
       matrix:
         v: [1]
     steps:
@@ -81,7 +81,7 @@ jobs:
 
   job-continue-text:
     runs-on: ubuntu-latest
-    continue-on-error: ${{ 'true' }}
+    continue-on-error: ${{ false || 'true' }}
     steps:
       - run: echo "=> job continue text"
 
@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: s
-        continue-on-error: ${{ 'true' }}
+        continue-on-error: ${{ false || 'true' }}
         run: |
           echo "=> step continue text runs"
           exit 1
@@ -134,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: s
-        timeout-minutes: ${{ '1' }}
+        timeout-minutes: ${{ false || '1' }}
         run: echo "=> step timeout text runs"
       - if: always()
         run: echo "=> step timeout text [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
