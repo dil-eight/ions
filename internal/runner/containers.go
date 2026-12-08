@@ -590,8 +590,21 @@ func (s *stepRun) boxNodeProgram(major int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	boxed := j.cont.toBox(program)
 	if note != "" {
 		in.annotate(s.number, "notice", note)
+		// The program was written a moment ago into a folder the container
+		// has had mounted since it started. Where the folders of this
+		// machine reach a container through a virtual machine, as on macOS,
+		// the container can see the file before all of it is there, and a
+		// program started then crashes. So it is asked for its version until
+		// it answers.
+		for try := 0; try < 20; try++ {
+			if _, err := in.r.dockerCmd(in.soft, nil, "exec", j.cont.job, boxed, "--version"); err == nil || in.soft.Err() != nil {
+				break
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
 	}
-	return j.cont.toBox(program), nil
+	return boxed, nil
 }

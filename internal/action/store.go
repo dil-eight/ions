@@ -334,6 +334,14 @@ func untarFrom(r io.Reader, dir string, strip bool) error {
 				f.Close()
 				return err
 			}
+			if mode == 0o755 {
+				// A program may be run at once, and from a container that
+				// has the folder mounted: it must be whole there too.
+				if err := f.Sync(); err != nil {
+					f.Close()
+					return err
+				}
+			}
 			if err := f.Close(); err != nil {
 				return err
 			}
