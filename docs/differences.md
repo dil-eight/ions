@@ -16,6 +16,8 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-container-options.yml`, `fidelity-container-credentials.yml`, `fidelity-services-network.yml`: the `options`, `volumes` and `credentials` of a container, and services that reach one another; the test skips them where there are no Linux containers, and the one job of the credentials that needs GitHub's own token runs only on GitHub;
 - [`fidelity-composite-pre.yml`](../.github/workflows/fidelity-composite-pre.yml): the `pre` of an action that a composite action from another repository uses;
 - `fidelity-matrix-insert.yml`, `fidelity-matrix-key.yml`, `fidelity-input-defaults.yml` (with `fidelity-called-defaults.yml`), `fidelity-call-secrets.yml` and `fidelity-call-undeclared-secret.yml` (with `fidelity-called-secrets.yml`), `fidelity-docker-args.yml` and `fidelity-action-context.yml`: the matrix directives, the defaults of inputs, the secrets a called workflow gets, the arguments of a Docker action, and what an action knows about itself;
+- `fidelity-job-expressions.yml` and `fidelity-job-expression-types.yml`: expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`, and what happens when one gives a value of another type than the key takes;
+- `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -65,6 +67,17 @@ Jobs:
 - a job that runs past its `timeout-minutes` is cancelled: the running step is cancelled, steps with `always()` and `cancelled()` run, `needs.<id>.result` is `cancelled`;
 - job outputs, and an output without a value being absent from `needs.<id>.outputs`.
 
+Expressions in the keys of a job and of a step (`fidelity-job-expressions.yml`, `fidelity-job-expression-types.yml`):
+
+- `runs-on` from an input, from `fromJSON`, in a list, from the matrix and from `format`, and as a mapping with `labels`;
+- `strategy` from the outputs of another job: `matrix`, `fail-fast` and `max-parallel`;
+- `fail-fast` and a job's `continue-on-error` take a boolean, `max-parallel` and a job's `timeout-minutes` a number. With another type, also `null`, GitHub does not make the job: the run fails and the job is not in it. A number input of `workflow_dispatch` is text, so `timeout-minutes: ${{ inputs.minutes }}` is such a job. Text that is a literal alone, as `${{ 'true' }}`, makes the whole file invalid;
+- `max-parallel`: a part of a job is dropped (`1.5` is 1), `0` is as if it were not set, and a number above the number of jobs stays what it is in `strategy.max-parallel`;
+- `timeout-minutes: 0` on a job does not stop it;
+- a step's `continue-on-error` lets it fail only when it is the boolean `true`: with `1`, `'true'` or `null` the step fails as without it;
+- a step's `timeout-minutes` as a number from `fromJSON`, and as text, a boolean, `null` or `0`, which do not fail the step;
+- `timeout-minutes` and `continue-on-error` of a job from its matrix.
+
 Actions:
 
 - a composite action: inputs with their defaults, outputs read from its steps, `GITHUB_ENV` and `GITHUB_OUTPUT` between its steps, `github.action_path`, an `if` on its steps, a failing step and the steps after it with `always()` and `failure()`; with `continue-on-error` on the step that uses it;
@@ -82,7 +95,10 @@ Reusable workflows:
 
 - the jobs of the called workflow are named `caller / job`, and the job that calls is not a job of its own on GitHub;
 - `inputs` with their types and defaults, `workflow_call` outputs read from `jobs.<id>.outputs`, `needs.<caller>.result` and `.outputs` in the jobs behind it, a failed job of the called workflow failing the caller and skipping the jobs behind it, `if: always()` jobs after it;
-- `github.event_name` and `github.workflow` are those of the caller.
+- `github.event_name`, `github.workflow`, `github.workflow_ref` and `GITHUB_WORKFLOW_REF` are those of the caller;
+- `job.workflow_ref`, `job.workflow_repository`, `job.workflow_file_path` and `job.workflow_sha` are those of the called workflow, and a job knows them before its first step, so the name of a step can hold them;
+- a matrix on the job that calls: the jobs are named `caller (value) / job`;
+- a workflow named with its repository (`owner/repo/.github/workflows/file.yml@ref`).
 
 Artifacts and caches (ions does these itself, see below):
 
@@ -133,7 +149,7 @@ Actions:
 ## Known differences
 
 - **Not supported means not run.** A job for another machine than this one, and a job that needs Docker (a container action, a `docker://` step, `container:` or `services:`) on a machine that has none, is `not_supported` with the reason. The jobs behind it are not run either, and the run concludes `incomplete`, never `success`.
-- **Containers.** `container:` and `services:` run through the `docker` command, with Linux containers. Steps in the container of a job run as `docker exec`; when a step is cancelled or times out, ions stops the `docker exec`, and what it started in the container goes on until the container is removed at the end of the job. JavaScript actions in the container run with the glibc build of Node from nodejs.org, so an image based on musl, such as Alpine, cannot run them. The `options` of a container are given to `docker create` as they are, so what Docker does not know is an error of Docker. A service has five minutes to become healthy. `github.workspace` is the path on this machine, as it is on GitHub's, but the path on GitHub is `/home/runner/work/...`.
+- **Containers.** `container:` and `services:` run through the `docker` command, with Linux containers. Steps in the container of a job run as `docker exec`; when a step is cancelled or times out, ions stops the `docker exec`, and what it started in the container goes on until the container is removed at the end of the job. JavaScript actions in the container run with the glibc build of Node from nodejs.org. An image that says it is Alpine (`ID=alpine` in `/etc/*release`, which is how GitHub's runner tells) gets a Node for musl: on x64 the build GitHub's runner has, from the releases of `actions/alpine_nodejs`, and on other architectures, where GitHub does not run such actions at all, the musl build of the Node.js project from unofficial-builds.nodejs.org, which needs `libstdc++` in the image. Another image with musl is not recognised. The `options` of a container are given to `docker create` as they are, so what Docker does not know is an error of Docker. A service has five minutes to become healthy. `github.workspace` is the path on this machine, as it is on GitHub's, but the path on GitHub is `/home/runner/work/...`.
 - **This machine is the runner.** A job runs when its `runs-on` fits the machine: `self-hosted`, the operating system and architecture, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels` adds labels. What is installed on a GitHub-hosted runner is not installed for you.
 - **The workspace of a job.** As on GitHub a job starts in an empty folder of its own, which a checkout step fills. `--in-place` makes the steps run in your folder itself, and then a checkout does nothing.
 - **`actions/checkout` of the repository of the run** is done by ions: the folder gets a clone of the commit that is checked out, with the changes that are not committed over it, and not the files git ignores. It does not ask GitHub, so `fetch-depth`, `ref` of another commit, `token`, `submodules`, `lfs` and `sparse-checkout` have no effect, and what the repository has on GitHub and not here is not there. A step that asks for another repository or another `path` runs the real action, which needs a token.
@@ -141,7 +157,8 @@ Actions:
 - **Node.** A JavaScript action runs with the `node` on `PATH` when its major version is that of the action or newer; GitHub always runs the version the action names. When there is none, the official build is downloaded into the cache. `--node` names a binary.
 - **Docker.** Container actions and `docker://` steps run through the `docker` command, with Linux containers. The mounts, `HOME` and the environment are those GitHub uses; the network, the user and what else `docker run` is given on GitHub are not. A job that asks for `macos` or `windows` labels fails a container step, as on GitHub, whatever this machine can do.
 - **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
-- **Reusable workflows.** `github.workflow_ref` and `job.workflow_ref` in a called workflow are those of the caller, and `permissions` are not acted on. `ions plan` shows the job that calls and not the jobs of the workflow it calls.
+- **Reusable workflows.** `permissions` are not acted on. For a workflow named with its repository, `job.workflow_ref` ends with `refs/tags/` and the ref when it looks like a version (`v4`, `1.2.3`) and with `refs/heads/` otherwise: ions does not ask GitHub which it is. `ions plan` shows the jobs of a called workflow after the job that calls it, and has to read that workflow for it, from GitHub when it is of another repository.
+- **A job that cannot be worked out.** When the matrix of a job is wrong, or a key of it gives a value of the wrong type, GitHub fails the run and has no such job in it. ions reports the job, as planned and finished with `failure` and the reason `invalid`, with what GitHub says of it as the detail.
 - **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given. That has not been recorded on GitHub.
 - **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub.
 - **Step numbers.** The steps that `pre`, `post` and `Pull` make are numbered after the steps of the job; GitHub numbers them in the order they run. Events come in the order they run.
@@ -158,19 +175,17 @@ Actions:
 ## Not checked yet
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
-- Custom shells with a program other than `python` (`shell: "...{0}"`).
-- `max-parallel` above 1. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
+- How many jobs of a matrix run at once with `max-parallel` above 1: the value in the `strategy` context is compared, the timing is not. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
 - Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
 - Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
-- Expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`.
 - Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
-- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow from another repository, a Docker action from another repository (and its `Build` step, if GitHub shows one), and a matrix on a job that calls a workflow.
+- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one), and a Docker action from another repository (and its `Build` step, if GitHub shows one).
 
 ## Self-checking scenarios
 
-`internal/scenarios` holds workflows that test themselves: each folder of `testdata` is a small repository, `main.yml` is the workflow, and a step that finds something different from what GitHub does exits with an error. `TestScenarios` runs each with ions and expects success, or, where the table in `table_test.go` says `fails`, a failure. They cover what the recordings of `internal/fidelity` do not: shells, `defaults`, the env and path files, `if` and the status functions, `needs`, outputs, matrices (`include`, `exclude`, `insert`, expressions), local composite, JavaScript and Docker actions (`pre`, `post`, state, inputs and outputs, nesting), actions and workflows from other repositories, reusable workflows (inputs, secrets, outputs, the other notations of `on`), `workflow_dispatch` and `workflow_call` as the event, a container for a job, its `options`, volumes and user, and services.
+`internal/scenarios` holds workflows that test themselves: each folder of `testdata` is a small repository, `main.yml` is the workflow, and a step that finds something different from what GitHub does exits with an error. `TestScenarios` runs each with ions and expects success, or, where the table in `table_test.go` says `fails`, a failure. They cover what the recordings of `internal/fidelity` do not: shells, `defaults`, the env and path files, `if` and the status functions, `needs`, outputs, matrices (`include`, `exclude`, `insert`, expressions), local composite, JavaScript and Docker actions (`pre`, `post`, state, inputs and outputs, nesting), actions and workflows from other repositories, reusable workflows (inputs, secrets, outputs, the other notations of `on`), `workflow_dispatch` and `workflow_call` as the event, custom shells (`shell: perl {0}`), a container for a job, its `options`, volumes and user, an Alpine container with a JavaScript action, and services.
 
 A scenario that needs Docker, a network or a tool (`python`, `pwsh`) is skipped on a machine that has none; CI shows what ran on each system.
 

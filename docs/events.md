@@ -22,7 +22,7 @@ summary            the whole run again, in one object
 
 A job that waits for other jobs is planned when they have finished, because its condition and its matrix may read their results. So `job.planned` events also come in the middle of a run. Jobs run one at a time unless `--parallel` is given; then events of different jobs mix, and `key` tells them apart.
 
-`ions plan` writes `run.started` and the `job.planned` events, and runs nothing. A job whose condition or matrix reads the results of other jobs cannot be worked out ahead of a run; a plan reports it as skipped with the reason `deferred`.
+`ions plan` writes `run.started` and the `job.planned` events, and runs nothing. The jobs of a workflow that a job calls are planned too, and come after the job that calls them. A job whose condition or matrix reads the results of other jobs cannot be worked out ahead of a run; a plan reports it as skipped with the reason `deferred`.
 
 ## Jobs, keys and names
 
