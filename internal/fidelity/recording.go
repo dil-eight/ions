@@ -18,7 +18,10 @@ type Recording struct {
 	Run        string `json:"run"`
 	Recorded   string `json:"recorded"`
 	Conclusion string `json:"conclusion"`
-	Jobs       []Job  `json:"jobs"`
+	// Annotations says that the annotations of the jobs were read too. The
+	// recordings made before they were do not have them.
+	Annotations bool  `json:"annotations,omitempty"`
+	Jobs        []Job `json:"jobs"`
 }
 
 // Job is one job of a recorded run, by the name GitHub shows for it.
@@ -28,6 +31,23 @@ type Job struct {
 	Steps      []Step `json:"steps,omitempty"`
 	// Lines are the lines of output that start with Marker, without it.
 	Lines []string `json:"lines,omitempty"`
+	// Annotations are the errors, warnings and notices GitHub keeps for the
+	// job.
+	Annotations []Annotation `json:"annotations,omitempty"`
+}
+
+// Annotation is an error, a warning or a notice of a job. The place is kept
+// only when a step gave one: for what the runner says itself GitHub makes up
+// a place in the folder .github.
+type Annotation struct {
+	Level       string `json:"level"`
+	Title       string `json:"title,omitempty"`
+	Message     string `json:"message"`
+	File        string `json:"file,omitempty"`
+	StartLine   int    `json:"start_line,omitempty"`
+	EndLine     int    `json:"end_line,omitempty"`
+	StartColumn int    `json:"start_column,omitempty"`
+	EndColumn   int    `json:"end_column,omitempty"`
 }
 
 // Step is one step of a recorded job. The steps GitHub adds around the ones

@@ -115,8 +115,45 @@ func record(repo, ref, workflow, id, outDir string) error {
 				}
 			}
 		}
+		// The id of a job is the id of its check run, which has the
+		// annotations.
+		list, err := gh("api", "--paginate", fmt.Sprintf("repos/%s/check-runs/%d/annotations?per_page=100", repo, job.DatabaseID))
+		if err != nil {
+			return fmt.Errorf("the annotations of the job %s: %v", job.Name, err)
+		}
+		var annotations []struct {
+			Path        string
+			StartLine   int    `json:"start_line"`
+			EndLine     int    `json:"end_line"`
+			StartColumn *int   `json:"start_column"`
+			EndColumn   *int   `json:"end_column"`
+			Level       string `json:"annotation_level"`
+			Title       string
+			Message     string
+		}
+		if err := json.Unmarshal([]byte(list), &annotations); err != nil {
+			return fmt.Errorf("the annotations of the job %s: %v", job.Name, err)
+		}
+		for _, a := range annotations {
+			level := a.Level
+			if level == "failure" {
+				level = "error"
+			}
+			out := fidelity.Annotation{Level: level, Title: a.Title, Message: a.Message}
+			if a.Path != ".github" {
+				out.File, out.StartLine, out.EndLine = a.Path, a.StartLine, a.EndLine
+				if a.StartColumn != nil {
+					out.StartColumn = *a.StartColumn
+				}
+				if a.EndColumn != nil {
+					out.EndColumn = *a.EndColumn
+				}
+			}
+			j.Annotations = append(j.Annotations, out)
+		}
 		rec.Jobs = append(rec.Jobs, j)
 	}
+	rec.Annotations = true
 	sort.SliceStable(rec.Jobs, func(a, b int) bool { return rec.Jobs[a].Name < rec.Jobs[b].Name })
 
 	data, err := json.MarshalIndent(rec, "", "  ")

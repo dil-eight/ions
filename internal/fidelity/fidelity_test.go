@@ -165,6 +165,19 @@ func compare(t *testing.T, rec Recording) {
 				jobs[e.Key].Conclusion = e.Conclusion
 			case event.StepFinished:
 				jobs[e.Key].Steps = append(jobs[e.Key].Steps, Step{Name: e.Name, Conclusion: e.Conclusion})
+			case event.Annotation:
+				if j := jobs[e.Key]; j != nil {
+					a := Annotation{Level: e.Level, Title: e.Title, Message: e.Message, File: e.File,
+						StartLine: e.StartLine, EndLine: e.EndLine, StartColumn: e.StartCol, EndColumn: e.EndCol}
+					if a.File != "" && a.StartLine != 0 && a.EndLine == 0 {
+						a.EndLine = a.StartLine
+					}
+					if a.StartLine != a.EndLine {
+						// GitHub keeps columns only for a place in one line.
+						a.StartColumn, a.EndColumn = 0, 0
+					}
+					j.Annotations = append(j.Annotations, a)
+				}
 			case event.Log:
 				if strings.HasPrefix(e.Line, Marker) && !e.Debug && e.Group == "" {
 					jobs[e.Key].Lines = append(jobs[e.Key].Lines, strings.TrimPrefix(e.Line, Marker))
@@ -225,6 +238,23 @@ func compare(t *testing.T, rec Recording) {
 		}
 		if steps(mine.Steps) != steps(theirs.Steps) {
 			t.Errorf("%s: the steps:\n    %s\n  on GitHub:\n    %s", mine.Name, steps(mine.Steps), steps(theirs.Steps))
+		}
+		if rec.Annotations {
+			texts := func(list []Annotation) string {
+				var out []string
+				for _, a := range list {
+					// What GitHub says about its own runners is not ions' to say.
+					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") {
+						continue
+					}
+					out = append(out, fmt.Sprintf("%s [%s] %q %s:%d-%d:%d-%d", a.Level, a.Title, a.Message, a.File, a.StartLine, a.EndLine, a.StartColumn, a.EndColumn))
+				}
+				sort.Strings(out)
+				return strings.Join(out, "\n    ")
+			}
+			if texts(mine.Annotations) != texts(theirs.Annotations) {
+				t.Errorf("%s: the annotations:\n    %s\n  on GitHub:\n    %s", mine.Name, texts(mine.Annotations), texts(theirs.Annotations))
+			}
 		}
 		for n := 0; n < len(mine.Lines) || n < len(theirs.Lines); n++ {
 			a, b := "(no line)", "(no line)"

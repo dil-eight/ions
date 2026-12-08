@@ -615,6 +615,10 @@ func (s *stepRun) output(line string) {
 		if cmd.Name == "error" {
 			s.errored = true
 		}
+		if cmd.Message == "" {
+			// GitHub keeps no annotation without a message.
+			break
+		}
 		r.emit(event.Event{Kind: event.Annotation, Job: in.js.job.ID, Key: in.key, Step: s.number,
 			Level: cmd.Name, Message: r.mask(cmd.Message), Title: r.mask(cmd.Props["title"]), File: cmd.Props["file"],
 			StartLine: number("line"), EndLine: number("endLine"), StartCol: number("col"), EndCol: number("endColumn")})

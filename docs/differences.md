@@ -18,9 +18,10 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-matrix-insert.yml`, `fidelity-matrix-key.yml`, `fidelity-input-defaults.yml` (with `fidelity-called-defaults.yml`), `fidelity-call-secrets.yml` and `fidelity-call-undeclared-secret.yml` (with `fidelity-called-secrets.yml`), `fidelity-docker-args.yml` and `fidelity-action-context.yml`: the matrix directives, the defaults of inputs, the secrets a called workflow gets, the arguments of a Docker action, and what an action knows about itself;
 - `fidelity-job-expressions.yml` and `fidelity-job-expression-types.yml`: expressions in `runs-on`, `strategy`, `timeout-minutes` and `continue-on-error`, and what happens when one gives a value of another type than the key takes;
 - `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
+- [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
-`go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, and the lines of output that start with `=> `. The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
+`go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, the lines of output that start with `=> `, and the annotations of every job (the recordings made before 2026-12-08 do not have those). The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
 
 Every recording says which run it is of. A recording is a fact about GitHub on the day it was made. Record again to see whether GitHub has changed.
 
@@ -90,6 +91,11 @@ Actions:
 - a Docker action built from a Dockerfile: `args` and `env` of the action with expressions, the step's `env`, `post-entrypoint`, state, outputs, the workspace under `/github/workspace`, and `HOME`;
 - a `docker://` step: the step `Pull <image>` once for each image and the step `Run <image>`, `entrypoint`, `args` split as GitHub's runner splits a command line (double quotes group, a single quote is a character), and `INPUT_ARGS`;
 - the name of a step: a name that reads only what the job knows from the start is worked out then, when `github.action` and `github.job` are empty and `job.status` has no value; a name that reads `env`, `steps` or `runner` is worked out as the step starts, and has them.
+
+Annotations (`fidelity-annotations.yml`):
+
+- `::error::`, `::warning::` and `::notice::`, also written in capitals: the level, the message with its escapes (`%0A`, `%25`), the `title` with its escapes (`%2C`), `file`, `line` and `endLine`; a `line` that is not a number leaves the file without a line; a command without a message is no annotation;
+- what the runner says itself: `Process completed with exit code N.` for a script that fails, also with `continue-on-error`, and `Unexpected input(s) ...` for an input an action does not declare.
 
 Reusable workflows:
 
@@ -179,7 +185,7 @@ Actions:
 - Cancelling a run from outside while it runs, compared with cancelling one on GitHub.
 - Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
-- Annotations (`::error::`, `::warning::`, `::notice::`) and `GITHUB_STEP_SUMMARY` against what GitHub stores.
+- `GITHUB_STEP_SUMMARY` against what GitHub stores, and the columns of an annotation (`col`, `endColumn`): GitHub keeps them only for a place within one line, and no such annotation is recorded. GitHub also warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one), and a Docker action from another repository (and its `Build` step, if GitHub shows one).
 
