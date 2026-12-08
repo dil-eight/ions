@@ -1,0 +1,286 @@
+{
+  "workflow": "fidelity-job-expressions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47962923788",
+  "recorded": "2026-12-08",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "after-continue-job",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after continue job failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after continue job failure"
+      ]
+    },
+    {
+      "name": "after-continue-job-input",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after continue job input success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after continue job input success"
+      ]
+    },
+    {
+      "name": "continue-job (false)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e continue job false\"",
+          "conclusion": "failure"
+        }
+      ],
+      "lines": [
+        "continue job false"
+      ]
+    },
+    {
+      "name": "continue-job (true)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e continue job true\"",
+          "conclusion": "failure"
+        }
+      ],
+      "lines": [
+        "continue job true"
+      ]
+    },
+    {
+      "name": "continue-job-input",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run exit 1",
+          "conclusion": "failure"
+        }
+      ]
+    },
+    {
+      "name": "continue-step",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run exit 1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e continue step failure success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 1",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e continue step hard failure failure failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "continue step failure success",
+        "continue step hard failure failure failure"
+      ]
+    },
+    {
+      "name": "continue-step-from-step",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"soft=true\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e continue from a step failure success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "continue from a step failure success"
+      ]
+    },
+    {
+      "name": "runs-on-format",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on format Linux\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on format Linux"
+      ]
+    },
+    {
+      "name": "runs-on-in-list",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on in a list Linux\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on in a list Linux"
+      ]
+    },
+    {
+      "name": "runs-on-input",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on input Linux\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on input Linux"
+      ]
+    },
+    {
+      "name": "runs-on-list",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on list Linux\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on list Linux"
+      ]
+    },
+    {
+      "name": "runs-on-matrix (ubuntu-latest, 1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on matrix ubuntu-latest 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on matrix ubuntu-latest 1"
+      ]
+    },
+    {
+      "name": "runs-on-matrix (ubuntu-latest, 2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on matrix ubuntu-latest 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on matrix ubuntu-latest 2"
+      ]
+    },
+    {
+      "name": "seed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo 'matrix={\"v\":[\"a\",\"b\",\"c\"]}' \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "strategy-from-needs (a)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e strategy a fail-fast=false max-parallel=2 total=3 index=0\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 1",
+          "conclusion": "failure"
+        }
+      ],
+      "lines": [
+        "strategy a fail-fast=false max-parallel=2 total=3 index=0"
+      ]
+    },
+    {
+      "name": "strategy-from-needs (b)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e strategy b fail-fast=false max-parallel=2 total=3 index=1\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 1",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "strategy b fail-fast=false max-parallel=2 total=3 index=1"
+      ]
+    },
+    {
+      "name": "strategy-from-needs (c)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e strategy c fail-fast=false max-parallel=2 total=3 index=2\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 1",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "strategy c fail-fast=false max-parallel=2 total=3 index=2"
+      ]
+    },
+    {
+      "name": "timeout-matrix (5)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e timeout matrix 5\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "timeout matrix 5"
+      ]
+    },
+    {
+      "name": "timeout-step",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run sleep 100",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e timeout step failure failure failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "timeout step failure failure failure"
+      ]
+    }
+  ]
+}

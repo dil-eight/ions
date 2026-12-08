@@ -1,0 +1,178 @@
+# What GitHub does when an expression in strategy, timeout-minutes,
+# continue-on-error or runs-on gives a value of another type than the key
+# takes. Recorded on GitHub and compared with ions, see docs/differences.md.
+# Jobs that GitHub cannot work out are not in the run at all.
+name: Fidelity job expression types
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  fail-fast-text:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: ${{ 'true' }}
+      matrix:
+        v: [1]
+    steps:
+      - run: echo "=> fail-fast text ${{ strategy.fail-fast }}"
+
+  fail-fast-number:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: ${{ 1 }}
+      matrix:
+        v: [1]
+    steps:
+      - run: echo "=> fail-fast number ${{ strategy.fail-fast }}"
+
+  max-parallel-boolean:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: ${{ true }}
+      matrix:
+        v: [1]
+    steps:
+      - run: echo "=> max-parallel boolean ${{ strategy.max-parallel }}"
+
+  max-parallel-fraction:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: ${{ 1.5 }}
+      matrix:
+        v: [1, 2]
+    steps:
+      - run: echo "=> max-parallel fraction ${{ strategy.max-parallel }}"
+
+  max-parallel-zero:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: ${{ 0 }}
+      matrix:
+        v: [1, 2]
+    steps:
+      - run: echo "=> max-parallel zero ${{ strategy.max-parallel }}"
+
+  max-parallel-large:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: ${{ 5 }}
+      matrix:
+        v: [1, 2]
+    steps:
+      - run: echo "=> max-parallel large ${{ strategy.max-parallel }}"
+
+  job-timeout-null:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ null }}
+    steps:
+      - run: echo "=> job timeout null"
+
+  job-timeout-boolean:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ true }}
+    steps:
+      - run: echo "=> job timeout boolean"
+
+  job-timeout-zero:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ 0 }}
+    steps:
+      - run: echo "=> job timeout zero"
+
+  job-continue-text:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ 'true' }}
+    steps:
+      - run: echo "=> job continue text"
+
+  job-continue-number:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ 1 }}
+    steps:
+      - run: echo "=> job continue number"
+
+  job-continue-null:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ null }}
+    steps:
+      - run: echo "=> job continue null"
+
+  step-continue-text:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        continue-on-error: ${{ 'true' }}
+        run: |
+          echo "=> step continue text runs"
+          exit 1
+      - if: always()
+        run: echo "=> step continue text [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-continue-number:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        continue-on-error: ${{ 1 }}
+        run: |
+          echo "=> step continue number runs"
+          exit 1
+      - if: always()
+        run: echo "=> step continue number [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-continue-null:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        continue-on-error: ${{ null }}
+        run: |
+          echo "=> step continue null runs"
+          exit 1
+      - if: always()
+        run: echo "=> step continue null [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-timeout-text:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        timeout-minutes: ${{ '1' }}
+        run: echo "=> step timeout text runs"
+      - if: always()
+        run: echo "=> step timeout text [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-timeout-null:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        timeout-minutes: ${{ null }}
+        run: echo "=> step timeout null runs"
+      - if: always()
+        run: echo "=> step timeout null [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-timeout-boolean:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        timeout-minutes: ${{ true }}
+        run: echo "=> step timeout boolean runs"
+      - if: always()
+        run: echo "=> step timeout boolean [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  step-timeout-zero:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        timeout-minutes: ${{ 0 }}
+        run: echo "=> step timeout zero runs"
+      - if: always()
+        run: echo "=> step timeout zero [${{ steps.s.outcome }}] [${{ steps.s.conclusion }}] ${{ job.status }}"
+
+  runs-on-number:
+    runs-on: ${{ 1 }}
+    steps:
+      - run: echo "=> runs-on number"
+
+  runs-on-mapping:
+    runs-on:
+      labels: ${{ fromJSON('["ubuntu-latest"]') }}
+    steps:
+      - run: echo "=> runs-on mapping ${{ runner.os }}"
