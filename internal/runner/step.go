@@ -530,11 +530,13 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 	if err != nil {
 		return fail("%v", err)
 	}
-	// The step is stopped when the job is, unless it started after that:
-	// then it is one that runs because the job was stopped.
+	// The step is stopped when the job is, unless its condition held with
+	// the job already stopped: then it is one that runs because of that.
+	// A job that is stopped between the condition and this point stops the
+	// step at once.
 	ctx, cancel := context.WithCancel(r.hard)
 	defer cancel()
-	if in.soft.Err() == nil {
+	if s.ctx.Status != expr.StatusCancelled {
 		stop := context.AfterFunc(in.soft, cancel)
 		defer stop()
 	}
