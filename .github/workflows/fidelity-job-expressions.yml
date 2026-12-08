@@ -1,0 +1,163 @@
+# Expressions in the keys that decide how a job and a step run: runs-on,
+# strategy, timeout-minutes and continue-on-error. Recorded on GitHub and
+# compared with ions, see docs/differences.md. Two jobs run past their time
+# limit on purpose, so a run takes a little over a minute.
+name: Fidelity job expressions
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        default: ubuntu-latest
+      minutes:
+        type: number
+        default: 1
+      soft:
+        type: boolean
+        default: true
+permissions: {}
+jobs:
+  runs-on-input:
+    runs-on: ${{ inputs.os }}
+    steps:
+      - run: echo "=> runs-on input ${{ runner.os }}"
+
+  runs-on-list:
+    runs-on: ${{ fromJSON('["ubuntu-latest"]') }}
+    steps:
+      - run: echo "=> runs-on list ${{ runner.os }}"
+
+  runs-on-in-list:
+    runs-on: ["${{ inputs.os }}"]
+    steps:
+      - run: echo "=> runs-on in a list ${{ runner.os }}"
+
+  runs-on-matrix:
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        v: [1, 2]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: echo "=> runs-on matrix ${{ matrix.os }} ${{ matrix.v }}"
+
+  runs-on-format:
+    runs-on: ${{ format('{0}-{1}', 'ubuntu', 'latest') }}
+    steps:
+      - run: echo "=> runs-on format ${{ runner.os }}"
+
+  seed:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.s.outputs.matrix }}
+      fast: ${{ steps.s.outputs.fast }}
+      parallel: ${{ steps.s.outputs.parallel }}
+    steps:
+      - id: s
+        run: |
+          echo 'matrix={"v":["a","b","c"]}' >> "$GITHUB_OUTPUT"
+          echo 'fast=no' >> "$GITHUB_OUTPUT"
+          echo 'parallel=2' >> "$GITHUB_OUTPUT"
+
+  strategy-from-needs:
+    needs: seed
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: ${{ needs.seed.outputs.fast == 'yes' }}
+      max-parallel: ${{ fromJSON(needs.seed.outputs.parallel) }}
+      matrix: ${{ fromJSON(needs.seed.outputs.matrix) }}
+    steps:
+      - run: echo "=> strategy ${{ matrix.v }} fail-fast=${{ strategy.fail-fast }} max-parallel=${{ strategy.max-parallel }} total=${{ strategy.job-total }} index=${{ strategy.job-index }}"
+      - if: matrix.v == 'a'
+        run: exit 1
+
+  strategy-from-inputs:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: ${{ !inputs.soft }}
+      max-parallel: ${{ inputs.minutes }}
+      matrix:
+        v: "${{ fromJSON('[1, 2]') }}"
+    steps:
+      - run: echo "=> strategy inputs ${{ matrix.v }} fail-fast=${{ strategy.fail-fast }} max-parallel=${{ strategy.max-parallel }}"
+
+  timeout-job:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.minutes }}
+    steps:
+      - run: |
+          echo "=> timeout job starts"
+          sleep 100
+      - if: always()
+        run: echo "=> timeout job after ${{ job.status }}"
+
+  timeout-step:
+    runs-on: ubuntu-latest
+    steps:
+      - id: slow
+        timeout-minutes: ${{ fromJSON('1') }}
+        run: sleep 100
+      - if: always()
+        run: echo "=> timeout step ${{ steps.slow.outcome }} ${{ steps.slow.conclusion }} ${{ job.status }}"
+
+  timeout-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        limit: [5]
+    timeout-minutes: ${{ matrix.limit }}
+    steps:
+      - run: echo "=> timeout matrix ${{ matrix.limit }}"
+
+  continue-step:
+    runs-on: ubuntu-latest
+    steps:
+      - id: soft
+        continue-on-error: ${{ inputs.soft }}
+        run: exit 1
+      - run: echo "=> continue step ${{ steps.soft.outcome }} ${{ steps.soft.conclusion }}"
+      - id: hard
+        continue-on-error: ${{ !inputs.soft }}
+        run: exit 1
+      - if: always()
+        run: echo "=> continue step hard ${{ steps.hard.outcome }} ${{ steps.hard.conclusion }} ${{ job.status }}"
+
+  continue-step-from-step:
+    runs-on: ubuntu-latest
+    steps:
+      - id: say
+        run: echo "soft=true" >> "$GITHUB_OUTPUT"
+      - id: soft
+        continue-on-error: ${{ steps.say.outputs.soft == 'true' }}
+        run: exit 1
+      - run: echo "=> continue from a step ${{ steps.soft.outcome }} ${{ steps.soft.conclusion }}"
+
+  continue-job:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.soft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        soft: [true, false]
+    steps:
+      - run: |
+          echo "=> continue job ${{ matrix.soft }}"
+          exit 1
+
+  after-continue-job:
+    needs: continue-job
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after continue job ${{ needs.continue-job.result }}"
+
+  continue-job-input:
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ inputs.soft }}
+    steps:
+      - run: exit 1
+
+  after-continue-job-input:
+    needs: continue-job-input
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after continue job input ${{ needs.continue-job-input.result }}"
