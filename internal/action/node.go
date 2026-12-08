@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -47,11 +48,23 @@ func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err 
 // NodeForLinux gives a build of Node for Linux on an architecture, to run
 // JavaScript actions inside a container: the one kept from an earlier
 // download, or a download. The program is a path on this machine, below the
-// folder NodeFolder gives.
-func (s *Store) NodeForLinux(ctx context.Context, major int, goarch string) (path, note string, err error) {
+// folder NodeFolder gives. With musl it is a build for an image whose C
+// library is musl, such as Alpine, which the builds of nodejs.org do not
+// run on.
+func (s *Store) NodeForLinux(ctx context.Context, major int, goarch string, musl bool) (path, note string, err error) {
 	l := s.lock("node")
 	l.Lock()
 	defer l.Unlock()
+	if musl && goarch == "amd64" {
+		// The build GitHub's runner has; it has one for x64 only.
+		path, note, err, found := s.alpineBuild(ctx, major)
+		if found {
+			return path, note, err
+		}
+	}
+	if musl {
+		return s.muslBuild(ctx, major, goarch)
+	}
 	return s.build(ctx, major, "linux", goarch)
 }
 
@@ -93,7 +106,149 @@ func (s *Store) build(ctx context.Context, major int, goos, goarch string) (path
 	if file == "" {
 		return "", "", fmt.Errorf("nodejs.org has no build of Node %d for %s.", major, osName+"/"+arch)
 	}
-	data, err := s.get(ctx, fmt.Sprintf("%s/%s/%s", base, version, file))
+	return s.install(ctx, fmt.Sprintf("%s/%s/%s", base, version, file), sum, version, suffix, ext, goos, "nodejs.org", false)
+}
+
+// alpineBuild finds or downloads the build of Node for Alpine on x64 that
+// GitHub's runner has: it is linked so that it needs nothing of the image,
+// and is published as releases of actions/alpine_nodejs, each with the
+// checksum of its file. found is false when there is no such build of the
+// major version.
+func (s *Store) alpineBuild(ctx context.Context, major int) (path, note string, err error, found bool) {
+	const suffix = "-alpine-x64"
+	root := filepath.Join(s.Dir, "node")
+	if best := latestBuild(root, major, suffix, "linux"); best != "" {
+		return nodeProgram(filepath.Join(root, best), "linux"), "", nil, true
+	}
+	if s.Offline {
+		return "", "", fmt.Errorf("Node %d for Alpine is needed, and ions is offline.", major), true
+	}
+	repo := s.AlpineNodeRepo
+	if repo == "" {
+		repo = "actions/alpine_nodejs"
+	}
+	version, link, sum := "", "", ""
+	for page := 1; page <= 10; page++ {
+		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases?per_page=100&page=%d", s.api(), repo, page), nil)
+		if err != nil {
+			return "", "", err, true
+		}
+		req.Header.Set("User-Agent", "ions")
+		req.Header.Set("Accept", "application/vnd.github+json")
+		if s.Token != "" {
+			req.Header.Set("Authorization", "Bearer "+s.Token)
+		}
+		resp, err := s.client().Do(req)
+		if err != nil {
+			return "", "", fmt.Errorf("Node %d for Alpine is needed; looking up a download failed: %v", major, err), true
+		}
+		body, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK {
+			return "", "", fmt.Errorf("Node %d for Alpine is needed; looking up a download failed: GitHub answered %s", major, resp.Status), true
+		}
+		var releases []struct {
+			Tag    string `json:"tag_name"`
+			Assets []struct {
+				Name   string `json:"name"`
+				URL    string `json:"browser_download_url"`
+				Digest string `json:"digest"`
+			} `json:"assets"`
+		}
+		if err := json.Unmarshal(body, &releases); err != nil {
+			return "", "", fmt.Errorf("Node %d for Alpine is needed; the list of downloads cannot be read: %v", major, err), true
+		}
+		for _, release := range releases {
+			if !strings.HasPrefix(release.Tag, "v"+strconv.Itoa(major)+".") || (version != "" && !versionLess(version, release.Tag)) {
+				continue
+			}
+			for _, asset := range release.Assets {
+				digest, ok := strings.CutPrefix(asset.Digest, "sha256:")
+				if ok && asset.Name == "node-"+release.Tag+suffix+".tar.gz" {
+					version, link, sum = release.Tag, asset.URL, digest
+				}
+			}
+		}
+		if len(releases) < 100 {
+			break
+		}
+	}
+	if version == "" {
+		return "", "", nil, false
+	}
+	path, note, err = s.install(ctx, link, sum, version, suffix, ".tar.gz", "linux", "github.com/"+repo, true)
+	return path, note, err, true
+}
+
+// muslBuild finds or downloads the build of Node for Linux with musl. The
+// Node.js project publishes those apart from its official builds, at
+// unofficial-builds.nodejs.org, with a list of the versions and a checksum
+// for every file.
+func (s *Store) muslBuild(ctx context.Context, major int, goarch string) (path, note string, err error) {
+	_, arch, ext, err := nodePlatform("linux", goarch)
+	if err != nil {
+		return "", "", err
+	}
+	suffix := "-linux-" + arch + "-musl"
+	root := filepath.Join(s.Dir, "node")
+	if best := latestBuild(root, major, suffix, "linux"); best != "" {
+		return nodeProgram(filepath.Join(root, best), "linux"), "", nil
+	}
+	if s.Offline {
+		return "", "", fmt.Errorf("Node %d for musl is needed, and ions is offline.", major)
+	}
+	base := strings.TrimSuffix(s.MuslNodeURL, "/")
+	if base == "" {
+		base = "https://unofficial-builds.nodejs.org/download/release"
+	}
+	index, err := s.get(ctx, base+"/index.json")
+	if err != nil {
+		return "", "", fmt.Errorf("Node %d for musl is needed; looking up a download failed: %v", major, err)
+	}
+	var releases []struct {
+		Version string
+		Files   []string
+	}
+	if err := json.Unmarshal(index, &releases); err != nil {
+		return "", "", fmt.Errorf("Node %d for musl is needed; the list of downloads cannot be read: %v", major, err)
+	}
+	version := ""
+	for _, release := range releases {
+		if !strings.HasPrefix(release.Version, "v"+strconv.Itoa(major)+".") {
+			continue
+		}
+		for _, file := range release.Files {
+			if file == strings.TrimPrefix(suffix, "-") && (version == "" || versionLess(version, release.Version)) {
+				version = release.Version
+			}
+		}
+	}
+	if version == "" {
+		return "", "", fmt.Errorf("There is no build of Node %d for linux/%s with musl.", major, arch)
+	}
+	sums, err := s.get(ctx, fmt.Sprintf("%s/%s/SHASUMS256.txt", base, version))
+	if err != nil {
+		return "", "", fmt.Errorf("Unable to read the checksums of Node %s: %v", version, err)
+	}
+	file := "node-" + version + suffix + ext
+	sum := ""
+	for _, line := range strings.Split(string(sums), "\n") {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[1] == file {
+			sum = fields[0]
+		}
+	}
+	if sum == "" {
+		return "", "", fmt.Errorf("There is no checksum for %s, and it was not used.", file)
+	}
+	return s.install(ctx, fmt.Sprintf("%s/%s/%s", base, version, file), sum, version, suffix, ext, "linux", "unofficial-builds.nodejs.org", false)
+}
+
+// install downloads an archive of Node, checks it against its checksum and
+// unpacks it into the cache. flat: the files of the archive are not in a
+// folder of their own.
+func (s *Store) install(ctx context.Context, url, sum, version, suffix, ext, goos, from string, flat bool) (path, note string, err error) {
+	root := filepath.Join(s.Dir, "node")
+	data, err := s.get(ctx, url)
 	if err != nil {
 		return "", "", fmt.Errorf("Unable to download Node %s: %v", version, err)
 	}
@@ -109,7 +264,7 @@ func (s *Store) build(ctx context.Context, major int, goos, goarch string) (path
 	if ext == ".zip" {
 		err = unzip(data, tmp)
 	} else {
-		err = untar(bytes.NewReader(data), tmp)
+		err = untarFrom(bytes.NewReader(data), tmp, !flat)
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("Unable to unpack Node %s: %v", version, err)
@@ -120,7 +275,7 @@ func (s *Store) build(ctx context.Context, major int, goos, goarch string) (path
 			return "", "", err
 		}
 	}
-	return nodeProgram(target, goos), fmt.Sprintf("Node %s was downloaded from nodejs.org", version), nil
+	return nodeProgram(target, goos), fmt.Sprintf("Node %s was downloaded from %s", version, from), nil
 }
 
 // nodePlatform gives the names nodejs.org uses for a platform, and the kind

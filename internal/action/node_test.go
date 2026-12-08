@@ -136,3 +136,100 @@ func TestVersionLess(t *testing.T) {
 		t.Error("versions are not ordered by their numbers")
 	}
 }
+
+// A container with musl gets the newest build for musl of the major version
+// that the list has for its architecture.
+func TestNodeForMusl(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	tw.WriteHeader(&tar.Header{Name: "node-v20.9.1-linux-arm64-musl/bin/node", Typeflag: tar.TypeReg, Mode: 0o755, Size: 2})
+	tw.Write([]byte("#!"))
+	tw.Close()
+	gz.Close()
+	sum := sha256.Sum256(buf.Bytes())
+	mux := http.NewServeMux()
+	mux.HandleFunc("/index.json", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `[
+			{"version":"v22.1.0","files":["linux-x64-musl"]},
+			{"version":"v20.10.0","files":["linux-x64-glibc-217"]},
+			{"version":"v20.9.1","files":["linux-arm64-musl","linux-x64-musl"]},
+			{"version":"v20.9.0","files":["linux-x64-musl"]}]`)
+	})
+	mux.HandleFunc("/v20.9.1/SHASUMS256.txt", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "%s  node-v20.9.1-linux-arm64-musl.tar.xz\n%s  node-v20.9.1-linux-arm64-musl.tar.gz\n", strings.Repeat("a", 64), hex.EncodeToString(sum[:]))
+	})
+	mux.HandleFunc("/v20.9.1/node-v20.9.1-linux-arm64-musl.tar.gz", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(buf.Bytes())
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	store := &Store{Dir: t.TempDir(), MuslNodeURL: server.URL}
+	path, note, err := store.NodeForLinux(context.Background(), 20, "arm64", true)
+	if err != nil || !strings.Contains(note, "v20.9.1") {
+		t.Fatalf("NodeForLinux = %q, %q, %v", path, note, err)
+	}
+	if want := filepath.Join(store.Dir, "node", "v20.9.1-linux-arm64-musl", "bin", "node"); path != want {
+		t.Errorf("the program is at %s, want %s", path, want)
+	}
+	server.Close()
+	if again, note, err := store.NodeForLinux(context.Background(), 20, "arm64", true); err != nil || again != path || note != "" {
+		t.Errorf("second call = %q, %q, %v", again, note, err)
+	}
+	if _, _, err := store.NodeForLinux(context.Background(), 18, "arm64", true); err == nil {
+		t.Error("a version the list does not have: no error")
+	}
+}
+
+// An Alpine container on x64 gets the build GitHub's runner has, from the
+// releases of a repository; its files are not in a folder of their own.
+func TestNodeForAlpine(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	tw.WriteHeader(&tar.Header{Name: "./bin/", Typeflag: tar.TypeDir, Mode: 0o755})
+	tw.WriteHeader(&tar.Header{Name: "./bin/node", Typeflag: tar.TypeReg, Mode: 0o755, Size: 2})
+	tw.Write([]byte("#!"))
+	tw.Close()
+	gz.Close()
+	sum := sha256.Sum256(buf.Bytes())
+	var server *httptest.Server
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/actions/alpine_nodejs/releases", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			t.Errorf("the list was asked for without the token")
+		}
+		fmt.Fprintf(w, `[
+			{"tag_name":"v24.1.0","assets":[{"name":"node-v24.1.0-alpine-x64.tar.gz","browser_download_url":"%[1]s/no","digest":"sha256:00"}]},
+			{"tag_name":"v20.9.0","assets":[{"name":"node-v20.9.0-alpine-x64.tar.gz","browser_download_url":"%[1]s/old","digest":"sha256:00"}]},
+			{"tag_name":"v20.19.2","assets":[{"name":"node-v20.19.2-alpine-x64.tar.gz","browser_download_url":"%[1]s/file","digest":"sha256:%[2]s"}]}]`,
+			server.URL, hex.EncodeToString(sum[:]))
+	})
+	mux.HandleFunc("/file", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			t.Errorf("the token was sent with the download")
+		}
+		w.Write(buf.Bytes())
+	})
+	mux.HandleFunc("/index.json", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `[]`) })
+	server = httptest.NewServer(mux)
+	defer server.Close()
+
+	store := &Store{Dir: t.TempDir(), APIURL: server.URL, Token: "tok", MuslNodeURL: server.URL}
+	path, note, err := store.NodeForLinux(context.Background(), 20, "amd64", true)
+	if err != nil || !strings.Contains(note, "v20.19.2") {
+		t.Fatalf("NodeForLinux = %q, %q, %v", path, note, err)
+	}
+	if want := filepath.Join(store.Dir, "node", "v20.19.2-alpine-x64", "bin", "node"); path != want {
+		t.Errorf("the program is at %s, want %s", path, want)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Error(err)
+	}
+	// A major version GitHub has no build of is looked for among the musl
+	// builds of the Node.js project.
+	if _, _, err := store.NodeForLinux(context.Background(), 16, "amd64", true); err == nil || !strings.Contains(err.Error(), "musl") {
+		t.Errorf("Node 16: %v", err)
+	}
+}

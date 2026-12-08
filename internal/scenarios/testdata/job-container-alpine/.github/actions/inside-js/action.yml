@@ -1,0 +1,5 @@
+name: inside js
+description: a JavaScript action in the container
+runs:
+  using: node20
+  main: main.js

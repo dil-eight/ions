@@ -39,6 +39,13 @@ type Store struct {
 	// https://nodejs.org/dist. NodeBinary, when set, is the program that
 	// runs JavaScript actions whatever they ask for.
 	NodeURL, NodeBinary string
+	// AlpineNodeRepo is the repository on GitHub whose releases hold the
+	// builds of Node for Alpine that GitHub's runner has; "" means
+	// actions/alpine_nodejs.
+	AlpineNodeRepo string
+	// MuslNodeURL is where Node for Linux with musl is downloaded from; ""
+	// means https://unofficial-builds.nodejs.org/download/release.
+	MuslNodeURL string
 
 	// lookPath finds a program on PATH; nil means exec.LookPath.
 	lookPath func(string) (string, error)
@@ -268,6 +275,12 @@ func (s *Store) download(ctx context.Context, ref Ref, sha, root string) error {
 
 // untar unpacks a .tar.gz into dir, without the folder all its files are in.
 func untar(r io.Reader, dir string) error {
+	return untarFrom(r, dir, true)
+}
+
+// untarFrom unpacks a .tar.gz into dir; with strip, without the folder all
+// its files are in.
+func untarFrom(r io.Reader, dir string, strip bool) error {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
 		return err
@@ -286,12 +299,14 @@ func untar(r io.Reader, dir string) error {
 			return err
 		}
 		name := strings.TrimPrefix(filepath.ToSlash(h.Name), "./")
-		if i := strings.Index(name, "/"); i >= 0 {
+		if i := strings.Index(name, "/"); !strip {
+			// The files are named from the folder itself.
+		} else if i >= 0 {
 			name = name[i+1:]
 		} else {
 			continue // the folder itself, or the header of the archive
 		}
-		if name == "" {
+		if name == "" || name == "." {
 			continue
 		}
 		target := filepath.Join(dir, filepath.FromSlash(name))

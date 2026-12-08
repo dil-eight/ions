@@ -90,6 +90,7 @@ var scenarios = []scenario{
 	{dir: "job-container-options", needs: []string{needDocker}},
 	{dir: "job-container-volumes", needs: []string{needDocker}},
 	{dir: "job-container-steps-actions", needs: []string{needDocker, needNetwork}},
+	{dir: "job-container-alpine", needs: []string{needDocker, needNetwork}},
 	{dir: "job-container-bad-credentials", needs: []string{needDocker}, fails: true},
 	{dir: "job-container-bad-image", needs: []string{needDocker}, fails: true},
 	{dir: "services", needs: []string{needDocker, needUnix}},
