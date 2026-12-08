@@ -1,0 +1,29 @@
+name: custom shells
+on: push
+jobs:
+  custom:
+    runs-on: ubuntu-latest
+    steps:
+      - name: a program that is not one of the known shells
+        shell: perl {0}
+        run: |
+          print "perl ran\n";
+          # The script file of an unknown program has no extension.
+          exit(1) if $0 =~ /\.[a-z0-9]+$/;
+      - name: a known shell with options of its own
+        shell: bash --noprofile --norc -x {0}
+        run: |
+          false
+          # There is no -e, so the script goes on; and the file is a .sh.
+          case "$0" in *.sh) ;; *) exit 1 ;; esac
+      - name: quotes keep an argument together
+        shell: sh -c "test -f {0} && sh {0} one two"
+        run: |
+          test "$1" = one
+          test "$2" = two
+      - name: a custom shell that fails
+        id: fails
+        continue-on-error: true
+        shell: perl {0}
+        run: exit(3);
+      - run: test "${{ steps.fails.outcome }}" = failure

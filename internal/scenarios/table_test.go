@@ -7,6 +7,7 @@ var scenarios = []scenario{
 	{dir: "shells-bash", needs: []string{needUnix}},
 	{dir: "shells-sh", needs: []string{needUnix}},
 	{dir: "shells-python", needs: []string{needPython}},
+	{dir: "shells-custom", needs: []string{needUnix}},
 	{dir: "shells-pwsh", needs: []string{needPwsh}},
 	{dir: "defaults-run", needs: []string{needUnix}},
 	{dir: "working-directory", needs: []string{needUnix}},
