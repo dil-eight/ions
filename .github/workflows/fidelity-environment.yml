@@ -1,0 +1,83 @@
+# The environment of a job: whose variables and secrets a job reads, and
+# from when. Recorded on GitHub and compared with ions, see
+# docs/differences.md.
+#
+# It needs, in the repository: the variables FIDELITY_WHERE=repository and
+# FIDELITY_ONLY_REPOSITORY=kept and the secret FIDELITY_KEY=repository-key;
+# and in the environment fidelity: the variables FIDELITY_WHERE=environment
+# and FIDELITY_ONLY_ENVIRONMENT=there and the secret FIDELITY_KEY=environment-key.
+name: Fidelity environment
+on:
+  workflow_dispatch:
+permissions: {}
+env:
+  SHOW: >-
+    echo "=> where [$WHERE] only-environment [$ONLY_ENVIRONMENT] only-repository [$ONLY_REPOSITORY]
+    key-of-environment [$KEY_OF_ENVIRONMENT] key-of-repository [$KEY_OF_REPOSITORY]"
+jobs:
+  none:
+    runs-on: ubuntu-latest
+    steps:
+      - run: eval "$SHOW"
+        env:
+          WHERE: ${{ vars.FIDELITY_WHERE }}
+          ONLY_ENVIRONMENT: ${{ vars.FIDELITY_ONLY_ENVIRONMENT }}
+          ONLY_REPOSITORY: ${{ vars.FIDELITY_ONLY_REPOSITORY }}
+          KEY_OF_ENVIRONMENT: ${{ secrets.FIDELITY_KEY == 'environment-key' }}
+          KEY_OF_REPOSITORY: ${{ secrets.FIDELITY_KEY == 'repository-key' }}
+
+  # What of the job is worked out with the values of the environment: its
+  # condition, its name, its env, its steps.
+  named:
+    if: vars.FIDELITY_WHERE == 'repository'
+    name: named ${{ vars.FIDELITY_WHERE }}
+    runs-on: ubuntu-latest
+    environment: fidelity
+    env:
+      JOB_WHERE: ${{ vars.FIDELITY_WHERE }}
+    outputs:
+      where: ${{ vars.FIDELITY_WHERE }}
+    steps:
+      - run: eval "$SHOW"; echo "=> job env [$JOB_WHERE]"
+        env:
+          WHERE: ${{ vars.FIDELITY_WHERE }}
+          ONLY_ENVIRONMENT: ${{ vars.FIDELITY_ONLY_ENVIRONMENT }}
+          ONLY_REPOSITORY: ${{ vars.FIDELITY_ONLY_REPOSITORY }}
+          KEY_OF_ENVIRONMENT: ${{ secrets.FIDELITY_KEY == 'environment-key' }}
+          KEY_OF_REPOSITORY: ${{ secrets.FIDELITY_KEY == 'repository-key' }}
+
+  # A job behind it reads its own values, and the output as the job gave it.
+  behind:
+    needs: named
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> named ${{ needs.named.result }} gave [${{ needs.named.outputs.where }}], here [${{ vars.FIDELITY_WHERE }}]"
+
+  # The name of the environment in another case.
+  other-case:
+    runs-on: ubuntu-latest
+    environment: FIDELITY
+    steps:
+      - run: echo "=> where [${{ vars.FIDELITY_WHERE }}]"
+
+  # A mapping, the name from the matrix; and a matrix made from a variable.
+  mapped:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        to: [fidelity]
+        seen: ["${{ vars.FIDELITY_WHERE }}"]
+    environment:
+      name: ${{ matrix.to }}
+      url: https://example.com/${{ steps.say.outputs.where }}
+    steps:
+      - id: say
+        run: echo "=> where [${{ vars.FIDELITY_WHERE }}]"; echo "where=${{ vars.FIDELITY_WHERE }}" >> "$GITHUB_OUTPUT"
+
+  # A name that comes out empty is no environment.
+  empty:
+    runs-on: ubuntu-latest
+    environment: ${{ vars.FIDELITY_NOT_SET }}
+    steps:
+      - run: echo "=> where [${{ vars.FIDELITY_WHERE }}]"

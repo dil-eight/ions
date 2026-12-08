@@ -143,11 +143,25 @@ func compare(t *testing.T, rec Recording) {
 	if rec.Workflow == "fidelity-concurrency.yml" {
 		inputs, parallel = map[string]string{"long": "15"}, 32
 	}
+	// What the repository and its environment hold on GitHub for the scenario
+	// of the environments.
+	var vars map[string]string
+	var environments map[string]runner.Environment
+	if rec.Workflow == "fidelity-environment.yml" {
+		vars = map[string]string{"FIDELITY_WHERE": "repository", "FIDELITY_ONLY_REPOSITORY": "kept"}
+		secrets = map[string]string{"FIDELITY_KEY": "repository-key"}
+		environments = map[string]runner.Environment{"fidelity": {
+			Vars:    map[string]string{"FIDELITY_WHERE": "environment", "FIDELITY_ONLY_ENVIRONMENT": "there"},
+			Secrets: map[string]string{"FIDELITY_KEY": "environment-key"},
+		}}
+	}
 	conclusion, err := runner.Run(ctx, runner.Options{
-		Workflow: w,
-		Jobs:     only,
-		Inputs:   inputs,
-		Parallel: parallel,
+		Workflow:     w,
+		Jobs:         only,
+		Inputs:       inputs,
+		Vars:         vars,
+		Environments: environments,
+		Parallel:     parallel,
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
 		Dir:        filepath.Join("..", ".."),
