@@ -90,6 +90,16 @@ func (t *Template) IsLiteral() bool {
 	return t.node == nil
 }
 
+// Constant gives the value of a string that is one expression made of a
+// literal alone, such as ${{ 'true' }}: GitHub knows it when it reads the
+// file.
+func (t *Template) Constant() (Value, bool) {
+	if lit, ok := t.node.(*Literal); ok {
+		return lit.Value, true
+	}
+	return nil, false
+}
+
 // Eval gives the value of the string in a context.
 func (t *Template) Eval(c *Context) (Value, error) {
 	if t.node == nil {

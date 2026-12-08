@@ -336,6 +336,12 @@ func (b *builder) scalar(y *yaml.Node, s scope, want int) *Node {
 	}
 	n := b.node(y, s)
 	if n.Template != nil {
+		// Text where a boolean or a number goes is found when the file is
+		// read if the expression is a literal alone; other values of the
+		// wrong type are found when the job is worked out.
+		if v, ok := n.Template.Constant(); ok && want != wantString && expr.KindOf(v) == expr.KindString {
+			b.errorf(y, "Unexpected value '%s'", expr.ToString(v))
+		}
 		return n
 	}
 	switch _, isBool := n.Literal.(bool); {

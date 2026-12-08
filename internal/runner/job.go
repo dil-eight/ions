@@ -73,11 +73,8 @@ func (in *instance) run() {
 	conclusion := in.prepare(j)
 	if conclusion == "" {
 		timeout := defaultJobTimeout
-		if job.TimeoutMinutes != nil {
-			v, err := job.TimeoutMinutes.Eval(&expr.Context{Named: j.named})
-			if minutes := expr.ToNumber(v); err == nil && !math.IsNaN(minutes) && minutes > 0 {
-				timeout = r.o.minutes(minutes)
-			}
+		if in.timeout > 0 {
+			timeout = in.timeout
 		}
 		timer := time.AfterFunc(timeout, func() {
 			in.timedOut.Store(true)
@@ -102,10 +99,8 @@ func (in *instance) run() {
 
 	// A job that may fail still ends as a failure, as GitHub shows it; but
 	// it counts as a success for the run and for the jobs behind it.
-	if conclusion == event.Failure && job.ContinueOnError != nil && j.named != nil {
-		if v, err := job.ContinueOnError.Eval(&expr.Context{Named: j.named}); err == nil && expr.Truthy(v) {
-			in.allowedFailure = true
-		}
+	if conclusion == event.Failure && in.mayFail {
+		in.allowedFailure = true
 	}
 	in.conclusion = conclusion
 	in.durationMS = r.o.now().Sub(start).Milliseconds()

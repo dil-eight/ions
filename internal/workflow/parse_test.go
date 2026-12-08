@@ -313,6 +313,8 @@ func TestParseProblems(t *testing.T) {
 		{"empty jobs", "on: push\njobs: {}\n", "at least one job"},
 		{"unknown top key", "on: push\nfoo: 1\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: echo\n", "ci.yml:2:1: Unexpected value 'foo'"},
 		{"unknown job key", head + "  a:\n    runs-on: x\n    stepz: []\n    steps:\n      - run: echo\n", "ci.yml:5:5: Unexpected value 'stepz'"},
+		{"text for a boolean", head + "  a:\n    runs-on: x\n    continue-on-error: ${{ 'true' }}\n    steps:\n      - run: echo\n", "ci.yml:5:24: Unexpected value 'true'"},
+		{"text for a number", head + "  a:\n    runs-on: x\n    steps:\n      - run: echo\n        timeout-minutes: ${{ '1' }}\n", "Unexpected value '1'"},
 		{"unknown step key", head + "  a:\n    runs-on: x\n    steps:\n      - run: echo\n        nope: 1\n", "Unexpected value 'nope'"},
 		{"duplicate key", head + "  a:\n    runs-on: x\n    runs-on: y\n    steps:\n      - run: echo\n", "'runs-on' is already defined"},
 		{"bad job id", head + "  1a:\n    runs-on: x\n    steps:\n      - run: echo\n", "The identifier '1a' is invalid"},

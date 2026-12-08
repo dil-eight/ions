@@ -1,0 +1,238 @@
+{
+  "workflow": "fidelity-job-expression-types.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/47964624365",
+  "recorded": "2026-12-08",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "name": "job-timeout-zero",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e job timeout zero\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "job timeout zero"
+      ]
+    },
+    {
+      "name": "max-parallel-fraction (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel fraction 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel fraction 1"
+      ]
+    },
+    {
+      "name": "max-parallel-fraction (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel fraction 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel fraction 1"
+      ]
+    },
+    {
+      "name": "max-parallel-large (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel large 5\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel large 5"
+      ]
+    },
+    {
+      "name": "max-parallel-large (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel large 5\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel large 5"
+      ]
+    },
+    {
+      "name": "max-parallel-zero (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel zero 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel zero 2"
+      ]
+    },
+    {
+      "name": "max-parallel-zero (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel zero 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel zero 2"
+      ]
+    },
+    {
+      "name": "runs-on-mapping",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on mapping ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on mapping ran"
+      ]
+    },
+    {
+      "name": "step-continue-null",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue null runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue null [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue null runs",
+        "step continue null [failure] [failure] failure"
+      ]
+    },
+    {
+      "name": "step-continue-number",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue number runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue number [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue number runs",
+        "step continue number [failure] [failure] failure"
+      ]
+    },
+    {
+      "name": "step-continue-text",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue text runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue text [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue text runs",
+        "step continue text [failure] [failure] failure"
+      ]
+    },
+    {
+      "name": "step-timeout-boolean",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout boolean runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout boolean [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout boolean runs",
+        "step timeout boolean [success] [success] success"
+      ]
+    },
+    {
+      "name": "step-timeout-null",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout null runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout null [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout null runs",
+        "step timeout null [success] [success] success"
+      ]
+    },
+    {
+      "name": "step-timeout-text",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout text runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout text [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout text runs",
+        "step timeout text [success] [success] success"
+      ]
+    },
+    {
+      "name": "step-timeout-zero",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout zero runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout zero [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout zero runs",
+        "step timeout zero [success] [success] success"
+      ]
+    }
+  ]
+}

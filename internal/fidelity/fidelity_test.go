@@ -127,6 +127,7 @@ func compare(t *testing.T, rec Recording) {
 	var mu sync.Mutex
 	jobs := map[string]*Job{} // by key
 	var order []string
+	invalid := map[string]bool{}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
@@ -149,9 +150,18 @@ func compare(t *testing.T, rec Recording) {
 			defer mu.Unlock()
 			switch e.Kind {
 			case event.JobPlanned:
+				if e.Reason == event.ReasonInvalid {
+					// GitHub does not make a job it cannot work out: the
+					// run fails, and the job is not in it.
+					invalid[e.Key] = true
+					return
+				}
 				jobs[e.Key] = &Job{Name: e.Name}
 				order = append(order, e.Key)
 			case event.JobFinished:
+				if invalid[e.Key] {
+					return
+				}
 				jobs[e.Key].Conclusion = e.Conclusion
 			case event.StepFinished:
 				jobs[e.Key].Steps = append(jobs[e.Key].Steps, Step{Name: e.Name, Conclusion: e.Conclusion})

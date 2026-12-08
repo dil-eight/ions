@@ -241,7 +241,9 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 
 	conclusion := outcome
 	if outcome == event.Failure && step.ContinueOnError != nil {
-		if v, err := step.ContinueOnError.Eval(s.ctx); err == nil && expr.Truthy(v) {
+		// Only the boolean true lets a step fail: GitHub takes 1 and 'true'
+		// for no.
+		if v, err := step.ContinueOnError.Eval(s.ctx); err == nil && v == true {
 			conclusion = event.Success
 		}
 	}

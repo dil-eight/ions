@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/dil-eight/ions/internal/event"
 	"github.com/dil-eight/ions/internal/expr"
@@ -61,6 +62,11 @@ type instance struct {
 
 	// soft ends when the job is told to stop: the run is cancelled, its
 	// time is up, or another job of its matrix failed.
+	// timeout is the time limit of the job, 0 when it sets none; mayFail is
+	// its continue-on-error.
+	timeout time.Duration
+	mayFail bool
+
 	soft     context.Context
 	cancel   context.CancelFunc
 	timedOut atomic.Bool
@@ -236,13 +242,23 @@ func (r *run) plan(js *jobState) {
 		}
 		js.maxParallel = len(combos)
 	}
+	// GitHub does not make a job whose strategy gives a value of another type
+	// than the key takes: the run fails without it.
+	wrong := func(key string, node *workflow.Node, v expr.Value) {
+		r.leaveOut(js, event.Failure, event.ReasonInvalid, r.mask(r.unexpected(key, job, node, v)), nil)
+	}
 	if job.Strategy.FailFast != nil {
 		v, err := job.Strategy.FailFast.Eval(ctx)
 		if err != nil {
 			r.leaveOut(js, event.Failure, event.ReasonInvalid, "fail-fast: "+r.mask(err.Error()), nil)
 			return
 		}
-		js.failFast = expr.Truthy(v)
+		fast, ok := v.(bool)
+		if !ok {
+			wrong("strategy", job.Strategy.FailFast, v)
+			return
+		}
+		js.failFast = fast
 	}
 	if job.Strategy.MaxParallel != nil {
 		v, err := job.Strategy.MaxParallel.Eval(ctx)
@@ -250,7 +266,14 @@ func (r *run) plan(js *jobState) {
 			r.leaveOut(js, event.Failure, event.ReasonInvalid, "max-parallel: "+r.mask(err.Error()), nil)
 			return
 		}
-		if n := expr.ToNumber(v); !math.IsNaN(n) && n >= 1 && int(n) < js.maxParallel {
+		n, ok := v.(float64)
+		if !ok {
+			wrong("strategy", job.Strategy.MaxParallel, v)
+			return
+		}
+		// A part of a job is dropped, and less than one is no limit. More
+		// than there are jobs stays what it is in the strategy context.
+		if !math.IsNaN(n) && n >= 1 {
 			js.maxParallel = int(n)
 		}
 	}
@@ -306,6 +329,30 @@ func (r *run) plan(js *jobState) {
 			}
 		}
 
+		// The time limit of the job and whether it may fail are worked out
+		// with the job, and a value of another type means there is no job.
+		jobCtx := &expr.Context{Named: named, Status: status}
+		if in.conclusion == "" && job.TimeoutMinutes != nil {
+			v, err := job.TimeoutMinutes.Eval(jobCtx)
+			if minutes, ok := v.(float64); err != nil {
+				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "timeout-minutes: "+r.mask(err.Error())
+			} else if !ok {
+				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, r.mask(r.unexpected("timeout-minutes", job, job.TimeoutMinutes, v))
+			} else if !math.IsNaN(minutes) && minutes > 0 {
+				in.timeout = r.o.minutes(minutes)
+			}
+		}
+		if in.conclusion == "" && job.ContinueOnError != nil {
+			v, err := job.ContinueOnError.Eval(jobCtx)
+			if may, ok := v.(bool); err != nil {
+				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "continue-on-error: "+r.mask(err.Error())
+			} else if !ok {
+				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, r.mask(r.unexpected("continue-on-error", job, job.ContinueOnError, v))
+			} else {
+				in.mayFail = may
+			}
+		}
+
 		if in.conclusion != "" {
 			planned.Skipped, planned.Reason, planned.Detail = true, in.reason, in.detail
 			r.emit(planned)
@@ -315,9 +362,32 @@ func (r *run) plan(js *jobState) {
 		r.emit(planned)
 		if r.planOnly {
 			in.finished, in.conclusion = true, event.Success
+			if job.Uses != "" {
+				r.planCall(in)
+			}
 		}
 	}
 	r.aggregate(js)
+}
+
+// planCall plans the jobs of the workflow a job calls, for a plan: they are
+// reported after the job that calls them, with it in front of their names.
+// A workflow that cannot be read is told as a warning of that job.
+func (r *run) planCall(in *instance) {
+	sub, _, err := in.subRun()
+	if err != nil {
+		in.annotate(0, "warning", r.mask(err.Error()))
+		return
+	}
+	sub.planOnly = true
+	sub.planReady()
+}
+
+// unexpected is what GitHub says of a key of a job whose expression gives a
+// value of a type the key does not take.
+func (r *run) unexpected(key string, job *workflow.Job, node *workflow.Node, v expr.Value) string {
+	return fmt.Sprintf("Error when evaluating '%s' for job '%s'. %s (Line: %d, Col: %d): Unexpected value '%s'",
+		key, job.ID, r.workflowFile(), node.Line, node.Column, expr.ToString(v))
 }
 
 // holdsOnSuccess reports whether the condition of a job would hold if every
