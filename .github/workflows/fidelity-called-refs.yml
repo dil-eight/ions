@@ -1,0 +1,16 @@
+# Called by fidelity-call-refs.yml; it is not recorded on its own.
+name: Fidelity called refs
+on:
+  workflow_call:
+    inputs:
+      who:
+        type: string
+        default: none
+jobs:
+  inner:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> called ${{ inputs.who }} github.workflow_ref=${{ github.workflow_ref }} github.workflow=${{ github.workflow }}"
+          echo "=> called job.workflow_ref=${{ job.workflow_ref }} repository=${{ job.workflow_repository }} path=${{ job.workflow_file_path }}"
+          echo "=> called same sha: job ${{ job.workflow_sha == github.sha }} github ${{ github.workflow_sha == github.sha }} env $GITHUB_WORKFLOW_REF"

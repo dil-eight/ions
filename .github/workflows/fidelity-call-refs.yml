@@ -1,0 +1,38 @@
+# What a called workflow knows about itself and about its caller, a matrix on
+# the job that calls, and a workflow that is named with its repository.
+# Recorded on GitHub and compared with ions, see docs/differences.md.
+name: Fidelity call refs
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  own:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> own job.workflow_ref=${{ job.workflow_ref }} repository=${{ job.workflow_repository }} path=${{ job.workflow_file_path }}"
+          echo "=> own same sha: job ${{ job.workflow_sha == github.sha }} github ${{ github.workflow_sha == github.sha }} env $GITHUB_WORKFLOW_REF"
+
+  local:
+    uses: ./.github/workflows/fidelity-called-refs.yml
+    with:
+      who: local
+
+  matrix:
+    strategy:
+      matrix:
+        who: [a, b]
+    uses: ./.github/workflows/fidelity-called-refs.yml
+    with:
+      who: ${{ matrix.who }}
+
+  remote:
+    uses: dil-eight/ions/.github/workflows/fidelity-called-refs.yml@main
+    with:
+      who: remote
+
+  after:
+    needs: [local, matrix, remote]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after ${{ needs.local.result }} ${{ needs.matrix.result }} ${{ needs.remote.result }}"
