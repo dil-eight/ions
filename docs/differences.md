@@ -20,6 +20,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
 - [`fidelity-remote-docker.yml`](../.github/workflows/fidelity-remote-docker.yml): a Docker action of another repository that is built from its Dockerfile;
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
+- [`fidelity-checkout.yml`](../.github/workflows/fidelity-checkout.yml): `ref`, `path`, `fetch-depth`, `fetch-tags` and `sparse-checkout` of `actions/checkout` for the repository of the run, and its outputs;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
@@ -93,6 +94,17 @@ Actions:
 - a Docker action built from a Dockerfile: `args` and `env` of the action with expressions, the step's `env`, `post-entrypoint`, state, outputs, the workspace under `/github/workspace`, and `HOME`;
 - a `docker://` step: the step `Pull <image>` once for each image and the step `Run <image>`, `entrypoint`, `args` split as GitHub's runner splits a command line (double quotes group, a single quote is a character), and `INPUT_ARGS`;
 - the name of a step: a name that reads only what the job knows from the start is worked out then, when `github.action` and `github.job` are empty and `job.status` has no value; a name that reads `env`, `steps` or `runner` is worked out as the step starts, and has them.
+
+`actions/checkout` of the repository of the run (`fidelity-checkout.yml`):
+
+- without parameters the folder has one commit, is shallow, is on the branch of the run with `origin/<branch>` as its upstream, and has no tags;
+- `fetch-depth: 2` gives two commits, and `0` all of them, with the tags and the branches of `origin`;
+- `fetch-tags: true` with one commit does not bring a tag of an older commit;
+- `ref` with a tag, short or as `refs/tags/...`, leaves HEAD detached at it with that one tag in the folder; a full commit id leaves HEAD detached with no tag; a branch name puts the folder on that branch;
+- the outputs: `ref` is what `ref` was given, `github.ref` when it was not, and empty for a commit id; `commit` is the commit;
+- `path` puts the repository in that folder and leaves the workspace itself alone; a path outside the workspace fails the step with `Repository path '...' is not under '...'`, and the post step still runs;
+- two checkouts in a job, one into a `path`, give two repositories, and the outer one sees the inner folder as untracked;
+- `sparse-checkout` with folders has the files of the root and those folders; with `sparse-checkout-cone-mode: false` it has what the patterns say, and not the files of the root.
 
 A run that is cancelled (`fidelity-cancel.yml`):
 
@@ -168,7 +180,14 @@ Actions:
 - **Containers.** `container:` and `services:` run through the `docker` command, with Linux containers. Steps in the container of a job run as `docker exec`; when a step is cancelled or times out, ions stops the `docker exec`, and what it started in the container goes on until the container is removed at the end of the job. JavaScript actions in the container run with the glibc build of Node from nodejs.org. An image that says it is Alpine (`ID=alpine` in `/etc/*release`, which is how GitHub's runner tells) gets a Node for musl: on x64 the build GitHub's runner has, from the releases of `actions/alpine_nodejs`, and on other architectures, where GitHub does not run such actions at all, the musl build of the Node.js project from unofficial-builds.nodejs.org, which needs `libstdc++` in the image. Another image with musl is not recognised. The `options` of a container are given to `docker create` as they are, so what Docker does not know is an error of Docker. A service has five minutes to become healthy. `github.workspace` is the path on this machine, as it is on GitHub's, but the path on GitHub is `/home/runner/work/...`.
 - **This machine is the runner.** A job runs when its `runs-on` fits the machine: `self-hosted`, the operating system and architecture, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels` adds labels. What is installed on a GitHub-hosted runner is not installed for you.
 - **The workspace of a job.** As on GitHub a job starts in an empty folder of its own, which a checkout step fills. `--in-place` makes the steps run in your folder itself, and then a checkout does nothing.
-- **`actions/checkout` of the repository of the run** is done by ions: the folder gets a clone of the commit that is checked out, with the changes that are not committed over it, and not the files git ignores. It does not ask GitHub, so `fetch-depth`, `ref` of another commit, `token`, `submodules`, `lfs` and `sparse-checkout` have no effect, and what the repository has on GitHub and not here is not there. A step that asks for another repository or another `path` runs the real action, which needs a token.
+- **`actions/checkout` of the repository of the run** is done by ions, from the repository on this machine and not from GitHub. The folder gets what the action puts there: the commit as deep as `fetch-depth` says (one commit when it is not given, and all branches and tags for `0`), on the branch of the run or detached for a tag or a commit, in `path` when it is given, with `sparse-checkout` and `submodules`. The commit that is checked out here stands for the one of the run, and gets the changes that are not committed over it, without the files git ignores; a `ref` that names another commit gets that commit as it is. The differences:
+  - `ref` is looked up here: a branch, a branch of `origin` that this repository knows, a tag or a full commit id. What the repository on GitHub has and this one does not is not found, and then the real action runs, which needs a token.
+  - `origin` in the folder is the repository on this machine, not `https://github.com/...`.
+  - `token`, `ssh-key`, `persist-credentials`, `filter` and `github-server-url` have no effect, since nothing is fetched from GitHub.
+  - A submodule that is checked out here is taken from here, with its uncommitted changes; another is fetched from where `.gitmodules` says, with your own git credentials.
+  - `lfs` needs `git-lfs` on this machine and takes the files from the repository here; without `lfs` the files stay pointers. This has not been tried against a repository with Git LFS.
+  - With `--in-place` a checkout into the folder itself does nothing, also when `ref` names another commit (ions warns); a checkout into another `path` is done.
+  - A step that asks for another repository runs the real action, which needs a token.
 - **Artifacts and caches are ions' own.** `actions/upload-artifact`, `download-artifact` and `cache` are not run: they talk to services that exist only on GitHub's runners, so ions does what they do on this machine. Artifacts are those of the run, in `--temp`, and `run-id` and `repository` of `download-artifact` are not supported. Caches are in the cache folder (`--cache`) and last between runs; they are not kept apart by branch, and nothing expires or is evicted. The digest of an artifact is of the files, not of GitHub's archive. Every version of those actions behaves as v4.
 - **Node.** A JavaScript action runs with the `node` on `PATH` when its major version is that of the action or newer; GitHub always runs the version the action names. When there is none, the official build is downloaded into the cache. `--node` names a binary.
 - **Docker.** Container actions and `docker://` steps run through the `docker` command, with Linux containers. The mounts, `HOME` and the environment are those GitHub uses; the network, the user and what else `docker run` is given on GitHub are not. A job that asks for `macos` or `windows` labels fails a container step, as on GitHub, whatever this machine can do.

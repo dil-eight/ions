@@ -105,7 +105,7 @@ jobs:
         with:
           ref: fidelity-checkout
           path: old
-      - run: echo "=> twice here $(git rev-list --count HEAD) [$(git branch --show-current)] old $(git -C old rev-parse HEAD) status [$(git status --short)]"
+      - run: echo "=> twice here $(git rev-list --count HEAD) [$(git branch --show-current)] old $(git -C old rev-parse HEAD) status [$(git status --short old)]"
 
   sparse-cone:
     runs-on: ubuntu-latest

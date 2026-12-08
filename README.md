@@ -18,7 +18,7 @@ ions plan .github/workflows/ci.yml     # which jobs would run, and why not the o
 ions run  .github/workflows/ci.yml     # run them here
 ```
 
-Every job gets an empty folder of its own, as on GitHub, and `actions/checkout` fills it from your repository: the commit that is checked out, with the changes you have not committed. Steps run as you, with no sandbox. Run only workflows you trust, and the actions they use.
+Every job gets an empty folder of its own, as on GitHub, and `actions/checkout` fills it from your repository: the commit that is checked out, with the changes you have not committed, and one commit deep unless `fetch-depth` says otherwise, as on GitHub. Steps run as you, with no sandbox. Run only workflows you trust, and the actions they use.
 
 ```
 $ ions run ci.yml --host-labels ubuntu-latest

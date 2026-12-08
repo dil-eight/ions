@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -42,6 +43,10 @@ func TestAgainstGitHub(t *testing.T) {
 		})
 	}
 }
+
+// workFolder is a path in a message, of which only the last name is the
+// same on every machine.
+var workFolder = regexp.MustCompile(`'[^']*/([^'/]+)'`)
 
 func compare(t *testing.T, rec Recording) {
 	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
@@ -250,6 +255,10 @@ func compare(t *testing.T, rec Recording) {
 					// What GitHub says about its own runners is not ions' to say.
 					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
+					}
+					if strings.HasPrefix(a.Message, "Repository path '") {
+						// The folder of a job is elsewhere on every machine.
+						a.Message = workFolder.ReplaceAllString(strings.ReplaceAll(a.Message, `\`, "/"), "'$1'")
 					}
 					out = append(out, fmt.Sprintf("%s [%s] %q %s:%d-%d:%d-%d", a.Level, a.Title, a.Message, a.File, a.StartLine, a.EndLine, a.StartColumn, a.EndColumn))
 				}
