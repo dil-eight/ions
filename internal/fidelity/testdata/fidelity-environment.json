@@ -1,0 +1,88 @@
+{
+  "workflow": "fidelity-environment.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48160845829",
+  "recorded": "2026-12-08",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "behind",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e named success gave [environment], here [repository]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "named success gave [environment], here [repository]"
+      ]
+    },
+    {
+      "name": "empty",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e where [repository]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "where [repository]"
+      ]
+    },
+    {
+      "name": "mapped (fidelity, repository)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e where [environment]\"; echo \"where=environment\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "where [environment]"
+      ]
+    },
+    {
+      "name": "named repository",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run eval \"$SHOW\"; echo \"=\u003e job env [$JOB_WHERE]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "where [environment] only-environment [there] only-repository [kept] key-of-environment [true] key-of-repository [false]",
+        "job env [environment]"
+      ]
+    },
+    {
+      "name": "none",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run eval \"$SHOW\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "where [repository] only-environment [] only-repository [kept] key-of-environment [false] key-of-repository [true]"
+      ]
+    },
+    {
+      "name": "other-case",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e where [environment]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "where [environment]"
+      ]
+    }
+  ]
+}
