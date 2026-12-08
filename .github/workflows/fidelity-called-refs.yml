@@ -6,6 +6,8 @@ on:
       who:
         type: string
         default: none
+# The workflow that is named with its repository is of the commit its ref
+# names, which is not asked to be that of the run.
 jobs:
   inner:
     runs-on: ubuntu-latest
@@ -13,4 +15,4 @@ jobs:
       - run: |
           echo "=> called ${{ inputs.who }} github.workflow_ref=${{ github.workflow_ref }} github.workflow=${{ github.workflow }}"
           echo "=> called job.workflow_ref=${{ job.workflow_ref }} repository=${{ job.workflow_repository }} path=${{ job.workflow_file_path }}"
-          echo "=> called same sha: job ${{ job.workflow_sha == github.sha }} github ${{ github.workflow_sha == github.sha }} env $GITHUB_WORKFLOW_REF"
+          echo "=> called same sha: job ${{ inputs.who == 'remote' || job.workflow_sha == github.sha }} github ${{ github.workflow_sha == github.sha }} env $GITHUB_WORKFLOW_REF"
