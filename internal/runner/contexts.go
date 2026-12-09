@@ -58,16 +58,8 @@ func (r *run) buildGitHub(eventPath string) {
 			}
 		}
 	}
-	// workflow_run runs on the default branch of the repository, whatever
-	// branch the run it follows was on.
-	if o.Event == "workflow_run" && o.Payload != nil {
-		if repo, ok := o.Payload.Get("repository"); ok {
-			if ro, ok := repo.(*expr.Object); ok {
-				if b, ok := ro.Get("default_branch"); ok && expr.ToString(b) != "" {
-					pullRef = "refs/heads/" + expr.ToString(b)
-				}
-			}
-		}
+	if ref := eventRef(o.Event, o.Payload); ref != "" {
+		pullRef = ref
 	}
 	sha := get("sha", baseSHA)
 	if sha == "" {
@@ -281,4 +273,50 @@ func stringMap(o *expr.Object) map[string]string {
 		m[key] = expr.ToString(v)
 	}
 	return m
+}
+
+// defaultBranchEvents run on the default branch of the repository, as GitHub
+// ran them in dil-eight/ions-fidelity: a delete is not of the ref it deleted,
+// and a workflow_run not of the branch of the run it follows.
+var defaultBranchEvents = map[string]bool{
+	"issues": true, "issue_comment": true, "repository_dispatch": true, "delete": true, "workflow_run": true,
+}
+
+// eventRef gives the ref GitHub gives a run of an event from its payload, or
+// "" when the payload does not tell or the event is not one of those.
+func eventRef(event string, payload *expr.Object) string {
+	if payload == nil {
+		return ""
+	}
+	text := func(keys ...string) string {
+		var v any = payload
+		for _, k := range keys {
+			o, ok := v.(*expr.Object)
+			if !ok {
+				return ""
+			}
+			if v, ok = o.Get(k); !ok {
+				return ""
+			}
+		}
+		return expr.ToString(v)
+	}
+	switch {
+	case defaultBranchEvents[event]:
+		if b := text("repository", "default_branch"); b != "" {
+			return "refs/heads/" + b
+		}
+	case event == "create":
+		switch name := text("ref"); text("ref_type") {
+		case "tag":
+			return "refs/tags/" + name
+		case "branch":
+			return "refs/heads/" + name
+		}
+	case event == "release":
+		if tag := text("release", "tag_name"); tag != "" {
+			return "refs/tags/" + tag
+		}
+	}
+	return ""
 }

@@ -238,6 +238,13 @@ The filters of `pull_request`, recorded on 2026-12-09 with a pull request (dil-e
 - `paths` and `paths-ignore` are held to every file of the pull request against its base, not only to those of the last push: a file of the second commit started a workflow on `synchronize` and again on `reopened`; they hold for `closed` too;
 - `tags` alone, without `branches`, starts nothing for a pull request.
 
+The refs of other events, recorded on 2026-12-09 in `dil-eight/ions-fidelity` with [`fidelity-events.yml`](../internal/fidelity/repos/ions-fidelity/.github/workflows/fidelity-events.yml), for an issue opened, commented on and closed, a `repository_dispatch`, a tag and a branch created and deleted, and a release published (`TestEventRefs`):
+
+- `issues`, `issue_comment`, `repository_dispatch` and `delete` run on the default branch: `github.ref` is `refs/heads/<default branch>`, also when the ref deleted was a tag;
+- `create` runs on the ref created, `refs/tags/<tag>` or `refs/heads/<branch>`, and `release` on `refs/tags/<tag of the release>`; publishing a release with a new tag also makes a `create` of that tag;
+- `github.event.action` of a `repository_dispatch` is its `event_type`; an issue that is opened or closed also makes an `issues` event with the action `status_changed`;
+- ions takes these refs from the payload given with `--event-file`: `repository.default_branch`, `ref` and `ref_type`, `release.tag_name`. Without them it takes the ref from git.
+
 The filters of `workflow_run`, recorded on 2026-12-09 in `dil-eight/ions-fidelity` (`TestWorkflowRunFiltersAsGitHubTookThem`): a workflow was started there on `main` and on another branch, and probe workflows waited for it:
 
 - without `types` a workflow starts three times for one run it waits for: `requested`, `in_progress` and `completed`;
@@ -308,7 +315,7 @@ JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
 ## Not checked yet
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
-- Events other than `workflow_dispatch`, `workflow_call`, `pull_request` and `pull_request_target`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
+- `schedule` and the events not named above: `github.ref` comes from git or `--github`, not from the event. A `schedule` was not recorded, since its workflow would run every few minutes until it is removed. The `github.event` payload of every event is what is given with `--event-file`; ions does not make one up.
 - The filters of the events with `branches` other than `push`, `pull_request`, `pull_request_target` and `workflow_run` are not looked at, and a `schedule` starts whenever it is asked for.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub.
