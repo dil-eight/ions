@@ -342,6 +342,9 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	}
 	if s.phase == phaseMain {
 		if kind := builtinKind(s.step.Uses); kind != "" {
+			if builtinOldNode(kind, s.step.Uses) {
+				j.ranOldNode(s.step.Uses)
+			}
 			if handled, conclusion, code := s.builtin(kind); handled {
 				return conclusion, code
 			}
@@ -383,7 +386,8 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	if err != nil {
 		return fail("%v", err)
 	}
-	if s.phase == phaseMain && la.ref.Kind == action.Local && !act.registered &&
+	// It says so when the main runs, and again when the post does.
+	if (s.phase == phaseMain && !act.registered || s.phase == phasePost) && la.ref.Kind == action.Local &&
 		(runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != "") {
 		// The repository is not there when the job is set up, so the pre of
 		// a local action cannot run; GitHub says so.
@@ -511,6 +515,9 @@ func (s *stepRun) executeNode(la *loaded, file string, inputs, env *expr.Object)
 	fail := func(format string, args ...any) (string, *int) {
 		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
+	}
+	if s.phase == phaseMain && la.action.Runs.OldNode() {
+		j.ranOldNode(s.step.Uses)
 	}
 	script := filepath.Join(la.dir, filepath.FromSlash(file))
 	if info, err := os.Stat(script); err != nil || info.IsDir() {

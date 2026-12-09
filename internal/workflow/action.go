@@ -77,14 +77,17 @@ func (r ActionRuns) IsNode() bool {
 	return strings.HasPrefix(r.Using, "node")
 }
 
-// NodeVersion gives the major version of Node an action asks for, as GitHub
-// runs it: node12 and node16 actions run with Node 20.
+// NodeVersion gives the major version of Node an action is run with, as
+// GitHub runs it: every one with Node 24, those that ask for node12, node16
+// and node20 too.
 func (r ActionRuns) NodeVersion() int {
-	switch r.Using {
-	case "node24":
-		return 24
-	}
-	return 20
+	return 24
+}
+
+// OldNode reports whether the action asks for a Node before 24, which GitHub
+// warns about.
+func (r ActionRuns) OldNode() bool {
+	return r.IsNode() && r.Using != "node24"
 }
 
 // LoadAction reads the action.yml, or action.yaml, in a folder.

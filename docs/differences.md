@@ -28,6 +28,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-environment.yml`](../.github/workflows/fidelity-environment.yml): whose variables and secrets a job with an environment reads, and from when. The repository holds the environment `fidelity` and the values the file names;
 - [`fidelity-artifact-runs.yml`](../.github/workflows/fidelity-artifact-runs.yml): `download-artifact` with `run-id`, `repository` and `github-token`;
 - [`fidelity-step-summary.yml`](../.github/workflows/fidelity-step-summary.yml): `GITHUB_STEP_SUMMARY`: the file every step gets, the steps of a composite action, and the error for a summary that is too large;
+- [`fidelity-node-versions.yml`](../.github/workflows/fidelity-node-versions.yml): JavaScript actions that ask for `node12` to `node24`, the warning about them, and the old commands `set-output` and `save-state`;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
@@ -235,6 +236,13 @@ Actions:
 - a Docker action of another repository with a Dockerfile: its image is built in a step `Build <action>` before the first step of the job, once for the job however many steps use it; the image of an action of the repository itself is built by the step that uses it;
 - a remote composite action that uses an action with a `pre`: GitHub runs that `pre` before the first step, in a "Pre Run" step of the composite action, once for every use of it, and so does ions.
 
+JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
+
+- an action that asks for `node12`, `node16`, `node20` or `node24` runs with Node 24;
+- a job that ran actions asking for a Node before 24 has one warning at its end: `Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: <actions>. For more information see: …`, with every such action once, as the step names it (`./.github/actions/x`, `actions/checkout@v4`), in the order of their names; a step that was skipped does not count, and `node12` and `node16` count as `node20` do;
+- every `::set-output::` and `::save-state::` line gives a warning: ``The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: …``; the command still works;
+- `` `pre` execution is not supported for local action from '<action>' `` is said when the main of a local action with a `pre` runs, and again when its post does.
+
 `GITHUB_STEP_SUMMARY`, recorded with `fidelity-step-summary.yml`:
 
 - every step has a file of its own, empty at the start, and the files of the steps before it stay where they were; a step of a composite action has a file of its own too, and neither the next step of the action nor the next step of the job sees what it wrote;
@@ -259,7 +267,7 @@ Actions:
   - With `--in-place` a checkout into the folder itself does nothing, also when `ref` names another commit (ions warns); a checkout into another `path` is done.
   - A step that asks for another repository runs the real action, which needs a token.
 - **Artifacts and caches are ions' own.** `actions/upload-artifact`, `download-artifact` and `cache` are not run: they talk to services that exist only on GitHub's runners, so ions does what they do on this machine. Artifacts are those of the run, in `--temp`, and go with it. With `--artifacts DIR` they are kept: every run has a folder in `DIR` named by its id, with a folder for every artifact that holds its files as they are, so they can be looked at, removed, or put there by hand. Such a run gets the next number that is free in `DIR` as `github.run_id`, or the id given with `--github run_id=`, and says where its artifacts are. `download-artifact` with a `run-id` that names another folder of `DIR` takes the artifacts from there, with a token or without: on GitHub a `run-id` without a token is not looked at, and here it is, when that run is kept on this machine. With `github-token`, `download-artifact` takes the artifacts of the run and the repository that `run-id` and `repository` name from GitHub's API, with that token, which goes to the API and nowhere else; the run itself, asked for that way, is still answered from this machine. `--offline` fails such a step. Caches are in the cache folder (`--cache`) and last between runs; they are not kept apart by branch, and nothing expires or is evicted. The digest of an artifact is of the files, not of GitHub's archive. Every version of those actions behaves as v4.
-- **Node.** A JavaScript action runs with the `node` on `PATH` when its major version is that of the action or newer; GitHub always runs the version the action names. When there is none, the official build is downloaded into the cache. `--node` names a binary.
+- **Node.** A JavaScript action runs with Node 24, as on GitHub, whatever `node12` to `node24` it asks for: with the `node` on `PATH` when it is 24 or newer, else with the official build of Node 24, downloaded into the cache. `--node` names a binary. For the actions ions does itself (`checkout`, `upload-artifact`, `download-artifact`, `cache`) the warning about an old Node is told from the version the step names, `vN` or `vN.x.y`, by what their `action.yml` ask for; a step that names a commit gets none.
 - **Docker.** Container actions and `docker://` steps run through the `docker` command, with Linux containers. The mounts, `HOME` and the environment are those GitHub uses; the network, the user and what else `docker run` is given on GitHub are not. A job that asks for `macos` or `windows` labels fails a container step, as on GitHub, whatever this machine can do.
 - **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
 - **Reusable workflows.** For a workflow named with its repository, `job.workflow_ref` ends with `refs/tags/` and the ref when it looks like a version (`v4`, `1.2.3`) and with `refs/heads/` otherwise: ions does not ask GitHub which it is. `ions plan` shows the jobs of a called workflow after the job that calls it, and has to read that workflow for it, from GitHub when it is of another repository.
@@ -285,7 +293,6 @@ Actions:
 - What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`, `workflow_call`, `pull_request` and `pull_request_target`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
-- GitHub warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
 

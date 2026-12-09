@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dil-eight/ions/internal/event"
@@ -35,6 +36,10 @@ type jobRun struct {
 	seq, extra int
 	// posts are the actions whose steps have run and that have a post.
 	posts []*actionRun
+	// oldNode are the actions, as the steps name them, that ran and ask for
+	// a Node before 24.
+	oldNodeMu sync.Mutex
+	oldNode   map[string]bool
 	// acts are the actions the steps use, by step and by the use of the
 	// composite actions around it.
 	acts map[actKey]*actionRun
@@ -99,6 +104,7 @@ func (in *instance) run() {
 		})
 		j.runSteps()
 		timer.Stop()
+		j.warnOldNode()
 
 		switch {
 		case in.soft.Err() != nil:
@@ -365,4 +371,31 @@ func firstLine(s string) string {
 		return s[:i]
 	}
 	return s
+}
+
+// ranOldNode notes that a step ran an action that asks for a Node before 24.
+func (j *jobRun) ranOldNode(uses string) {
+	j.oldNodeMu.Lock()
+	defer j.oldNodeMu.Unlock()
+	if j.oldNode == nil {
+		j.oldNode = map[string]bool{}
+	}
+	j.oldNode[uses] = true
+}
+
+// warnOldNode says, as GitHub does once for a job, which of the actions that
+// ran ask for a Node before 24, which GitHub runs with Node 24 all the same.
+func (j *jobRun) warnOldNode() {
+	j.oldNodeMu.Lock()
+	defer j.oldNodeMu.Unlock()
+	if len(j.oldNode) == 0 {
+		return
+	}
+	names := make([]string, 0, len(j.oldNode))
+	for name := range j.oldNode {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	j.in.annotate(0, "warning", "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: "+
+		strings.Join(names, ", ")+". For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/")
 }

@@ -317,7 +317,7 @@ func compare(t *testing.T, rec Recording) {
 				var out []string
 				for _, a := range list {
 					// What GitHub says about its own runners is not ions' to say.
-					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") || strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
+					if strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
 					}
 					if strings.HasPrefix(a.Message, "Repository path '") {

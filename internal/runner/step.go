@@ -685,6 +685,7 @@ func (s *stepRun) output(line string) {
 	case "echo":
 		// Commands are not echoed.
 	case "save-state":
+		s.deprecatedCommand(cmd.Name)
 		if name := cmd.Props["name"]; name != "" {
 			if s.saved == nil {
 				s.saved = map[string]string{}
@@ -692,6 +693,7 @@ func (s *stepRun) output(line string) {
 			s.saved[name] = cmd.Message
 		}
 	case "set-output":
+		s.deprecatedCommand(cmd.Name)
 		if name := cmd.Props["name"]; name != "" {
 			s.outputs.Set(name, cmd.Message)
 		}
@@ -965,4 +967,13 @@ func annotationPlace(hasFile bool, line, endLine, col, endCol int) (int, int, in
 		endCol = col
 	}
 	return line, endLine, col, endCol
+}
+
+// deprecatedCommand warns, every time, about a command GitHub still takes
+// but means to switch off.
+func (s *stepRun) deprecatedCommand(name string) {
+	in := s.j.in
+	in.r.emit(event.Event{Kind: event.Annotation, Job: in.js.job.ID, Key: in.key, Step: s.number, Level: "warning",
+		Message: fmt.Sprintf("The `%s` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. "+
+			"For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/", name)})
 }

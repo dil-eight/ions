@@ -53,7 +53,8 @@ jobs:
 `)
 	withActions(t, h, nil)
 	r := h.run(context.Background())
-	check(t, "jobs", r.jobs()+"\n"+r.annotations("use")+r.annotations("build"), "build=success use=success\n")
+	check(t, "jobs", r.jobs()+"\n"+r.annotations("use")+"\n"+r.annotations("build"),
+		"build=success use=success\n"+oldNodeWarning("actions/download-artifact@v4")+"\n"+oldNodeWarning("actions/upload-artifact@v4"))
 	if got := r.lines("build"); !strings.Contains(got, "id=1 digest=true") {
 		t.Errorf("build:\n%s", got)
 	}
@@ -160,7 +161,8 @@ jobs:
 	writeFile(t, h.o.Dir, "lock.txt", "v1\n")
 	withActions(t, h, nil)
 	r := h.run(context.Background())
-	check(t, "jobs", r.jobs()+"\n"+r.annotations("save")+r.annotations("restore"), "save=success restore=success prefix=success miss=success\n")
+	check(t, "jobs", r.jobs()+"\n"+r.annotations("save")+"\n"+r.annotations("restore"),
+		"save=success restore=success prefix=success miss=success\n"+oldNodeWarning("actions/cache@v4")+"\n"+oldNodeWarning("actions/cache@v4"))
 	for key, want := range map[string]string{
 		"save":    "hit=[]",
 		"restore": "hit=[true] built",
@@ -177,4 +179,16 @@ jobs:
 	if got := r.lines("restore"); !strings.Contains(got, "not saving cache") {
 		t.Errorf("restore:\n%s", got)
 	}
+}
+
+// oldNodeWarning is what GitHub says at the end of a job that ran actions
+// asking for a Node before 24.
+func oldNodeWarning(actions string) string {
+	return "warning: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: " +
+		actions + ". For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+}
+
+func deprecatedCommand(name string) string {
+	return "warning: The `" + name + "` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. " +
+		"For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
 }

@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/dil-eight/ions/internal/action"
@@ -104,4 +105,33 @@ func (s *stepRun) warning(format string, args ...any) {
 func (s *stepRun) failure(format string, args ...any) string {
 	s.annotateError(s.j.in.r.mask(fmt.Sprintf(format, args...)))
 	return event.Failure
+}
+
+// nodeFrom is the first major version of each action ions does itself that
+// asks for node24, as their action.yml say: the ones before ask for node12,
+// node16 or node20.
+var nodeFrom = map[string]int{
+	"checkout":          5,
+	"upload-artifact":   6,
+	"download-artifact": 7,
+	"cache":             5,
+	"cache-restore":     5,
+	"cache-save":        5,
+}
+
+// builtinOldNode reports whether a step that uses an action ions does itself
+// names a version of it that asks for a Node before 24. A version that is not
+// vN or vN.x.y, such as a commit, is not known, and is taken as a new one.
+func builtinOldNode(kind, uses string) bool {
+	ref, err := action.ParseRef(uses)
+	if err != nil {
+		return false
+	}
+	v, ok := strings.CutPrefix(ref.Version, "v")
+	if !ok {
+		return false
+	}
+	major, _, _ := strings.Cut(v, ".")
+	n, err := strconv.Atoi(major)
+	return err == nil && n < nodeFrom[kind]
 }

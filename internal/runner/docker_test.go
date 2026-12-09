@@ -119,7 +119,7 @@ ENTRYPOINT ["/entrypoint.sh"]
 		}
 	}
 	r := h.run(context.Background())
-	check(t, "jobs", r.jobs()+"\n"+r.annotations("a"), "a=success\n")
+	check(t, "jobs", r.jobs()+"\n"+r.annotations("a"), "a=success\n"+deprecatedCommand("save-state"))
 	out := r.lines("a")
 	for _, want := range []string{"hello Dockerfile Dockerfile from-action", "message said-Dockerfile", "post kept"} {
 		if !strings.Contains(out, want) {
