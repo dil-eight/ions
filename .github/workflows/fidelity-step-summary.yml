@@ -67,6 +67,8 @@ jobs:
           echo "=> after sees nothing of the action: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
           echo "COMPOSITE after" >> "$GITHUB_STEP_SUMMARY"
 
+  # The lines are short: a step that wrote one line of a mebibyte did not end
+  # on GitHub in fourteen minutes, and the run was cancelled.
   large:
     runs-on: ubuntu-latest
     steps:
@@ -74,16 +76,21 @@ jobs:
         run: echo "LARGE before" >> "$GITHUB_STEP_SUMMARY"
       - name: at the limit
         run: |
-          head -c 1048575 /dev/zero | tr '\0' 'a' >> "$GITHUB_STEP_SUMMARY"
-          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "LARGE at the limit" >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' a)" | head -n 1023 >> "$GITHUB_STEP_SUMMARY"
+          printf '%1004s\n' | tr ' ' a >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
       - name: over the limit
         run: |
           echo "LARGE over the limit" >> "$GITHUB_STEP_SUMMARY"
-          head -c 1048576 /dev/zero | tr '\0' 'b' >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' b)" | head -n 1023 >> "$GITHUB_STEP_SUMMARY"
+          printf '%1003s\n' | tr ' ' b >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
       - name: far over the limit
         run: |
           echo "LARGE far over the limit" >> "$GITHUB_STEP_SUMMARY"
-          head -c 3000000 /dev/zero | tr '\0' 'c' >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' c)" | head -n 3000 >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
       - name: after
         run: echo "LARGE after" >> "$GITHUB_STEP_SUMMARY"
 
