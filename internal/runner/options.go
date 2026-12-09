@@ -37,6 +37,12 @@ type Options struct {
 	Event string
 	// Payload is the payload of the event: github.event.
 	Payload *expr.Object
+	// Artifacts is a folder that keeps the artifacts of runs, each run in
+	// a folder named by its id, with a folder for every artifact in it.
+	// The run gets the next id that is free there, unless GitHub names a
+	// run_id, and download-artifact finds the earlier runs by run-id. Empty
+	// means the artifacts are among the files of the run and go with them.
+	Artifacts string
 	// Changed are the files the event changed, with paths from the root of
 	// the repository, for the paths filters of on. Nil means they are not
 	// given: they are then asked of git, with the commits the payload

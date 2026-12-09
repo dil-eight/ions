@@ -21,8 +21,11 @@ import (
 // jobs of the workflows they call, share. They are folders under the files
 // of the run, so --temp keeps them.
 type artifactStore struct {
-	mu    sync.Mutex
-	dir   string
+	mu  sync.Mutex
+	dir string
+	// kept is the folder that holds the artifacts of all runs, when they
+	// are kept between runs: dir is then the folder of this run in it.
+	kept  string
 	next  int
 	items map[string]*artifact
 }
@@ -34,8 +37,10 @@ type artifact struct {
 	digest string
 	files  []string
 	// url is where the archive of an artifact of another run is, on
-	// GitHub.
-	url string
+	// GitHub, and root the folder of a run on this machine that is not
+	// this one.
+	url  string
+	root string
 }
 
 func newArtifactStore(dir string) *artifactStore {
@@ -289,7 +294,16 @@ func (s *stepRun) downloadArtifact() string {
 
 	store := r.artifacts
 	items := store.items
-	if remote {
+	if earlier := r.earlierRun(in["run-id"], in["repository"], github); earlier != "" {
+		// A run that was kept on this machine is asked for by its id,
+		// with a token or without.
+		s.info("Downloading artifacts from the run %s on this machine: %s", in["run-id"], earlier)
+		found, err := artifactsIn(earlier)
+		if err != nil {
+			return s.failure("Unable to download artifact(s): %v", err)
+		}
+		items, asked = found, true
+	} else if remote {
 		s.info("Downloading artifacts from %s, run %s", repository, runID)
 		found, err := r.artifactsOf(j.in.soft, repository, runID, in["github-token"])
 		if err != nil {
@@ -367,7 +381,11 @@ func (s *stepRun) downloadArtifact() string {
 			}
 		}
 		for _, rel := range a.files {
-			from := filepath.Join(store.dir, a.name, filepath.FromSlash(rel))
+			root := store.dir
+			if a.root != "" {
+				root = a.root
+			}
+			from := filepath.Join(root, a.name, filepath.FromSlash(rel))
 			to := filepath.Join(target, filepath.FromSlash(rel))
 			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 				return s.failure("%v", err)

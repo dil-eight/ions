@@ -52,6 +52,8 @@ A job that calls a reusable workflow (`uses:` on the job) has events of its own,
 | `workflow` | The `name` of the workflow, or its path when it has none. |
 | `path` | The workflow file, as given. |
 | `event` | The event the run is for: `push`, `workflow_dispatch`, ... |
+| `run_id` | `github.run_id`: `1`, the id given with `--github run_id=`, or with `--artifacts` the next number that is free in that folder. |
+| `artifacts` | With `--artifacts`, the folder that keeps the artifacts of this run. |
 
 ### job.planned
 

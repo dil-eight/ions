@@ -84,6 +84,10 @@ type Event struct {
 	Workflow string `json:"workflow,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Event    string `json:"event,omitempty"`
+	// RunID is github.run_id, and Artifacts the folder that keeps the
+	// artifacts of the run when they are kept between runs.
+	RunID     string `json:"run_id,omitempty"`
+	Artifacts string `json:"artifacts,omitempty"`
 
 	// Job is the id of a job in the file; Key tells the jobs of a matrix
 	// apart: "build" for a job without a matrix, "build[0]" with one.

@@ -71,6 +71,11 @@ Flags:
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
   --temp DIR             keep the files of the run in this folder
+  --artifacts DIR        keep the artifacts of the run in this folder, in a folder
+                         named by the id of the run with one folder for every
+                         artifact. The run gets the next number that is free there
+                         (or --github run_id=ID), and download-artifact with
+                         run-id finds the artifacts of the earlier runs in it
   --cache DIR            where downloaded actions and Node are kept between runs
                          (default: the user cache folder, in ions)
   --offline              use only what the cache has: download no action and no Node
@@ -164,6 +169,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		cache            = fs.String("cache", "", "")
 		offline          = fs.Bool("offline", false, "")
 		always           = fs.Bool("always", false, "")
+		artifacts        = fs.String("artifacts", "", "")
 		node             = fs.String("node", "", "")
 
 		jobs, inputs, secrets, vars, github, changed list
@@ -196,17 +202,18 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	o := runner.Options{
-		Dir:      *dir,
-		InPlace:  *inPlace,
-		Event:    *eventName,
-		Always:   *always,
-		Jobs:     jobs,
-		Parallel: *parallel,
-		TempDir:  *temp,
-		Inputs:   map[string]string{},
-		Secrets:  map[string]string{},
-		Vars:     map[string]string{},
-		GitHub:   map[string]string{},
+		Dir:       *dir,
+		InPlace:   *inPlace,
+		Event:     *eventName,
+		Always:    *always,
+		Artifacts: *artifacts,
+		Jobs:      jobs,
+		Parallel:  *parallel,
+		TempDir:   *temp,
+		Inputs:    map[string]string{},
+		Secrets:   map[string]string{},
+		Vars:      map[string]string{},
+		GitHub:    map[string]string{},
 	}
 	if *cache != "" || *offline || *node != "" || tokenFromEnv() != "" {
 		store := &action.Store{Dir: *cache, Offline: *offline, NodeBinary: *node, Token: tokenFromEnv()}

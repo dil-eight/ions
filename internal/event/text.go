@@ -60,6 +60,9 @@ func textLines(e Event) []string {
 		if name == "" {
 			name = e.Path
 		}
+		if e.Artifacts != "" {
+			return []string{fmt.Sprintf("Run %s on %s", name, e.Event), fmt.Sprintf("Run %s: its artifacts are kept in %s", e.RunID, e.Artifacts)}
+		}
 		return []string{fmt.Sprintf("Run %s on %s", name, e.Event)}
 	case RunNotStarted:
 		name := e.Workflow

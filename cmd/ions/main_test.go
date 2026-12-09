@@ -307,3 +307,92 @@ func TestPathsFiltersAskGit(t *testing.T) {
 		}
 	}
 }
+
+// Artifacts that are kept: a run finds those of the runs before it by
+// their id, and the folders are plain ones.
+func TestArtifactsOfEarlierRuns(t *testing.T) {
+	dir := write(t, map[string]string{
+		"build.yml": `on: push
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - run: mkdir out && echo "built by run ${{ github.run_id }}" > out/app.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: out/
+`,
+		"use.yml": `on:
+  workflow_dispatch:
+    inputs:
+      run:
+        required: true
+jobs:
+  use:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: got
+          run-id: ${{ inputs.run }}
+      - run: cat got/app.txt
+`,
+		"plain.yml": "on: push\njobs:\n  a:\n    runs-on: self-hosted\n    steps:\n      - run: echo none\n",
+	})
+	kept := filepath.Join(t.TempDir(), "kept")
+	run := func(want int, args ...string) string {
+		t.Helper()
+		code, out, errOut := ions(t, append([]string{"run", "--dir", dir, "--artifacts", kept}, args...)...)
+		if code != want {
+			t.Fatalf("%v: exit code %d, want %d\n%s\n%s", args, code, want, out, errOut)
+		}
+		return out + errOut
+	}
+	if out := run(exitSuccess, filepath.Join(dir, "build.yml")); !strings.Contains(out, "Run 1: its artifacts are kept in "+filepath.Join(kept, "1")) {
+		t.Errorf("the first run:\n%s", out)
+	}
+	run(exitSuccess, filepath.Join(dir, "build.yml"))
+	for id, want := range map[string]string{"1": "built by run 1\n", "2": "built by run 2\n"} {
+		if text, _ := os.ReadFile(filepath.Join(kept, id, "app", "app.txt")); string(text) != want {
+			t.Errorf("the artifact of run %s holds %q", id, text)
+		}
+	}
+	if out := run(exitSuccess, filepath.Join(dir, "use.yml"), "--input", "run=1"); !strings.Contains(out, "| built by run 1") {
+		t.Errorf("a run that uses the first:\n%s", out)
+	}
+	if out := run(exitSuccess, filepath.Join(dir, "use.yml"), "--input", "run=2"); !strings.Contains(out, "| built by run 2") {
+		t.Errorf("a run that uses the second:\n%s", out)
+	}
+	// A folder made by hand is an artifact of a run as well.
+	if err := os.MkdirAll(filepath.Join(kept, "by-hand", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(kept, "by-hand", "app", "app.txt"), []byte("put here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := run(exitSuccess, filepath.Join(dir, "use.yml"), "--input", "run=by-hand"); !strings.Contains(out, "| put here") {
+		t.Errorf("a run that uses a folder made by hand:\n%s", out)
+	}
+	if out := run(exitFailure, filepath.Join(dir, "use.yml"), "--input", "run=77"); !strings.Contains(out, "Artifact not found for name: app") {
+		t.Errorf("a run that is not there:\n%s", out)
+	}
+	// Runs that upload nothing leave no folder, and a run id that is given
+	// and taken is refused.
+	entries, _ := os.ReadDir(kept)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if got := strings.Join(names, " "); got != "1 2 by-hand" {
+		t.Errorf("the folder of the kept artifacts holds %s", got)
+	}
+	if out := run(exitUsage, filepath.Join(dir, "build.yml"), "--github", "run_id=2"); !strings.Contains(out, "the run 2 already has artifacts") {
+		t.Errorf("a run id that is taken:\n%s", out)
+	}
+	run(exitSuccess, filepath.Join(dir, "build.yml"), "--github", "run_id=nightly")
+	if _, err := os.Stat(filepath.Join(kept, "nightly", "app", "app.txt")); err != nil {
+		t.Error(err)
+	}
+}

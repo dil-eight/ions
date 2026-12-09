@@ -30,7 +30,7 @@ func Run(ctx context.Context, o Options) (string, error) {
 	}
 
 	start := r.o.now()
-	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event})
+	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event, RunID: r.runID(), Artifacts: r.artifactsDir()})
 
 	conclusion := r.execute(ctx)
 	ms := r.o.now().Sub(start).Milliseconds()
@@ -92,7 +92,7 @@ func Plan(o Options) error {
 	if started, err := r.started(); err != nil || !started {
 		return err
 	}
-	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event})
+	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event, RunID: r.runID(), Artifacts: r.artifactsDir()})
 	r.planReady()
 	return nil
 }
@@ -111,6 +111,11 @@ func (r *run) prepare() error {
 		}
 		r.temp = temp
 	}
+	if r.artifacts == nil && r.o.Artifacts != "" {
+		if err := r.keepArtifacts(); err != nil {
+			return err
+		}
+	}
 	if r.artifacts == nil {
 		r.artifacts = newArtifactStore(filepath.Join(r.temp, "artifacts"))
 	}
@@ -128,6 +133,10 @@ func (r *run) prepare() error {
 }
 
 func (r *run) cleanUp() {
+	if r.artifacts != nil && r.artifacts.kept != "" && r.o.artifacts == nil {
+		// A run that uploaded nothing leaves no folder behind.
+		_ = os.Remove(r.artifacts.dir)
+	}
 	if r.o.TempDir == "" {
 		_ = os.RemoveAll(r.temp)
 	}
