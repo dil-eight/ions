@@ -18,7 +18,7 @@ jobs:
           sleep 300
           echo "=> plain: never"
       - if: always()
-        run: echo "=> plain after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+        run: echo "=> plain after ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
 
   exit0:
     runs-on: ubuntu-latest
@@ -31,7 +31,7 @@ jobs:
           sleep 300 & wait
           echo "=> exit0: never"
       - if: always()
-        run: echo "=> exit0 after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+        run: echo "=> exit0 after ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
 
   exit3:
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
           sleep 300 & wait
           echo "=> exit3: never"
       - if: always()
-        run: echo "=> exit3 after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+        run: echo "=> exit3 after ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
 
   ignore:
     runs-on: ubuntu-latest
@@ -61,7 +61,7 @@ jobs:
           done
           echo "=> ignore: never"
       - if: always()
-        run: echo "=> ignore after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+        run: echo "=> ignore after ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
 
   queued:
     strategy:
