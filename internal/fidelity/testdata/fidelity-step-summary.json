@@ -1,0 +1,237 @@
+{
+  "workflow": "fidelity-step-summary.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48277315212",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "composite",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "before",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-summary",
+          "conclusion": "success"
+        },
+        {
+          "name": "after",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "composite first file: step",
+        "composite second sees the first: 0",
+        "composite second has the file of the first: no",
+        "after sees nothing of the action: 0"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
+      ]
+    },
+    {
+      "name": "files",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "first",
+          "conclusion": "success"
+        },
+        {
+          "name": "second",
+          "conclusion": "success"
+        },
+        {
+          "name": "overwritten",
+          "conclusion": "success"
+        },
+        {
+          "name": "removed",
+          "conclusion": "success"
+        },
+        {
+          "name": "after the removed one",
+          "conclusion": "success"
+        },
+        {
+          "name": "only spaces",
+          "conclusion": "success"
+        },
+        {
+          "name": "failing",
+          "conclusion": "success"
+        },
+        {
+          "name": "masked",
+          "conclusion": "success"
+        },
+        {
+          "name": "markdown",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "the file is there: yes",
+        "its size at the start: 0",
+        "another file than the first step had: yes",
+        "the file of the first step is still there: yes",
+        "its size at the start: 0"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "large",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "before",
+          "conclusion": "success"
+        },
+        {
+          "name": "at the limit",
+          "conclusion": "success"
+        },
+        {
+          "name": "over the limit",
+          "conclusion": "success"
+        },
+        {
+          "name": "far over the limit",
+          "conclusion": "success"
+        },
+        {
+          "name": "after",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "bytes: 1048576",
+        "bytes: 1048577",
+        "bytes: 3072025"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "$GITHUB_STEP_SUMMARY upload aborted, supports content up to a size of 1024k, got 3000k. For more information see: https://docs.github.com/actions/using-workflows/workflow-commands-for-github-actions#adding-a-markdown-summary"
+        },
+        {
+          "level": "error",
+          "message": "$GITHUB_STEP_SUMMARY upload aborted, supports content up to a size of 1024k, got 1024k. For more information see: https://docs.github.com/actions/using-workflows/workflow-commands-for-github-actions#adding-a-markdown-summary"
+        }
+      ]
+    },
+    {
+      "name": "many",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "s1",
+          "conclusion": "success"
+        },
+        {
+          "name": "s2",
+          "conclusion": "success"
+        },
+        {
+          "name": "s3",
+          "conclusion": "success"
+        },
+        {
+          "name": "s4",
+          "conclusion": "success"
+        },
+        {
+          "name": "s5",
+          "conclusion": "success"
+        },
+        {
+          "name": "s6",
+          "conclusion": "success"
+        },
+        {
+          "name": "s7",
+          "conclusion": "success"
+        },
+        {
+          "name": "s8",
+          "conclusion": "success"
+        },
+        {
+          "name": "s9",
+          "conclusion": "success"
+        },
+        {
+          "name": "s10",
+          "conclusion": "success"
+        },
+        {
+          "name": "s11",
+          "conclusion": "success"
+        },
+        {
+          "name": "s12",
+          "conclusion": "success"
+        },
+        {
+          "name": "s13",
+          "conclusion": "success"
+        },
+        {
+          "name": "s14",
+          "conclusion": "success"
+        },
+        {
+          "name": "s15",
+          "conclusion": "success"
+        },
+        {
+          "name": "s16",
+          "conclusion": "success"
+        },
+        {
+          "name": "s17",
+          "conclusion": "success"
+        },
+        {
+          "name": "s18",
+          "conclusion": "success"
+        },
+        {
+          "name": "s19",
+          "conclusion": "success"
+        },
+        {
+          "name": "s20",
+          "conclusion": "success"
+        },
+        {
+          "name": "s21",
+          "conclusion": "success"
+        },
+        {
+          "name": "s22",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

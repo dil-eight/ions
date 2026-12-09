@@ -585,7 +585,24 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 			outcome = event.Failure
 		}
 	}
+	s.checkSummary(files.summary)
 	return outcome, exitCode
+}
+
+// summaryLimit is the size GitHub takes a step summary up to, in bytes.
+const summaryLimit = 1024 * 1024
+
+// checkSummary drops a summary that is larger than GitHub takes, with the
+// error GitHub gives; the step does not fail for it.
+func (s *stepRun) checkSummary(file string) {
+	info, err := os.Stat(file)
+	if err != nil || info.Size() <= summaryLimit {
+		return
+	}
+	s.annotateError(fmt.Sprintf("$GITHUB_STEP_SUMMARY upload aborted, supports content up to a size of %dk, got %dk. "+
+		"For more information see: https://docs.github.com/actions/using-workflows/workflow-commands-for-github-actions#adding-a-markdown-summary",
+		summaryLimit/1024, info.Size()/1024))
+	_ = os.Remove(file)
 }
 
 // output takes a line the process wrote: a workflow command, or a line of

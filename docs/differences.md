@@ -26,6 +26,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-concurrency.yml`](../.github/workflows/fidelity-concurrency.yml) and [`fidelity-concurrency-deadlock.yml`](../.github/workflows/fidelity-concurrency-deadlock.yml): the concurrency groups of jobs within one run;
 - [`fidelity-environment.yml`](../.github/workflows/fidelity-environment.yml): whose variables and secrets a job with an environment reads, and from when. The repository holds the environment `fidelity` and the values the file names;
 - [`fidelity-artifact-runs.yml`](../.github/workflows/fidelity-artifact-runs.yml): `download-artifact` with `run-id`, `repository` and `github-token`;
+- [`fidelity-step-summary.yml`](../.github/workflows/fidelity-step-summary.yml): `GITHUB_STEP_SUMMARY`: the file every step gets, the steps of a composite action, and the error for a summary that is too large;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
@@ -219,6 +220,13 @@ Actions:
 - a Docker action of another repository with a Dockerfile: its image is built in a step `Build <action>` before the first step of the job, once for the job however many steps use it; the image of an action of the repository itself is built by the step that uses it;
 - a remote composite action that uses an action with a `pre`: GitHub runs that `pre` before the first step, in a "Pre Run" step of the composite action, once for every use of it, and so does ions.
 
+`GITHUB_STEP_SUMMARY`, recorded with `fidelity-step-summary.yml`:
+
+- every step has a file of its own, empty at the start, and the files of the steps before it stay where they were; a step of a composite action has a file of its own too, and neither the next step of the action nor the next step of the job sees what it wrote;
+- a step that removes its file, writes over it or fails does not fail for it, and the next step has its file as always;
+- a summary of 1048576 bytes is taken. One byte more and the step gets the error `$GITHUB_STEP_SUMMARY upload aborted, supports content up to a size of 1024k, got 1024k. For more information see: …`, with the size in whole kibibytes; the summary is dropped (`step_summary` is empty in ions) and the step succeeds;
+- a step that wrote a summary of one line of a mebibyte did not end on GitHub in fourteen minutes; ions does not copy that.
+
 ## Known differences
 
 - **Not supported means not run.** A job for another machine than this one, and a job that needs Docker (a container action, a `docker://` step, `container:` or `services:`) on a machine that has none, is `not_supported` with the reason. The jobs behind it are not run either, and the run concludes `incomplete`, never `success`.
@@ -260,7 +268,7 @@ Actions:
 - What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`, `workflow_call` and `pull_request`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up. `pull_request_target` could not be recorded.
 - The filters of `on.pull_request` and `on.pull_request_target`: `branches` is held to the base branch, `paths` to the files of the pull request, and without `types` the workflow starts for `opened`, `synchronize` and `reopened`, all as GitHub's documentation has it. The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
-- `GITHUB_STEP_SUMMARY` against what GitHub stores: GitHub's API does not give a summary, only its page does. GitHub also warns about the version of Node an action asks for, which ions does not.
+- What GitHub shows of `GITHUB_STEP_SUMMARY` on the page of a run: GitHub's API does not give a summary, and the page shows it only to someone who is signed in. So it is not compared whether a masked value is hidden there, which of more than 20 summaries of a job are shown, and where the summaries of the steps of a composite action go; ions reports the summary of every step of the job with its masks, and does not report those of the steps inside a composite action. GitHub also warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
 
