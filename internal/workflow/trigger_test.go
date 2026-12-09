@@ -215,3 +215,62 @@ func TestPullRequestFilters(t *testing.T) {
 		}
 	}
 }
+
+// The filters of pull_request as GitHub took them, recorded on 2026-12-09 with
+// a pull request from the branch probe/pr-filters into main (dil-eight/ions#4):
+// it was opened, a commit was pushed to it, its title was changed, it was
+// closed and reopened. Its files were the probe workflows and probe/one.txt,
+// and from the second commit on probe/second.txt too.
+func TestPullRequestFiltersAsGitHubTookThem(t *testing.T) {
+	first := []string{".github/workflows/probe-p01.yml", "probe/one.txt"}
+	second := append([]string{"probe/second.txt"}, first...)
+	type when struct {
+		action  string
+		changed []string
+	}
+	opened, synchronize, edited := when{"opened", first}, when{"synchronize", second}, when{"edited", second}
+	closed, reopened := when{"closed", second}, when{"reopened", second}
+	all := []when{opened, synchronize, edited, closed, reopened}
+	for _, c := range []struct {
+		on      string
+		started []when
+	}{
+		{`pull_request`, []when{opened, synchronize, reopened}},
+		{`pull_request: {types: [edited]}`, []when{edited}},
+		{`pull_request: {types: [closed]}`, []when{closed}},
+		{`pull_request: {types: [opened]}`, []when{opened}},
+		{`pull_request: {types: opened}`, []when{opened}},
+		{`pull_request: {types: [synchronize, reopened]}`, []when{synchronize, reopened}},
+		{`pull_request: {types: []}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {types: [nonsense]}`, nil},
+		{`pull_request: {branches: [main]}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {branches: ['probe/**']}`, nil},
+		{`pull_request: {branches-ignore: [main]}`, nil},
+		{`pull_request: {branches: ['ma*']}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {branches: []}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {branches: ['!main']}`, nil},
+		{`pull_request: {paths: ['probe/**']}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {paths: ['nothing/**']}`, nil},
+		{`pull_request: {paths-ignore: ['probe/**', '.github/**']}`, nil},
+		{`pull_request: {paths-ignore: ['probe/**']}`, []when{opened, synchronize, reopened}},
+		{`pull_request: {paths: ['probe/second.txt']}`, []when{synchronize, reopened}},
+		{`pull_request: {types: [closed], paths: ['nothing/**']}`, nil},
+		{`pull_request: {tags: [nothing]}`, nil},
+	} {
+		w, err := loadOn(t, c.on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, wh := range all {
+			want := false
+			for _, s := range c.started {
+				want = want || s.action == wh.action
+			}
+			starts, why, err := w.Starts(Occurrence{Event: "pull_request", Ref: "refs/pull/4/merge", BaseRef: "main",
+				Action: wh.action, Changed: wh.changed, ChangedKnown: true})
+			if err != nil || starts != want {
+				t.Errorf("%s, %s: starts %v (%s), %v; GitHub: %v", c.on, wh.action, starts, why, err, want)
+			}
+		}
+	}
+}

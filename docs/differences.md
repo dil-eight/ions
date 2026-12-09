@@ -208,8 +208,15 @@ Which event starts a workflow. On 2026-12-08 a branch with some hundred workflow
 - a pattern with `!` takes back what the patterns before it took, so the order counts, and a list of such patterns alone starts nothing; in `branches-ignore` it puts a branch back;
 - a push of a tag is held to `tags` and `tags-ignore`, a push of a branch to `branches` and `branches-ignore`; with filters for one kind only, a push of the other kind starts nothing; an empty list is no filter;
 - `paths` starts the workflow when one file that changed fits, `paths-ignore` when one does not; the path is that from the root of the repository, without `/` or `./` before it, and a folder is not named by `docs` or `docs/`; for a tag the files are not looked at; the first push of a branch that shared no commit with another counted every file of it;
-- `types` under `push` starts nothing, a key that is not a filter is left alone, and so are `tags` under `pull_request` and `branches` under `workflow_dispatch`;
+- `types` under `push` starts nothing, a key that is not a filter is left alone, and so is `branches` under `workflow_dispatch`; `tags` under `pull_request` does not change what a push starts, but a pull request is held to it as a push of a branch is (see below);
 - `branches` with `branches-ignore`, `tags` with `tags-ignore` and `paths` with `paths-ignore` make the file invalid (``you may only define one of `branches` and `branches-ignore` for a single event``), and so does a mapping where the patterns are (`A mapping was not expected`); a set that starts with `!` fails the run when the event comes (`push event contained invalid branches patterns: probe/on-[!x]ilters`).
+
+The filters of `pull_request`, recorded on 2026-12-09 with a pull request (dil-eight/ions#4) from a branch into `main` that was opened, pushed to, renamed, closed and reopened, with a probe workflow for every filter:
+
+- without `types` a workflow starts for `opened`, `synchronize` and `reopened`, and not for `edited` or `closed`; `types: []` is no filter; `types: opened` without a list is taken as `[opened]`; a type GitHub does not have starts nothing;
+- `branches` and `branches-ignore` are held to the base branch, with the patterns of a push; the branch of the pull request is not looked at; `branches: []` is no filter;
+- `paths` and `paths-ignore` are held to every file of the pull request against its base, not only to those of the last push: a file of the second commit started a workflow on `synchronize` and again on `reopened`; they hold for `closed` too;
+- `tags` alone, without `branches`, starts nothing for a pull request.
 
 Actions:
 
@@ -269,7 +276,7 @@ Actions:
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
 - What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`, `workflow_call` and `pull_request`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up. `pull_request_target` could not be recorded.
-- The filters of `on.pull_request` and `on.pull_request_target`: `branches` is held to the base branch, `paths` to the files of the pull request, and without `types` the workflow starts for `opened`, `synchronize` and `reopened`, all as GitHub's documentation has it. The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
+- The filters of `on.pull_request_target`, which GitHub did not run on this repository: ions holds them as those of `pull_request`. The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
 - GitHub warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).

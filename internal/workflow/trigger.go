@@ -109,6 +109,11 @@ func (w *Workflow) Starts(o Occurrence) (bool, string, error) {
 		paths = !tag
 	case pullRequest(o.Event):
 		paths = true
+		// A pull request is held to the filters of branches, as a push of a
+		// branch is: with only tags or tags-ignore it does not start.
+		if t.Branches == nil && t.BranchesIgnore == nil && (t.Tags != nil || t.TagsIgnore != nil) {
+			return false, fmt.Sprintf("on.%s has filters, and none for a branch", o.Event), nil
+		}
 		if o.BaseRef == "" {
 			break
 		}
