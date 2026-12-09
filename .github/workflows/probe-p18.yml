@@ -1,0 +1,11 @@
+name: probe-p18
+on:
+  pull_request:
+    types: [closed]
+    paths: ['nothing/**']
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"

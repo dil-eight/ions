@@ -1,0 +1,10 @@
+name: probe-p05
+on:
+  pull_request:
+    types: opened
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"

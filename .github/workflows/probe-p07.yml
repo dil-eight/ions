@@ -1,0 +1,10 @@
+name: probe-p07
+on:
+  pull_request:
+    branches: [main]
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"

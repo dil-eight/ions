@@ -1,0 +1,10 @@
+name: probe-p14
+on:
+  pull_request:
+    paths-ignore: ['probe/**', '.github/**']
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"

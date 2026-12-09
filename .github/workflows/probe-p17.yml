@@ -1,0 +1,10 @@
+name: probe-p17
+on:
+  pull_request:
+    tags: [nothing]
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"
