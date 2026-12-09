@@ -33,6 +33,9 @@ type artifact struct {
 	size   int64
 	digest string
 	files  []string
+	// url is where the archive of an artifact of another run is, on
+	// GitHub.
+	url string
 }
 
 func newArtifactStore(dir string) *artifactStore {
@@ -242,8 +245,10 @@ func commonFolder(a, b string) string {
 	return strings.Join(common, string(filepath.Separator))
 }
 
-// downloadArtifact does what actions/download-artifact does: it puts the
-// artifacts of this run, one or several, in a folder.
+// downloadArtifact does what actions/download-artifact does: it puts
+// artifacts, one or several, in a folder. They are those of this run, and
+// with github-token those of the run and the repository that run-id and
+// repository name, which GitHub is asked for.
 func (s *stepRun) downloadArtifact() string {
 	j := s.j
 	r := j.in.r
@@ -251,8 +256,22 @@ func (s *stepRun) downloadArtifact() string {
 	if err != nil {
 		return s.failure("%v", err)
 	}
-	if in["run-id"] != "" || in["repository"] != "" {
-		return s.failure("ions has only the artifacts of the run it is running, so run-id and repository cannot be used.")
+	// Without a token the action does not look at run-id and repository
+	// (recording fidelity-artifact-runs).
+	asked, remote := in["github-token"] != "", false
+	github := func(key string) string {
+		g, _ := j.named.Get("github")
+		v, _ := g.(*expr.Object).Get(key)
+		return expr.ToString(v)
+	}
+	repository, runID := github("repository"), github("run_id")
+	if asked {
+		if in["repository"] != "" && in["repository"] != repository {
+			repository, remote = in["repository"], true
+		}
+		if in["run-id"] != "" && in["run-id"] != runID {
+			runID, remote = in["run-id"], true
+		}
 	}
 	dest := in["path"]
 	if dest == "" {
@@ -269,10 +288,20 @@ func (s *stepRun) downloadArtifact() string {
 	merge := in["merge-multiple"] == "true"
 
 	store := r.artifacts
-	store.mu.Lock()
-	defer store.mu.Unlock()
+	items := store.items
+	if remote {
+		s.info("Downloading artifacts from %s, run %s", repository, runID)
+		found, err := r.artifactsOf(j.in.soft, repository, runID, in["github-token"])
+		if err != nil {
+			return s.failure("Unable to download artifact(s): %v", err)
+		}
+		items = found
+	} else {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+	}
 	var names []string
-	for name := range store.items {
+	for name := range items {
 		names = append(names, name)
 	}
 	sort.Strings(names)
@@ -281,7 +310,10 @@ func (s *stepRun) downloadArtifact() string {
 	single := false
 	switch {
 	case in["name"] != "":
-		a := store.items[in["name"]]
+		a := items[in["name"]]
+		if a == nil && asked {
+			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using a compatible version of toolkit/upload-artifact.\n        For more information, visit the GitHub Artifacts FAQ: https://github.com/actions/toolkit/blob/main/packages/artifact/docs/faq.md", in["name"])
+		}
 		if a == nil {
 			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using actions/upload-artifact@v4+.", in["name"])
 		}
@@ -292,8 +324,8 @@ func (s *stepRun) downloadArtifact() string {
 			id = strings.TrimSpace(id)
 			found := false
 			for _, name := range names {
-				if strconv.Itoa(store.items[name].id) == id {
-					chosen, found = append(chosen, store.items[name]), true
+				if strconv.Itoa(items[name].id) == id {
+					chosen, found = append(chosen, items[name]), true
 				}
 			}
 			if !found {
@@ -309,7 +341,7 @@ func (s *stepRun) downloadArtifact() string {
 					continue
 				}
 			}
-			chosen = append(chosen, store.items[name])
+			chosen = append(chosen, items[name])
 		}
 		if len(chosen) == 0 && in["pattern"] != "" {
 			return s.failure("Unable to download artifact(s): No artifacts found matching pattern '%s'", in["pattern"])
@@ -328,6 +360,11 @@ func (s *stepRun) downloadArtifact() string {
 		}
 		if err := os.MkdirAll(target, 0o755); err != nil {
 			return s.failure("%v", err)
+		}
+		if a.url != "" {
+			if err := r.fetchArtifact(j.in.soft, a, in["github-token"], target); err != nil {
+				return s.failure("Unable to download artifact(s): %v", err)
+			}
 		}
 		for _, rel := range a.files {
 			from := filepath.Join(store.dir, a.name, filepath.FromSlash(rel))

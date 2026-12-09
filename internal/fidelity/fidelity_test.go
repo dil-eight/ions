@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -173,6 +175,17 @@ func compare(t *testing.T, rec Recording) {
 		}
 		payload = v.(*expr.Object)
 	}
+	store := &action.Store{Dir: t.TempDir(), Token: token}
+	if rec.Workflow == "fidelity-artifact-runs.yml" {
+		// The token of the run on GitHub, and the id of that run: the
+		// scenario asks for the run 1, which is another. GitHub knows no
+		// such run and no such repository.
+		secrets = map[string]string{"GITHUB_TOKEN": "the-token-of-the-run"}
+		ghValues["run_id"] = "48230321622"
+		api := httptest.NewServer(http.NotFoundHandler())
+		defer api.Close()
+		store = &action.Store{Dir: t.TempDir(), APIURL: api.URL}
+	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:     w,
 		Payload:      payload,
@@ -187,7 +200,7 @@ func compare(t *testing.T, rec Recording) {
 		Event:      eventName,
 		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.
-		Actions: &action.Store{Dir: t.TempDir(), Token: token},
+		Actions: store,
 		// The scenarios hold timeouts of a minute, which is as short as
 		// GitHub takes them.
 		Minute:  time.Second,

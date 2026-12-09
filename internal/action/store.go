@@ -76,6 +76,10 @@ func (s *Store) api() string {
 	return "https://api.github.com"
 }
 
+// API gives the address of GitHub's API, and HTTP the client that asks it.
+func (s *Store) API() string        { return s.api() }
+func (s *Store) HTTP() *http.Client { return s.client() }
+
 func (s *Store) client() *http.Client {
 	if s.Client != nil {
 		return s.Client
