@@ -1,0 +1,6 @@
+name: Fidelity pre only
+description: A JavaScript action with a pre and no post, for fidelity-node-versions.yml.
+runs:
+  using: node24
+  pre: pre.js
+  main: main.js

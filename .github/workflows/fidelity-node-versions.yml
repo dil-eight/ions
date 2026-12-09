@@ -45,3 +45,22 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/fidelity-node12
         continue-on-error: true
+
+  pre-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/fidelity-pre-only
+
+  commands:
+    runs-on: ubuntu-latest
+    steps:
+      - id: one
+        run: |
+          echo "::set-output name=a::1"
+          echo "::set-output name=b::2"
+          echo "::save-state name=c::3"
+          echo "::save-state name=d::4"
+      - run: |
+          echo "=> a=${{ steps.one.outputs.a }} b=${{ steps.one.outputs.b }}"
+          echo "::set-output name=e::5"
