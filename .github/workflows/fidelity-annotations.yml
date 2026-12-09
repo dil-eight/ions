@@ -24,6 +24,17 @@ jobs:
           echo "::notice::"
           echo "::error file=README.md,line=x::a line that is not a number"
 
+  columns:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error file=README.md,line=3,col=2,endColumn=5::columns in one line"
+          echo "::warning file=README.md,line=3,col=2::a column only"
+          echo "::notice file=README.md,line=3,endColumn=5::an end column only"
+          echo "::error file=README.md,line=3,endLine=3,col=2,endColumn=5::end line is the line"
+          echo "::warning file=README.md,line=3,endLine=5,col=2,endColumn=5::columns over lines"
+          echo "::notice file=README.md,line=5,endLine=3::end line before the line"
+
   failing:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,40 @@
+# timeout-minutes with a part of a minute: which one GitHub takes and which
+# it does not. Recorded on GitHub and compared with ions, see
+# docs/differences.md. It takes about a minute and a half.
+name: Fidelity timeout fractions
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  job-half:
+    runs-on: ubuntu-latest
+    timeout-minutes: 0.5
+    steps:
+      - run: |
+          sleep 45
+          echo "=> half minute: not stopped"
+  job-one-and-a-half:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1.5
+    steps:
+      - run: |
+          sleep 75
+          echo "=> one and a half minutes: not stopped"
+  step-one-and-a-half:
+    runs-on: ubuntu-latest
+    steps:
+      - timeout-minutes: 1.5
+        continue-on-error: true
+        run: |
+          sleep 75
+          echo "=> step one and a half minutes: not stopped"
+      - run: echo "=> after"
+  step-half:
+    runs-on: ubuntu-latest
+    steps:
+      - timeout-minutes: 0.5
+        continue-on-error: true
+        run: |
+          sleep 45
+          echo "=> step half minute: not stopped"
+      - run: echo "=> after"
