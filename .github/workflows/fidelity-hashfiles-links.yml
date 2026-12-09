@@ -1,0 +1,33 @@
+# hashFiles with symbolic links and with the case of a pattern. Recorded on
+# GitHub and compared with ions, see docs/differences.md.
+name: Fidelity hashFiles links
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p hl/real hl/other
+          echo one > hl/real/x.txt
+          echo two > hl/other/y.txt
+          echo top > hl/top.txt
+          ln -s real hl/dir-link
+          ln -s other/y.txt hl/file-link.txt
+          ln -s ../hl-missing hl/dangling
+      - run: |
+          sed 's/^/=> /' <<'EOT'
+          plain ${{ hashFiles('hl/**') }}
+          follow ${{ hashFiles('--follow-symbolic-links', 'hl/**') }}
+          follow-upper ${{ hashFiles('--FOLLOW-SYMBOLIC-LINKS', 'hl/**') }}
+          link-name ${{ hashFiles('hl/dir-link/**') }}
+          link-name-follow ${{ hashFiles('--follow-symbolic-links', 'hl/dir-link/**') }}
+          file-link ${{ hashFiles('hl/file-link.txt') }}
+          file-link-follow ${{ hashFiles('--follow-symbolic-links', 'hl/file-link.txt') }}
+          dangling [${{ hashFiles('hl/dangling') }}]
+          dangling-follow [${{ hashFiles('--follow-symbolic-links', 'hl/dangling') }}]
+          upper-pattern [${{ hashFiles('HL/**') }}]
+          upper-file [${{ hashFiles('hl/TOP.txt') }}]
+          star-upper-ext [${{ hashFiles('hl/*.TXT') }}]
+          EOT
