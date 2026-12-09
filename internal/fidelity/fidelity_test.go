@@ -66,6 +66,14 @@ func compare(t *testing.T, rec Recording) {
 			t.Skipf("a scenario for %s-latest, compared on %s only", system, goos)
 		}
 	}
+	// A scenario that has a copy for this system is compared there with
+	// GitHub's runner of this system, not with Linux.
+	if mine := map[string]string{"darwin": "macos", "windows": "windows"}[runtime.GOOS]; system == "" && mine != "" {
+		copyName := "fidelity-on-" + mine + strings.TrimPrefix(strings.TrimSuffix(name, ".yml"), "fidelity") + ".yml"
+		if _, err := os.Stat(filepath.Join("testdata", strings.TrimSuffix(copyName, ".yml")+".json")); err == nil {
+			t.Skipf("compared with GitHub's runner of this system in %s", copyName)
+		}
+	}
 	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
