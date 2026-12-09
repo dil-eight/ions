@@ -15,7 +15,6 @@ jobs:
           echo top > hl/top.txt
           ln -s real hl/dir-link
           ln -s other/y.txt hl/file-link.txt
-          ln -s ../hl-missing hl/dangling
       - run: |
           sed 's/^/=> /' <<'EOT'
           plain ${{ hashFiles('hl/**') }}
@@ -25,9 +24,41 @@ jobs:
           link-name-follow ${{ hashFiles('--follow-symbolic-links', 'hl/dir-link/**') }}
           file-link ${{ hashFiles('hl/file-link.txt') }}
           file-link-follow ${{ hashFiles('--follow-symbolic-links', 'hl/file-link.txt') }}
-          dangling [${{ hashFiles('hl/dangling') }}]
-          dangling-follow [${{ hashFiles('--follow-symbolic-links', 'hl/dangling') }}]
           upper-pattern [${{ hashFiles('HL/**') }}]
           upper-file [${{ hashFiles('hl/TOP.txt') }}]
           star-upper-ext [${{ hashFiles('hl/*.TXT') }}]
           EOT
+
+  # A link to nothing. What GitHub does with it is the point.
+  dangling-all:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir hl
+          echo top > hl/top.txt
+          ln -s ../hl-missing hl/dangling
+      - run: echo "=> all [${{ hashFiles('hl/**') }}]"
+  dangling-all-follow:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir hl
+          echo top > hl/top.txt
+          ln -s ../hl-missing hl/dangling
+      - run: echo "=> all [${{ hashFiles('--follow-symbolic-links', 'hl/**') }}]"
+  dangling-named:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir hl
+          echo top > hl/top.txt
+          ln -s ../hl-missing hl/dangling
+      - run: echo "=> named [${{ hashFiles('hl/dangling') }}]"
+  dangling-aside:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir hl
+          echo top > hl/top.txt
+          ln -s ../hl-missing hl/dangling
+      - run: echo "=> aside [${{ hashFiles('hl/top.txt') }}]"
