@@ -20,6 +20,8 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - `fidelity-call-refs.yml` (with `fidelity-called-refs.yml`): what a called workflow knows about itself and its caller, a matrix on the job that calls, and a workflow named with its repository;
 - [`fidelity-remote-docker.yml`](../.github/workflows/fidelity-remote-docker.yml): a Docker action of another repository that is built from its Dockerfile;
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
+- `fidelity-pull-request.yml`: what a `pull_request` run gets. It cannot be dispatched, so it was recorded from a pull request of a branch that was closed after the run (`-run` of the recorder), and the test gives ions the payload of that pull request;
+- `fidelity-max-parallel.yml`, `fidelity-timeout-fractions.yml`, `fidelity-hashfiles-links.yml` and `fidelity-hashfiles-case.yml` (which runs on the three systems, as `fidelity-os.yml` does): `max-parallel` above 1, a part of a minute in `timeout-minutes`, `hashFiles` with symbolic links, and `hashFiles` and the case of a name;
 - [`fidelity-checkout.yml`](../.github/workflows/fidelity-checkout.yml): `ref`, `path`, `fetch-depth`, `fetch-tags` and `sparse-checkout` of `actions/checkout` for the repository of the run, and its outputs;
 - [`fidelity-concurrency.yml`](../.github/workflows/fidelity-concurrency.yml) and [`fidelity-concurrency-deadlock.yml`](../.github/workflows/fidelity-concurrency-deadlock.yml): the concurrency groups of jobs within one run;
 - [`fidelity-environment.yml`](../.github/workflows/fidelity-environment.yml): whose variables and secrets a job with an environment reads, and from when. The repository holds the environment `fidelity` and the values the file names;
@@ -128,7 +130,26 @@ A run that is cancelled (`fidelity-cancel.yml`):
 Annotations (`fidelity-annotations.yml`):
 
 - `::error::`, `::warning::` and `::notice::`, also written in capitals: the level, the message with its escapes (`%0A`, `%25`), the `title` with its escapes (`%2C`), `file`, `line` and `endLine`; a `line` that is not a number leaves the file without a line; a command without a message is no annotation;
-- what the runner says itself: `Process completed with exit code N.` for a script that fails, also with `continue-on-error`, and `Unexpected input(s) ...` for an input an action does not declare.
+- what the runner says itself: `Process completed with exit code N.` for a script that fails, also with `continue-on-error`, and `Unexpected input(s) ...` for an input an action does not declare;
+- the place: without a `file` there is none (`line` and `col` are dropped); `line` alone is also the end line, and `endLine` alone is also the line; an `endLine` before the `line` leaves the file without a line; over several lines there are no columns; within one line `col` alone is also the end column and `endColumn` alone also the start; without a line there are no columns.
+
+A pull request (`fidelity-pull-request.yml`):
+
+- `github.ref` is `refs/pull/<number>/merge` and `github.ref_name` is `<number>/merge`, `github.ref_type` is `branch`, `github.head_ref` is the branch of the pull request and `github.base_ref` its base, and `github.workflow_ref` ends with `@refs/pull/<number>/merge`; `GITHUB_REF`, `GITHUB_REF_NAME`, `GITHUB_HEAD_REF`, `GITHUB_BASE_REF` and `GITHUB_EVENT_NAME` say the same;
+- `github.sha` is the merge commit of the pull request, not the head of the branch; ions has no merge commit, so its `github.sha` is that of the checked-out commit unless `--github sha=...` gives one;
+- the payload has `action`, `number`, `organization`, `pull_request`, `repository` and `sender`; ions does not make one up, and takes the refs from the one it is given.
+
+A `pull_request_target` run could not be recorded: GitHub did not start it on this repository (`startup_failure`, also for a workflow of one step), and the page that says why needs a sign-in, so there is nothing to compare it with.
+
+`max-parallel` above 1 (`fidelity-max-parallel.yml`): a matrix of four jobs with `max-parallel: 2` ran two at a time, the third and the fourth starting when one of the first two had finished. `strategy.max-parallel` is 2 in the context. The runner test `TestMaxParallelTwo` holds ions to that.
+
+`timeout-minutes` (`fidelity-timeout-fractions.yml`) is taken in whole minutes, for a job and for a step: `1.5` was one minute (the job and the step were stopped), `0.5` and `0.05` were none (no limit). The messages are `The job has exceeded the maximum execution time of 1m0s` (no full stop) and `The action '<name>' has timed out after 1 minutes.`.
+
+`hashFiles` with symbolic links (`fidelity-hashfiles-links.yml`):
+
+- without `--follow-symbolic-links` a link to a folder is not walked into and a link to a file is hashed; with the option a folder behind a link is walked into (the option is not case-sensitive);
+- a link that points to nothing makes `hashFiles` fail (`Fail to hash files under directory`) when a pattern reaches it, also when it names it, and with the option the link is left out. A pattern that does not reach it is not affected. ions fails the same jobs, in its own words;
+- and the case of a name (`fidelity-hashfiles-case.yml`): `hashFiles` asks the file system of the runner. On Linux no other case matches. On macOS the folder and the file may be written in another case, but the `*` of a pattern is case-sensitive (`*.TXT` does not match `Top.txt`); on Windows all of it ignores case. ions does the same on each system, which the test compares with the runner of that system.
 
 Reusable workflows:
 
@@ -206,11 +227,10 @@ Actions:
 - **Actions from GitHub** are downloaded as archives with the token in `GITHUB_TOKEN` or `GH_TOKEN`, if there is one, and kept in the cache; a tag or a branch is asked about again on every run.
 - **Reusable workflows.** For a workflow named with its repository, `job.workflow_ref` ends with `refs/tags/` and the ref when it looks like a version (`v4`, `1.2.3`) and with `refs/heads/` otherwise: ions does not ask GitHub which it is. `ions plan` shows the jobs of a called workflow after the job that calls it, and has to read that workflow for it, from GitHub when it is of another repository.
 - **A job that cannot be worked out.** When the matrix of a job is wrong, or a key of it gives a value of the wrong type, GitHub fails the run and has no such job in it. ions reports the job, as planned and finished with `failure` and the reason `invalid`, with what GitHub says of it as the detail.
-- **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given. That has not been recorded on GitHub.
+- **Pull requests.** For `pull_request` and `pull_request_target` ions takes `github.head_ref`, `github.base_ref` and `github.ref` (`refs/pull/<number>/merge`) from the payload when they are not given, as GitHub does for `pull_request`. `github.sha` is not the merge commit, see above. `pull_request_target` has not been recorded.
 - **Old workflow commands.** The old commands `::set-env::` and `::add-path::` are switched off, as on GitHub.
 - **Step numbers.** The steps that `pre`, `post` and `Pull` make are numbered after the steps of the job; GitHub numbers them in the order they run. Events come in the order they run.
 - **Jobs share one machine.** They run one at a time unless `--parallel` is given, and they see each other's files. On GitHub every job has its own machine.
-- **`timeout-minutes` with a part of a minute.** ions takes `0.5` as thirty seconds. GitHub took no notice of `0.05`: the script ran for its whole two minutes. What GitHub does with other fractions has not been checked.
 - **Keys of `env` without case.** Two env keys that differ only in case are one key in ions. On GitHub's Linux and macOS runners they are two.
 - **`github` values.** The repository, ref and sha come from git in the workspace, and can be set with `--github`. `github.actor` is `ions` unless given. `run_id`, `run_number` and `run_attempt` are `1`. `github.token` and `secrets.GITHUB_TOKEN` are empty unless a secret of that name is given.
 - **`job.check_run_id`** is not there: it is the id of the job in GitHub's API.
@@ -224,11 +244,9 @@ Actions:
 ## Not checked yet
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
-- How many jobs of a matrix run at once with `max-parallel` above 1: the value in the `strategy` context is compared, the timing is not. With `max-parallel: 1` the jobs of a matrix ran in the order of their combinations, on GitHub and in ions.
 - What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
-- Events other than `workflow_dispatch`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
-- `hashFiles` on a file system that ignores case, and with `--follow-symbolic-links`.
-- `GITHUB_STEP_SUMMARY` against what GitHub stores, and the columns of an annotation (`col`, `endColumn`): GitHub keeps them only for a place within one line, and no such annotation is recorded. GitHub also warns about the version of Node an action asks for, which ions does not.
+- Events other than `workflow_dispatch`, `workflow_call` and `pull_request`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up. `pull_request_target` could not be recorded.
+- `GITHUB_STEP_SUMMARY` against what GitHub stores: GitHub's API does not give a summary, only its page does. GitHub also warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
 
@@ -240,4 +258,4 @@ A scenario that needs Docker, a network or a tool (`python`, `pwsh`) is skipped 
 
 What a scenario says is held to GitHub: `go run ./internal/scenarios/check` pushes the scenarios that start with `push` to a branch of their own, `scenarios-check`, lets GitHub run each, and says where a run ends otherwise than the table expects. A run that GitHub does not start (`startup_failure`) counts as a failure. It found, among others, that a job with `continue-on-error` has the result `success` in `needs`, that a local action needs `actions/checkout` on GitHub (ions has the folder already), and that the cache of another `path` is another cache.
 
-Not run on GitHub: the scenarios that start with another event than `push` (`pull_request`, `workflow_dispatch`, `workflow_call`), since a branch with new workflows cannot be dispatched; the recordings of `internal/fidelity` cover `workflow_dispatch` and `workflow_call`. The `pull_request` refs from the payload are not compared at all.
+Not run on GitHub: the scenarios that start with another event than `push` (`pull_request`, `workflow_dispatch`, `workflow_call`), since a branch with new workflows cannot be dispatched; the recordings of `internal/fidelity` cover `workflow_dispatch`, `workflow_call` and `pull_request` (the refs and the payload, from a recorded pull request).
