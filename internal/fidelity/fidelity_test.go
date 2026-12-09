@@ -59,7 +59,7 @@ func compare(t *testing.T, rec Recording) {
 	}
 	// The scenario of the operating systems runs on all three on GitHub, and
 	// here only the job of the system this test runs on is compared.
-	byOS := rec.Workflow == "fidelity-os.yml"
+	byOS := rec.Workflow == "fidelity-os.yml" || rec.Workflow == "fidelity-hashfiles-case.yml"
 	// Real actions are downloaded from GitHub, which allows few requests
 	// without a token.
 	token := os.Getenv("GITHUB_TOKEN")
@@ -116,7 +116,7 @@ func compare(t *testing.T, rec Recording) {
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
 	if byOS {
-		if _, err := exec.LookPath("pwsh"); err != nil {
+		if _, err := exec.LookPath("pwsh"); err != nil && rec.Workflow == "fidelity-os.yml" {
 			t.Skip("pwsh is not installed")
 		}
 		hostLabels = nil
@@ -288,12 +288,14 @@ func compare(t *testing.T, rec Recording) {
 		if steps(mine.Steps) != steps(theirs.Steps) {
 			t.Errorf("%s: the steps:\n    %s\n  on GitHub:\n    %s", mine.Name, steps(mine.Steps), steps(theirs.Steps))
 		}
-		if rec.Annotations {
+		// A hashFiles that fails says why in the words of the machine: GitHub
+		// "Fail to hash files under directory", ions what the file system said.
+		if rec.Annotations && !(rec.Workflow == "fidelity-hashfiles-links.yml" && strings.HasPrefix(mine.Name, "dangling-")) {
 			texts := func(list []Annotation) string {
 				var out []string
 				for _, a := range list {
 					// What GitHub says about its own runners is not ions' to say.
-					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") || strings.HasPrefix(a.Message, "The run was canceled by ") {
+					if strings.HasPrefix(a.Message, "Node.js 20 is deprecated") || strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
 					}
 					if strings.HasPrefix(a.Message, "Repository path '") {

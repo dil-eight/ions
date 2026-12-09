@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-hashfiles-links.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/48204005534",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48204536950",
   "recorded": "2026-12-09",
   "conclusion": "failure",
   "annotations": true,
@@ -21,11 +21,11 @@
       "annotations": [
         {
           "level": "error",
-          "message": "The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 40, Col: 14): hashFiles('hl/**') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
+          "message": "The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 38, Col: 14): hashFiles('hl/**') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
         },
         {
           "level": "warning",
-          "message": "Encountered an error when evaluating display name ${{ format('echo \"=\u003e all [{0}]\"', hashFiles('hl/**')) }}. The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 40, Col: 14): hashFiles('hl/**') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
+          "message": "Encountered an error when evaluating display name ${{ format('echo \"=\u003e all [{0}]\"', hashFiles('hl/**')) }}. The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 38, Col: 14): hashFiles('hl/**') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
         }
       ]
     },
@@ -79,11 +79,11 @@
       "annotations": [
         {
           "level": "error",
-          "message": "The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 56, Col: 14): hashFiles('hl/dangling') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
+          "message": "The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 54, Col: 14): hashFiles('hl/dangling') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
         },
         {
           "level": "warning",
-          "message": "Encountered an error when evaluating display name ${{ format('echo \"=\u003e named [{0}]\"', hashFiles('hl/dangling')) }}. The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 56, Col: 14): hashFiles('hl/dangling') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
+          "message": "Encountered an error when evaluating display name ${{ format('echo \"=\u003e named [{0}]\"', hashFiles('hl/dangling')) }}. The template is not valid. .github/workflows/fidelity-hashfiles-links.yml (Line: 54, Col: 14): hashFiles('hl/dangling') failed. Fail to hash files under directory '/home/runner/work/ions/ions'"
         }
       ]
     },
@@ -108,8 +108,6 @@
         "link-name-follow 9c64071fc196d33fec0036f48898b7ff2cf8398b892ead8afce6e9568f7fb6de",
         "file-link da63b4e785c175fc5af48e8ab7175c2edbad2df2b1c05b10f6a2779c74afd720",
         "file-link-follow da63b4e785c175fc5af48e8ab7175c2edbad2df2b1c05b10f6a2779c74afd720",
-        "upper-pattern []",
-        "upper-file []",
         "star-upper-ext []"
       ]
     }

@@ -1,0 +1,78 @@
+{
+  "workflow": "fidelity-hashfiles-case.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48204532711",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "case (macos-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir hc",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "exact [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "other-file-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "other-folder-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "star-other-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "star-ext-case []"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "case (ubuntu-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir hc",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "exact [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "other-file-case []",
+        "other-folder-case []",
+        "star-other-case []",
+        "star-ext-case []"
+      ]
+    },
+    {
+      "name": "case (windows-latest)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir hc",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "exact [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "other-file-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "other-folder-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "star-other-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]",
+        "star-ext-case [227bd6fd2cf76bf1d8b5a1b1cbf112f01595a0f6c3d4ac503b1e0659088aeb6d]"
+      ]
+    }
+  ]
+}

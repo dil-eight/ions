@@ -15,4 +15,4 @@ jobs:
     steps:
       - run: |
           echo "=> n=${{ matrix.n }} of ${{ strategy.job-total }}, max ${{ strategy.max-parallel }}"
-          sleep 25
+          sleep 8
