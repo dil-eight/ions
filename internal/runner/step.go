@@ -630,9 +630,7 @@ func (s *stepRun) output(line string) {
 		}
 		file := cmd.Props["file"]
 		line, endLine, col, endCol := number("line"), number("endLine"), number("col"), number("endColumn")
-		if file != "" {
-			line, endLine, col, endCol = annotationPlace(line, endLine, col, endCol)
-		}
+		line, endLine, col, endCol = annotationPlace(file != "", line, endLine, col, endCol)
 		r.emit(event.Event{Kind: event.Annotation, Job: in.js.job.ID, Key: in.key, Step: s.number,
 			Level: cmd.Name, Message: r.mask(cmd.Message), Title: r.mask(cmd.Props["title"]), File: file,
 			StartLine: line, EndLine: endLine, StartCol: col, EndCol: endCol})
@@ -905,17 +903,24 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	return out
 }
 
-// annotationPlace is the place GitHub keeps for an annotation with a file, as
-// recorded in fidelity-annotations.yml: a line alone is the end line too, an
-// end line before the line leaves no line at all, a column alone is the end
+// annotationPlace is the place GitHub keeps for an annotation, as recorded in
+// fidelity-annotations.yml. Without a file there is no place. A line alone is
+// the end line too, an end line alone is the line, and an end line before the
+// line leaves no line at all. Columns need a line: a column alone is the end
 // column too (and an end column alone the start), and a place over several
 // lines keeps no columns.
-func annotationPlace(line, endLine, col, endCol int) (int, int, int, int) {
-	if line != 0 && endLine == 0 {
+func annotationPlace(hasFile bool, line, endLine, col, endCol int) (int, int, int, int) {
+	if !hasFile {
+		return 0, 0, 0, 0
+	}
+	if line == 0 {
+		line = endLine
+	}
+	if endLine == 0 {
 		endLine = line
 	}
-	if endLine < line {
-		line, endLine, col, endCol = 0, 0, 0, 0
+	if line == 0 || endLine < line {
+		return 0, 0, 0, 0
 	}
 	if line != endLine {
 		return line, endLine, 0, 0

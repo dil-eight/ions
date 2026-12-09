@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-annotations.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/48205528498",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48207126520",
   "recorded": "2026-12-09",
   "conclusion": "failure",
   "annotations": true,
@@ -31,6 +31,22 @@
         }
       ],
       "annotations": [
+        {
+          "level": "notice",
+          "message": "a place without a file"
+        },
+        {
+          "level": "error",
+          "message": "an end line without a line",
+          "file": "README.md",
+          "start_line": 4,
+          "end_line": 4
+        },
+        {
+          "level": "warning",
+          "message": "columns without a line",
+          "file": "README.md"
+        },
         {
           "level": "notice",
           "message": "end line before the line",
