@@ -30,13 +30,11 @@ func (r *run) buildGitHub(eventPath string) {
 	}
 	owner, _, _ := strings.Cut(repository, "/")
 
-	sha := get("sha", "")
-	if sha == "" {
-		sha = git(o.Dir, "rev-parse", "HEAD")
-	}
 	// A pull request has a ref and branches of its own, which the payload
-	// of the event tells, as GitHub's does.
-	var headRef, baseRef, pullRef string
+	// of the event tells, as GitHub's does. pull_request runs on the merge
+	// ref of the pull request; pull_request_target on the base branch, at
+	// its commit.
+	var headRef, baseRef, pullRef, baseSHA string
 	if o.Payload != nil && (o.Event == "pull_request" || o.Event == "pull_request_target") {
 		if pr, ok := o.Payload.Get("pull_request"); ok {
 			if pro, ok := pr.(*expr.Object); ok {
@@ -54,8 +52,15 @@ func (r *run) buildGitHub(eventPath string) {
 				if n, ok := pro.Get("number"); ok && o.Event == "pull_request" {
 					pullRef = "refs/pull/" + expr.ToString(n) + "/merge"
 				}
+				if o.Event == "pull_request_target" && baseRef != "" {
+					pullRef, baseSHA = "refs/heads/"+baseRef, nested("base", "sha")
+				}
 			}
 		}
+	}
+	sha := get("sha", baseSHA)
+	if sha == "" {
+		sha = git(o.Dir, "rev-parse", "HEAD")
 	}
 	ref := get("ref", "")
 	if ref == "" {

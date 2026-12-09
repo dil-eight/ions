@@ -111,6 +111,9 @@ func record(repo, ref, workflow, id, outDir string) error {
 		Recorded:   time.Now().UTC().Format("2006-01-02"),
 		Conclusion: run.Conclusion,
 	}
+	if repo != fidelity.Home {
+		rec.Repository = repo
+	}
 	for _, job := range run.Jobs {
 		j := fidelity.Job{Name: job.Name, Conclusion: job.Conclusion}
 		sort.Slice(job.Steps, func(a, b int) bool { return job.Steps[a].Number < job.Steps[b].Number })

@@ -1,0 +1,30 @@
+name: fidelity-pull-request-target
+# What a pull_request_target run gets: the refs, the branches, the commit and
+# the workflow it runs. GitHub takes the workflow from the default branch, not
+# from the pull request. Recorded from a pull request of the branch
+# fidelity-pull-request-target, with -run of the recorder.
+on: pull_request_target
+permissions: {}
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> event_name=${{ github.event_name }}"
+          echo "=> ref=${{ github.ref }}"
+          echo "=> ref_name=${{ github.ref_name }}"
+          echo "=> ref_type=${{ github.ref_type }}"
+          echo "=> head_ref=${{ github.head_ref }}"
+          echo "=> base_ref=${{ github.base_ref }}"
+          echo "=> workflow_ref=${{ github.workflow_ref }}"
+          echo "=> action=${{ github.event.action }}"
+          echo "=> number=${{ github.event.number }}"
+          echo "=> pr.head.ref=${{ github.event.pull_request.head.ref }}"
+          echo "=> pr.base.ref=${{ github.event.pull_request.base.ref }}"
+          echo "=> env.GITHUB_REF=$GITHUB_REF"
+          echo "=> env.GITHUB_REF_NAME=$GITHUB_REF_NAME"
+          echo "=> env.GITHUB_HEAD_REF=$GITHUB_HEAD_REF"
+          echo "=> env.GITHUB_BASE_REF=$GITHUB_BASE_REF"
+          echo "=> env.GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME"
+          echo "=> sha is the base: ${{ github.sha == github.event.pull_request.base.sha }}"
+          echo "=> sha is the head: ${{ github.sha == github.event.pull_request.head.sha }}"

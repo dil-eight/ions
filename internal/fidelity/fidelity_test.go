@@ -53,7 +53,7 @@ func compare(t *testing.T, rec Recording) {
 	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
-	w, err := workflow.Load(filepath.Join("..", "..", ".github", "workflows", rec.Workflow))
+	w, err := workflow.Load(filepath.Join(filepath.FromSlash(rec.Dir()), ".github", "workflows", rec.Workflow))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,12 +162,26 @@ func compare(t *testing.T, rec Recording) {
 	// A pull request: the refs and branches come from the payload, as the
 	// pull request on GitHub (number 2, from the branch fidelity-pull-request
 	// to main) gave them.
-	eventName, ghValues := "workflow_dispatch", map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor}
+	eventName, ghValues := "workflow_dispatch", map[string]string{"repository": rec.Repo(), "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor}
 	var payload *expr.Object
 	if rec.Workflow == "fidelity-pull-request.yml" {
 		eventName = "pull_request"
 		ghValues = map[string]string{"repository": "dil-eight/ions", "sha": "0000000000000000000000000000000000000000", "actor": actor}
 		v, err := expr.ParseJSON(`{"action":"opened","number":2,"pull_request":{"number":2,"head":{"ref":"fidelity-pull-request"},"base":{"ref":"main"}}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload = v.(*expr.Object)
+	}
+	// The pull request of ions-fidelity (number 1, from the branch
+	// fidelity-pull-request-target to main) as GitHub gave it when it was
+	// opened. sha is not given: ions takes the commit of the base.
+	if rec.Workflow == "fidelity-pull-request-target.yml" {
+		eventName = "pull_request_target"
+		ghValues = map[string]string{"repository": rec.Repo(), "actor": actor}
+		v, err := expr.ParseJSON(`{"action":"opened","number":1,"pull_request":{"number":1,` +
+			`"head":{"ref":"fidelity-pull-request-target","sha":"cddfe626c14dd3fdc036f6e7e718b531bdddf818"},` +
+			`"base":{"ref":"main","sha":"fa39f69d28eab358f2895c2131b5ca2d86cae3d6"}}}`)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +209,7 @@ func compare(t *testing.T, rec Recording) {
 		Parallel:     parallel,
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
-		Dir:        filepath.Join("..", ".."),
+		Dir:        filepath.FromSlash(rec.Dir()),
 		Event:      eventName,
 		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.

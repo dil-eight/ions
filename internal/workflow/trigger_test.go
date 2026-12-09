@@ -274,3 +274,43 @@ func TestPullRequestFiltersAsGitHubTookThem(t *testing.T) {
 		}
 	}
 }
+
+// The filters of pull_request_target as GitHub took them, recorded on
+// 2026-12-09 in the private repository dil-eight/ions-fidelity (GitHub blocks
+// the event in a public one) with a pull request from the branch
+// fidelity-pull-request-target into main (dil-eight/ions-fidelity#1), handled
+// as the one of TestPullRequestFiltersAsGitHubTookThem. The probes are in
+// internal/fidelity/repos/ions-fidelity. They are held as those of pull_request.
+func TestPullRequestTargetFiltersAsGitHubTookThem(t *testing.T) {
+	first := []string{"probe/one.txt"}
+	second := []string{"probe/one.txt", "probe/second.txt"}
+	changed := map[string][]string{"opened": first, "synchronize": second, "edited": second, "closed": second, "reopened": second}
+	for _, c := range []struct {
+		on      string
+		started string
+	}{
+		{`pull_request_target`, "opened synchronize reopened"},
+		{`pull_request_target: {types: [closed]}`, "closed"},
+		{`pull_request_target: {types: [edited]}`, "edited"},
+		{`pull_request_target: {branches: [main]}`, "opened synchronize reopened"},
+		{`pull_request_target: {branches: ['probe/**']}`, ""},
+		{`pull_request_target: {branches-ignore: [main]}`, ""},
+		{`pull_request_target: {paths: ['probe/**']}`, "opened synchronize reopened"},
+		{`pull_request_target: {paths: ['nothing/**']}`, ""},
+		{`pull_request_target: {paths: ['probe/second.txt']}`, "synchronize reopened"},
+		{`pull_request_target: {tags: [nothing]}`, ""},
+	} {
+		w, err := loadOn(t, c.on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, action := range []string{"opened", "synchronize", "edited", "closed", "reopened"} {
+			want := strings.Contains(" "+c.started+" ", " "+action+" ")
+			starts, why, err := w.Starts(Occurrence{Event: "pull_request_target", Ref: "refs/heads/main", BaseRef: "main",
+				Action: action, Changed: changed[action], ChangedKnown: true})
+			if err != nil || starts != want {
+				t.Errorf("%s, %s: starts %v (%s), %v; GitHub: %v", c.on, action, starts, why, err, want)
+			}
+		}
+	}
+}

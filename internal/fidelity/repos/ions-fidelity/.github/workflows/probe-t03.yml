@@ -1,0 +1,11 @@
+# A probe of the filters of pull_request_target, see TestPullRequestTargetFiltersAsGitHubTookThem.
+name: probe-t03
+on:
+  pull_request_target:
+    types: [edited]
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "action=${{ github.event.action }}"

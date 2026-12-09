@@ -6,6 +6,8 @@
 // every job and step, and the lines of output that start with Marker.
 package fidelity
 
+import "strings"
+
 // Marker starts the lines of output a scenario wants compared.
 const Marker = "=> "
 
@@ -13,6 +15,9 @@ const Marker = "=> "
 type Recording struct {
 	// Workflow is the name of the file in .github/workflows.
 	Workflow string `json:"workflow"`
+	// Repository is the repository on GitHub the run was in, when it is not
+	// dil-eight/ions: its files are in repos/<name>, see Dir.
+	Repository string `json:"repository,omitempty"`
 	// Run is the address of the run on GitHub, and Recorded the day it was
 	// read.
 	Run        string `json:"run"`
@@ -55,4 +60,25 @@ type Annotation struct {
 type Step struct {
 	Name       string `json:"name"`
 	Conclusion string `json:"conclusion"`
+}
+
+// Home is the repository of the scenarios that run in public.
+const Home = "dil-eight/ions"
+
+// Dir is the folder that holds the files of the repository of the run, from
+// the folder of this package: that of ions, or one under repos for a
+// repository that holds what cannot run in public.
+func (r Recording) Dir() string {
+	if r.Repository == "" || r.Repository == Home {
+		return "../.."
+	}
+	return "repos/" + r.Repository[strings.LastIndex(r.Repository, "/")+1:]
+}
+
+// Repo is the repository of the run on GitHub.
+func (r Recording) Repo() string {
+	if r.Repository == "" {
+		return Home
+	}
+	return r.Repository
 }
