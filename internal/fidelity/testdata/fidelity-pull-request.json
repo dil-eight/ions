@@ -1,0 +1,38 @@
+{
+  "workflow": "fidelity-pull-request.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48203729968",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "refs",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e event_name=pull_request\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "event_name=pull_request",
+        "ref=refs/pull/2/merge",
+        "ref_name=2/merge",
+        "ref_type=branch",
+        "head_ref=fidelity-pull-request",
+        "base_ref=main",
+        "workflow_ref=dil-eight/ions/.github/workflows/fidelity-pull-request.yml@refs/pull/2/merge",
+        "action=opened",
+        "number=2",
+        "pr.number=2",
+        "pr.head.ref=fidelity-pull-request",
+        "pr.base.ref=main",
+        "env.GITHUB_REF=refs/pull/2/merge",
+        "env.GITHUB_REF_NAME=2/merge",
+        "env.GITHUB_HEAD_REF=fidelity-pull-request",
+        "env.GITHUB_BASE_REF=main",
+        "env.GITHUB_EVENT_NAME=pull_request"
+      ]
+    }
+  ]
+}
