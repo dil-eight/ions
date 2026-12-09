@@ -137,7 +137,7 @@ A run that is cancelled (`fidelity-cancel.yml`):
 A run cancelled while several jobs run, with scripts that catch the signals (`fidelity-cancel-signals.yml`):
 
 - every running job is cancelled at once, each with its annotations; a job of a matrix with `max-parallel: 1` that had not started is `cancelled` without a step;
-- the script of the running step gets `SIGINT` first, `SIGTERM` 7.5 seconds later if it is still there, and is killed 2.5 seconds after that; ions does the same;
+- the script of the running step gets `SIGINT` first, `SIGTERM` 7.5 seconds later if it is still there, and is killed 2.5 seconds after that; ions does the same, to the whole process group of the script. On Windows, which has no such signals, ions sends `CTRL_BREAK` and then ends the process; a bash `trap` does not see it, so the test skips this scenario there;
 - a script that catches the signal and exits, with 0 or not, leaves its step `cancelled` all the same, `steps.<id>.outcome` and `conclusion` both; under `bash -e` a `wait` that a caught signal ends fails, and so ends the script;
 - the steps with `always()` after it run.
 

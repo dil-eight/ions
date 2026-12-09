@@ -116,6 +116,9 @@ func compare(t *testing.T, rec Recording) {
 		}
 		rec.Jobs = rest
 	}
+	if rec.Workflow == "fidelity-cancel-signals.yml" && runtime.GOOS == "windows" {
+		t.Skip("Windows has no SIGINT and SIGTERM: ions stops a script with CTRL_BREAK there, which bash does not trap")
+	}
 	if rec.Workflow == "fidelity-hashfiles-links.yml" && runtime.GOOS == "windows" {
 		t.Skip("symbolic links need a privilege on Windows, and the scenario makes them with ln")
 	}
