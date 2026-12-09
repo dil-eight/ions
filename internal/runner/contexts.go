@@ -61,6 +61,10 @@ func (r *run) buildGitHub(eventPath string) {
 	if ref := eventRef(o.Event, o.Payload); ref != "" {
 		pullRef = ref
 	}
+	if o.Event == "merge_group" {
+		// A merge group runs on the branch of the queue, at its commit.
+		baseSHA = payloadText(o.Payload, "merge_group", "head_sha")
+	}
 	sha := get("sha", baseSHA)
 	if sha == "" {
 		sha = git(o.Dir, "rev-parse", "HEAD")
@@ -288,19 +292,7 @@ func eventRef(event string, payload *expr.Object) string {
 	if payload == nil {
 		return ""
 	}
-	text := func(keys ...string) string {
-		var v any = payload
-		for _, k := range keys {
-			o, ok := v.(*expr.Object)
-			if !ok {
-				return ""
-			}
-			if v, ok = o.Get(k); !ok {
-				return ""
-			}
-		}
-		return expr.ToString(v)
-	}
+	text := func(keys ...string) string { return payloadText(payload, keys...) }
 	switch {
 	case defaultBranchEvents[event]:
 		if b := text("repository", "default_branch"); b != "" {
@@ -313,10 +305,30 @@ func eventRef(event string, payload *expr.Object) string {
 		case "branch":
 			return "refs/heads/" + name
 		}
+	case event == "merge_group":
+		return text("merge_group", "head_ref")
 	case event == "release":
 		if tag := text("release", "tag_name"); tag != "" {
 			return "refs/tags/" + tag
 		}
 	}
 	return ""
+}
+
+// payloadText is the text at keys in the payload of an event, or "".
+func payloadText(payload *expr.Object, keys ...string) string {
+	if payload == nil {
+		return ""
+	}
+	var v any = payload
+	for _, k := range keys {
+		o, ok := v.(*expr.Object)
+		if !ok {
+			return ""
+		}
+		if v, ok = o.Get(k); !ok {
+			return ""
+		}
+	}
+	return expr.ToString(v)
 }

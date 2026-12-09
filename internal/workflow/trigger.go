@@ -37,8 +37,8 @@ type Occurrence struct {
 	// Action is the activity type, the action of the payload, or "".
 	Action string
 	// Workflow and Branch are, for workflow_run, the name of the workflow
-	// whose run it is and the branch that run was on, or "" when they are
-	// not known.
+	// and the branch of the run it follows; Branch is, for merge_group, the
+	// base branch of the queue.
 	Workflow, Branch string
 	// Changed are the files that changed, with paths from the root of the
 	// repository, when ChangedKnown says they are known.
@@ -85,6 +85,24 @@ func (w *Workflow) Starts(o Occurrence) (bool, string, error) {
 	switch {
 	case o.Event == "workflow_run":
 		return workflowRunStarts(t, o)
+	case o.Event == "merge_group":
+		// A merge group is held to the filters of branches with its base
+		// branch, and not to paths (recorded in dil-eight/ions-merge-queue).
+		if t.Branches == nil && t.BranchesIgnore == nil && (t.Tags != nil || t.TagsIgnore != nil) {
+			return false, "on.merge_group has filters, and none for a branch", nil
+		}
+		if o.Branch == "" {
+			break
+		}
+		if t.Branches != nil {
+			if ok, err := matchAny(o.Event, "branches", t.Branches, o.Branch); err != nil || !ok {
+				return false, fmt.Sprintf("the base branch '%s' is not among on.merge_group.branches", o.Branch), err
+			}
+		} else if t.BranchesIgnore != nil {
+			if ok, err := matchAny(o.Event, "branches-ignore", t.BranchesIgnore, o.Branch); err != nil || ok {
+				return false, fmt.Sprintf("the base branch '%s' is among on.merge_group.branches-ignore", o.Branch), err
+			}
+		}
 	case o.Event == "push":
 		name, tag := strings.CutPrefix(o.Ref, "refs/tags/")
 		if !tag {

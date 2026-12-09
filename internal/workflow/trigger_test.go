@@ -358,3 +358,35 @@ func TestWorkflowRunFiltersAsGitHubTookThem(t *testing.T) {
 		}
 	}
 }
+
+// The filters of merge_group as GitHub took them, recorded on 2026-12-09 in
+// dil-eight/ions-merge-queue: a pull request to main went through the merge
+// queue, of the branch gh-readonly-queue/main/pr-1-..., and the probes there
+// (probe-m*.yml) started or not.
+func TestMergeGroupFiltersAsGitHubTookThem(t *testing.T) {
+	for _, c := range []struct {
+		on     string
+		starts bool
+	}{
+		{`merge_group: {}`, true},
+		{`merge_group: {types: [checks_requested]}`, true},
+		{`merge_group: {branches: [main]}`, true},
+		{`merge_group: {branches: [other]}`, false},
+		{`merge_group: {branches-ignore: [main]}`, false},
+		{`merge_group: {branches: ['ma*']}`, true},
+		{`merge_group: {branches: ['gh-readonly-queue/**']}`, false},
+		{`merge_group: {tags: [nothing]}`, false},
+		{`merge_group: {paths: ['nothing/**']}`, true},
+	} {
+		w, err := loadOn(t, c.on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		starts, why, err := w.Starts(Occurrence{Event: "merge_group", Action: "checks_requested",
+			Ref: "refs/heads/gh-readonly-queue/main/pr-1-8d35972", Branch: "main",
+			Changed: []string{"change.txt"}, ChangedKnown: true})
+		if err != nil || starts != c.starts {
+			t.Errorf("%s: starts %v (%s), %v; GitHub: %v", c.on, starts, why, err, c.starts)
+		}
+	}
+}

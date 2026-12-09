@@ -56,6 +56,9 @@ func (r *run) occurrence() workflow.Occurrence {
 		BaseRef: text(r.github, "base_ref"),
 		Action:  text(payload, "action"),
 	}
+	if o.Event == "merge_group" {
+		o.Branch = strings.TrimPrefix(text(payload, "merge_group", "base_ref"), "refs/heads/")
+	}
 	if o.Event == "workflow_run" {
 		o.Workflow, o.Branch = text(payload, "workflow_run", "name"), text(payload, "workflow_run", "head_branch")
 	}

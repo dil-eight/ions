@@ -57,13 +57,16 @@ func TestEventRefs(t *testing.T) {
 		{"create", `{"ref":"probe-tag","ref_type":"tag","repository":{"default_branch":"trunk"}}`, "refs/tags/probe-tag"},
 		{"create", `{"ref":"probe-branch","ref_type":"branch","repository":{"default_branch":"trunk"}}`, "refs/heads/probe-branch"},
 		{"release", `{"action":"published","release":{"tag_name":"v1"},"repository":{"default_branch":"trunk"}}`, "refs/tags/v1"},
+		{"merge_group", `{"action":"checks_requested","merge_group":{"base_ref":"refs/heads/trunk","head_ref":"refs/heads/gh-readonly-queue/trunk/pr-1-abc","head_sha":"5c25b6e"}}`, "refs/heads/gh-readonly-queue/trunk/pr-1-abc"},
 	} {
-		h := prepare(t, `on: [issues, issue_comment, repository_dispatch, delete, create, release]
+		h := prepare(t, `on: [issues, issue_comment, repository_dispatch, delete, create, release, merge_group]
 jobs:
   a:
     runs-on: ubuntu-latest
     steps:
       - run: echo "${{ github.ref }} $GITHUB_REF_NAME"
+      - if: github.event_name == 'merge_group'
+        run: echo "sha ${{ github.sha }}"
 `)
 		v, err := expr.ParseJSON(c.payload)
 		if err != nil {
@@ -71,8 +74,12 @@ jobs:
 		}
 		h.o.Event, h.o.Payload = c.event, v.(*expr.Object)
 		delete(h.o.GitHub, "ref")
+		delete(h.o.GitHub, "sha")
 		r := h.run(context.Background())
-		name := c.ref[strings.LastIndex(c.ref, "/")+1:]
-		check(t, c.event+" "+c.payload, r.lines("a"), c.ref+" "+name)
+		want := c.ref + " " + c.ref[strings.LastIndex(c.ref, "/")+1:]
+		if c.event == "merge_group" {
+			want = c.ref + " " + strings.TrimPrefix(c.ref, "refs/heads/") + "\nsha 5c25b6e"
+		}
+		check(t, c.event+" "+c.payload, r.lines("a"), want)
 	}
 }
