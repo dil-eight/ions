@@ -24,8 +24,6 @@ jobs:
           link-name-follow ${{ hashFiles('--follow-symbolic-links', 'hl/dir-link/**') }}
           file-link ${{ hashFiles('hl/file-link.txt') }}
           file-link-follow ${{ hashFiles('--follow-symbolic-links', 'hl/file-link.txt') }}
-          upper-pattern [${{ hashFiles('HL/**') }}]
-          upper-file [${{ hashFiles('hl/TOP.txt') }}]
           star-upper-ext [${{ hashFiles('hl/*.TXT') }}]
           EOT
 

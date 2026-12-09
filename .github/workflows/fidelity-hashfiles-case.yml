@@ -1,0 +1,28 @@
+# hashFiles and the case of a name: it follows the file system of the runner,
+# which ignores case on macOS and Windows. Recorded on GitHub and compared
+# with ions on the system the test runs on, see docs/differences.md.
+name: Fidelity hashFiles case
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  case:
+    name: case (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - shell: bash
+        run: |
+          mkdir hc
+          echo top > hc/Top.txt
+      - shell: bash
+        run: |
+          sed 's/^/=> /' <<'EOT'
+          exact [${{ hashFiles('hc/Top.txt') }}]
+          other-file-case [${{ hashFiles('hc/TOP.txt') }}]
+          other-folder-case [${{ hashFiles('HC/Top.txt') }}]
+          star-other-case [${{ hashFiles('HC/**') }}]
+          star-ext-case [${{ hashFiles('hc/*.TXT') }}]
+          EOT

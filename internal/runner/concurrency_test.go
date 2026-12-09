@@ -2,8 +2,12 @@ package runner
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // runParallel runs a workflow with several jobs at a time, as GitHub does.
@@ -163,5 +167,47 @@ jobs:
 	check(t, "run", r.conclusion, "failure")
 	if !strings.Contains(r.annotations(""), "Canceling since a deadlock was detected for concurrency group: 'dead' between a top level workflow and 'same'") {
 		t.Errorf("annotations: %s", r.annotations(""))
+	}
+}
+
+// max-parallel above 1 lets that many jobs of a matrix run together and no
+// more, which GitHub did for a matrix of four with max-parallel 2 (the
+// recording fidelity-max-parallel).
+func TestMaxParallelTwo(t *testing.T) {
+	dir := filepath.ToSlash(t.TempDir())
+	h := prepare(t, `on: push
+jobs:
+  two:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      matrix:
+        n: [1, 2, 3, 4]
+    steps:
+      - run: |
+          d='`+dir+`'
+          mkdir "$d/running.${{ matrix.n }}"
+          ls "$d" | grep -c '^running' >> "$d/seen"
+          sleep 0.5
+          rmdir "$d/running.${{ matrix.n }}"
+`)
+	h.o.Parallel = 8
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	r := h.run(ctx)
+	check(t, "conclusion", r.conclusion, "success")
+	seen, err := os.ReadFile(filepath.Join(dir, "seen"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	most := 0
+	for _, line := range strings.Fields(string(seen)) {
+		n, _ := strconv.Atoi(line)
+		if n > most {
+			most = n
+		}
+	}
+	if most != 2 {
+		t.Errorf("most jobs together: %d, want 2 (seen %q)", most, strings.Fields(string(seen)))
 	}
 }
