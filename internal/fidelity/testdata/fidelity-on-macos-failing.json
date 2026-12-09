@@ -1,0 +1,381 @@
+{
+  "workflow": "fidelity-on-macos-failing.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48419171522",
+  "recorded": "2026-12-09",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after_fail",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "after_ff",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "failure"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "after_job_timeout",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "after_step_timeout",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "failure"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "always_after_fail",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "failure"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "behind_after_fail",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "behind_always",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "fail",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run exit 3",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e failure failure failure failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e either\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e not cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "failure failure failure failure",
+        "always",
+        "either",
+        "not cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 3."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ff (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run test \"1\" != 2",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ff (2)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run test \"2\" != 2",
+          "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ff (3)",
+      "conclusion": "cancelled"
+    },
+    {
+      "name": "job_timeout",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run sleep 100",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e always cancelled cancelled\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "always cancelled cancelled",
+        "cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The job has exceeded the maximum execution time of 1m0s"
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "noff (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run test \"1\" != 2",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "noff (2)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run test \"2\" != 2",
+          "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "noff (3)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run test \"3\" != 2",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "on_failure",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e on failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "on failure"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "on_failure_far",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e on failure, two jobs away\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "on failure, two jobs away"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "report",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e failure skipped\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "failure skipped"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "step_timeout",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run sleep 100",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e failure failure failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e cancelled\"",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "failure failure failure",
+        "failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The action 'Run sleep 100' has timed out after 1 minutes."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

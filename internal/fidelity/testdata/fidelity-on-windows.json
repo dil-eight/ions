@@ -1,0 +1,528 @@
+{
+  "workflow": "fidelity-on-windows.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48417805102",
+  "recorded": "2026-12-09",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "Matrix (linux, 1.1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e linux 1.1 [yes] 0/4 true 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "linux 1.1 [yes] 0/4 true 1"
+      ]
+    },
+    {
+      "name": "Matrix (linux, 2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e linux 2 [yes] 1/4 true 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "linux 2 [yes] 1/4 true 1"
+      ]
+    },
+    {
+      "name": "Matrix (mac, 1.1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e mac 1.1 [] 2/4 true 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "mac 1.1 [] 2/4 true 1"
+      ]
+    },
+    {
+      "name": "Matrix (win, 3)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e win 3 [] 3/4 true 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "win 3 [] 3/4 true 1"
+      ]
+    },
+    {
+      "name": "Named a",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e a\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a"
+      ]
+    },
+    {
+      "name": "Named b",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e b\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "b"
+      ]
+    },
+    {
+      "name": "action_in_names",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"x=1\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n1 \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n2 __run_2 1\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n3 __run_3 bar\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n4  \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n5  \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n6 __run_6 true\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n7 __run_7 success\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n8 \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e n9 __run_9 1\"",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "n1 __run",
+        "n2 __run_2 1",
+        "n3 __run_3 bar",
+        "n4 __run_4 success",
+        "n5 __run_5 action_in_names",
+        "n6 __run_6 true",
+        "n7 __run_7 success",
+        "n8 __run_8"
+      ]
+    },
+    {
+      "name": "after_coe",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "success"
+      ]
+    },
+    {
+      "name": "after_off",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "always_after_off",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e skipped []\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "skipped []"
+      ]
+    },
+    {
+      "name": "behind_always_after_off",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "coe",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run exit 1",
+          "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "contexts",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"x=1\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "strategy {",
+        "  \"fail-fast\": true,",
+        "  \"job-index\": 0,",
+        "  \"job-total\": 1,",
+        "  \"max-parallel\": 1",
+        "}",
+        "matrix null",
+        "job success dil-eight/ions/.github/workflows/fidelity-on-windows.yml@refs/heads/main dil-eight/ions .github/workflows/fidelity-on-windows.yml dil-eight/ions/.github/workflows/fidelity-on-windows.yml@refs/heads/main",
+        "steps {",
+        "  \"first\": {",
+        "    \"outputs\": {",
+        "      \"x\": \"1\"",
+        "    },",
+        "    \"outcome\": \"success\",",
+        "    \"conclusion\": \"success\"",
+        "  }",
+        "}",
+        "needs {}",
+        "env {",
+        "  \"E_FLOAT\": \"1\",",
+        "  \"E_TRAILING\": \"3.1\",",
+        "  \"E_BOOL\": \"true\",",
+        "  \"E_HEX\": \"16\",",
+        "  \"E_EXP\": \"1000\",",
+        "  \"E_NULL\": \"\",",
+        "  \"E_TILDE\": \"\",",
+        "  \"E_YES\": \"yes\",",
+        "  \"E_OCTAL\": \"10\",",
+        "  \"E_OCTAL2\": \"8\",",
+        "  \"E_DOT\": \"0.5\",",
+        "  \"E_PLUS\": \"1\",",
+        "  \"E_DATE\": \"2024-01-01\",",
+        "  \"E_BIG\": \"1.23456789012346E+19\",",
+        "  \"E_QUOTED\": \"1.0\",",
+        "  \"E_UPPER\": \"true\",",
+        "  \"E_EMPTY\": \"\"",
+        "}",
+        "inputs {",
+        "  \"text\": \"hi\",",
+        "  \"flag\": true,",
+        "  \"count\": \"3\",",
+        "  \"noflag\": false",
+        "}",
+        "event-inputs {",
+        "  \"text\": \"hi\",",
+        "  \"flag\": \"true\",",
+        "  \"count\": \"3\",",
+        "  \"noflag\": \"false\"",
+        "}",
+        "event workflow_dispatch branch contexts [] 1"
+      ]
+    },
+    {
+      "name": "default_after_coe",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e ran after a job that was allowed to fail\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ran after a job that was allowed to fail"
+      ]
+    },
+    {
+      "name": "expressions",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "num [1] [1000] [255] [1.5E-07] [0.1] [1.23456789012346E+17] [1E+21] [-0] [3.1] [1E-06] [1234567.125]",
+        "special [NaN] [Infinity] [-Infinity] [] [true] [false]",
+        "eq [true] [true] [true] [true] [true] [true] [true] [true] [false] [false] [false] [true] [true]",
+        "order [true] [true] [false] [true] [true] [false] [true] [true] [false] [true]",
+        "logic [default] [b] [false] [zero] [true] [false] [true] [2] [] [true] [true]",
+        "objects [Array] [Object] [false] [false] [yes]",
+        "contains [true] [true] [true] [true] [true] [false] [true] [true]",
+        "starts [true] [true] [true] [false] [true]",
+        "format [a-2-a] [{0} true] [] [Array Object] [no args] [}{]",
+        "join [a,b] [a + 1 + true + ] [single] [Array|Object|x] []",
+        "index [2] [] [3] [c] [] [2] [one] []",
+        "filter [1,2] [a+b] [1,2,3] [[]]",
+        "jsonscalars [\"text\"] [1.5] [null] [true] [true] [1]",
+        "json {",
+        "  \"a\": [",
+        "    1,",
+        "    {",
+        "      \"b\": null",
+        "    }",
+        "  ],",
+        "  \"c\": 1,",
+        "  \"d\": \"x\\ty\",",
+        "  \"e\": [],",
+        "  \"f\": {},",
+        "  \"g\": true,",
+        "  \"h\": \"é\u003c\u003e\u0026\"",
+        "}"
+      ]
+    },
+    {
+      "name": "hash",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir -p hf/sub/deep hf/other",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "all e470b25036fc246345050df92f1cba726367428bad87ec07f5fa072771b5cf06",
+        "one bf5d3affb73efd2ec6c36ad3112dd933efed63c4e1cbffcfa88e2759c144f2d8",
+        "order-ba 18d79cb747ea174c59f3a3b41768672526d56fecc58360a99d283d0f9b0a3cc0",
+        "order-ab e5a01fee14e0ed5c48714f22180f25ad8365b53f9779f79dc4a3d7e93963f94a",
+        "star e470b25036fc246345050df92f1cba726367428bad87ec07f5fa072771b5cf06",
+        "startxt ddc47332a74640fa00db90dd640f98fff2ff6fc9bac023010507c3da7b10673c",
+        "folder bffe0b34dba16bc6fac17c08bac55d676cded5a4ade41fe2c9924a5dde8f3e5b",
+        "deep ddfafe7925d46e633decb4cb3c933b4c2f7d56679487f4b88ea3e6422eb2b81c",
+        "exclude b76a851e509bf85d5322ecb76e1cc87c5a3285e2180488350a813404ee844103",
+        "newline a49c7c8b9aca10635b2481820b832847a81a24fd01379580af97a593b2d5f1a2",
+        "missing []",
+        "folders-then-file fee5df08d440672a46658e783489392dd3dd21f630553ff7661898a883410cac"
+      ]
+    },
+    {
+      "name": "mx_noname (x, 1, true)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e x true\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "x true"
+      ]
+    },
+    {
+      "name": "not_cancelled_behind",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e ran because it is not cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ran because it is not cancelled"
+      ]
+    },
+    {
+      "name": "off",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "outputs",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"a=1\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "reads_outputs",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "needs {",
+        "  \"outputs\": {",
+        "    \"result\": \"success\",",
+        "    \"outputs\": {",
+        "      \"a\": \"1\",",
+        "      \"literal\": \"text\"",
+        "    }",
+        "  }",
+        "}"
+      ]
+    },
+    {
+      "name": "scalars",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e float [$E_FLOAT] trailing [$E_TRAILING] bool [$E_BOOL] hex [$E_HEX] exp [$E_EXP]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "float [1] trailing [3.1] bool [true] hex [16] exp [1000]",
+        "null [] tilde [] yes [yes] octal [10] octal2 [8]",
+        "dot [0.5] plus [1] date [2024-01-01] big [1.23456789012346E+19] quoted [1.0] upper [true] empty []"
+      ]
+    },
+    {
+      "name": "steps",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run exit 1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e flaky failure success success []\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo never",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e skipped skipped skipped []\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"one=1\" \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run sed 's/^/=\u003e /' \u003c\u003c'EOT'",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e stepenv $LAYER step\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e the condition sees the env of its step\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e action $GITHUB_ACTION  $CI $GITHUB_ACTIONS\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e action $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e action $GITHUB_ACTION\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run false | true",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e pipe skipped\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"::stop-commands::tok123\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e commands [] []\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Named 2",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "flaky failure success success []",
+        "skipped skipped skipped []",
+        "out 2 way \"a\\n\\nb\"",
+        "env file new job step file new",
+        "path ions-fidelity-b ions-fidelity-a",
+        "stepenv step step",
+        "the condition sees the env of its step",
+        "action __run_6 __run_6 true true",
+        "action with_id",
+        "action __run_7"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "warning",
+          "message": "The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "trap",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e text around an expression makes the condition true\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "text around an expression makes the condition true"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,269 @@
+{
+  "workflow": "fidelity-on-macos-node-versions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48417731367",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "commands",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"::set-output name=a::1\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a=1 b=2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "a=1 b=2"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "The `save-state` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "The `save-state` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "The `set-output` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "node12",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node12",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "node12 runs on Node 24"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: ./.github/actions/fidelity-node12. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "node20-only",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node20",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "node20 runs on Node 24",
+        "main word=main unused=dflt state=-",
+        "main action=__self_2 path-set=no",
+        "post action=__self_2 k=kept"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: ./.github/actions/fidelity-js, ./.github/actions/fidelity-node20. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "warning",
+          "message": "`pre` execution is not supported for local action from './.github/actions/fidelity-js'"
+        },
+        {
+          "level": "warning",
+          "message": "The `save-state` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "`pre` execution is not supported for local action from './.github/actions/fidelity-js'"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "none",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node24",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "node24 runs on Node 24"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "pre-only",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-pre-only",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "pre-only main"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "`pre` execution is not supported for local action from './.github/actions/fidelity-pre-only'"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "skipped-only",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node20",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "versions",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node16",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node20",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-node24",
+          "conclusion": "success"
+        },
+        {
+          "name": "node20 again",
+          "conclusion": "success"
+        },
+        {
+          "name": "skipped node16",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "node16 runs on Node 24",
+        "node20 runs on Node 24",
+        "node24 runs on Node 24",
+        "node20 runs on Node 24"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: ./.github/actions/fidelity-node16, ./.github/actions/fidelity-node20, actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

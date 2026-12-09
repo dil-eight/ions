@@ -1,0 +1,250 @@
+{
+  "workflow": "fidelity-on-macos-annotations.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48417708076",
+  "recorded": "2026-12-09",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "allowed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run exit 4",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 4."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "columns",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"::error file=README.md,line=3,col=2,endColumn=5::columns in one line\"",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "a place without a file"
+        },
+        {
+          "level": "error",
+          "message": "an end line without a line",
+          "file": "README.md",
+          "start_line": 4,
+          "end_line": 4
+        },
+        {
+          "level": "warning",
+          "message": "columns without a line",
+          "file": "README.md"
+        },
+        {
+          "level": "notice",
+          "message": "end line before the line",
+          "file": "README.md"
+        },
+        {
+          "level": "warning",
+          "message": "columns over lines",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 5
+        },
+        {
+          "level": "error",
+          "message": "end line is the line",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 2,
+          "end_column": 5
+        },
+        {
+          "level": "notice",
+          "message": "an end column only",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 5,
+          "end_column": 5
+        },
+        {
+          "level": "warning",
+          "message": "a column only",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 2,
+          "end_column": 2
+        },
+        {
+          "level": "error",
+          "message": "columns in one line",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 3,
+          "start_column": 2,
+          "end_column": 5
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "commands",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"::error::plain error\"",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "a line that is not a number",
+          "file": "README.md"
+        },
+        {
+          "level": "error",
+          "message": "in capitals"
+        },
+        {
+          "level": "notice",
+          "title": "percent % and comma,",
+          "message": "a message with 100%"
+        },
+        {
+          "level": "error",
+          "message": "two\nlines"
+        },
+        {
+          "level": "warning",
+          "message": "a file and a line",
+          "file": "README.md",
+          "start_line": 7,
+          "end_line": 7
+        },
+        {
+          "level": "notice",
+          "message": "a file only",
+          "file": "docs/design.md"
+        },
+        {
+          "level": "warning",
+          "title": "Only a title",
+          "message": "titled"
+        },
+        {
+          "level": "error",
+          "title": "A title",
+          "message": "with a place",
+          "file": "README.md",
+          "start_line": 3,
+          "end_line": 4
+        },
+        {
+          "level": "notice",
+          "message": "plain notice"
+        },
+        {
+          "level": "warning",
+          "message": "plain warning"
+        },
+        {
+          "level": "error",
+          "message": "plain error"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "failing",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run exit 3",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"::warning::after the failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "after the failure"
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 3."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "in-an-action",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run true",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "composite who=world num=7",
+        "action=__self GITHUB_ACTION=__self path-set=yes",
+        "env=set-in-composite said=hello world",
+        "unnamed action=__self name=in-an-action"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "warning",
+          "message": "Unexpected input(s) 'undeclared', valid inputs are ['who', 'num']"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

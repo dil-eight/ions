@@ -48,11 +48,24 @@ func TestAgainstGitHub(t *testing.T) {
 	}
 }
 
+// systemCopy is the name of a copy of a scenario that onsystems made for
+// macOS or Windows.
+var systemCopy = regexp.MustCompile(`^fidelity-on-(macos|windows)(-.+)?\.yml$`)
+
 // workFolder is a path in a message, of which only the last name is the
 // same on every machine.
 var workFolder = regexp.MustCompile(`'[^']*/([^'/]+)'`)
 
 func compare(t *testing.T, rec Recording) {
+	// A copy of a scenario for macOS or Windows is compared on that system
+	// only, and is otherwise the scenario it was made from.
+	name, system := rec.Workflow, ""
+	if m := systemCopy.FindStringSubmatch(rec.Workflow); m != nil {
+		name, system = "fidelity"+m[2]+".yml", m[1]
+		if goos := map[string]string{"macos": "darwin", "windows": "windows"}[system]; runtime.GOOS != goos {
+			t.Skipf("a scenario for %s-latest, compared on %s only", system, goos)
+		}
+	}
 	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
@@ -62,14 +75,14 @@ func compare(t *testing.T, rec Recording) {
 	}
 	// The scenario of the operating systems runs on all three on GitHub, and
 	// here only the job of the system this test runs on is compared.
-	byOS := rec.Workflow == "fidelity-os.yml" || rec.Workflow == "fidelity-hashfiles-case.yml"
+	byOS := name == "fidelity-os.yml" || name == "fidelity-hashfiles-case.yml"
 	// Real actions are downloaded from GitHub, which allows few requests
 	// without a token.
 	token := os.Getenv("GITHUB_TOKEN")
 	if token == "" {
 		token = os.Getenv("GH_TOKEN")
 	}
-	if rec.Workflow == "fidelity-real-actions.yml" && token == "" {
+	if name == "fidelity-real-actions.yml" && token == "" {
 		t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the actions")
 	}
 	// The credentials of a container are given only where the token belongs
@@ -78,7 +91,7 @@ func compare(t *testing.T, rec Recording) {
 	var secrets map[string]string
 	var only []string
 	actor := "ions"
-	if rec.Workflow == "fidelity-container-credentials.yml" {
+	if name == "fidelity-container-credentials.yml" {
 		if os.Getenv("GITHUB_ACTIONS") == "true" && token != "" {
 			secrets = map[string]string{"GITHUB_TOKEN": token}
 			actor = os.Getenv("GITHUB_ACTOR")
@@ -95,7 +108,7 @@ func compare(t *testing.T, rec Recording) {
 	}
 	// The setup script of Python for macOS installs a system package, which a
 	// machine of yours does not allow.
-	if rec.Workflow == "fidelity-real-actions.yml" && runtime.GOOS == "darwin" {
+	if name == "fidelity-real-actions.yml" && runtime.GOOS == "darwin" {
 		var rest []Job
 		for _, job := range rec.Jobs {
 			if job.Name != "setup-python" {
@@ -106,7 +119,7 @@ func compare(t *testing.T, rec Recording) {
 		rec.Jobs = rest
 	}
 	// A job that is only a Docker action needs Linux containers.
-	if rec.Workflow == "fidelity-action-context.yml" && !linuxContainers() {
+	if name == "fidelity-action-context.yml" && !linuxContainers() {
 		var rest []Job
 		for _, job := range rec.Jobs {
 			if job.Name != "dockerfile-only" && job.Name != "docker-args-input" {
@@ -116,16 +129,21 @@ func compare(t *testing.T, rec Recording) {
 		}
 		rec.Jobs = rest
 	}
-	if rec.Workflow == "fidelity-cancel-signals.yml" && runtime.GOOS == "windows" {
+	if name == "fidelity-cancel-signals.yml" && runtime.GOOS == "windows" {
 		t.Skip("Windows has no SIGINT and SIGTERM: ions stops a script with CTRL_BREAK there, which bash does not trap")
 	}
-	if rec.Workflow == "fidelity-hashfiles-links.yml" && runtime.GOOS == "windows" {
+	if name == "fidelity-hashfiles-links.yml" && runtime.GOOS == "windows" {
 		t.Skip("symbolic links need a privilege on Windows, and the scenario makes them with ln")
 	}
 	hostLabels := []string{"ubuntu-latest"}
+	if system != "" {
+		// The jobs ask for the runner of this system, which ions answers
+		// with this machine.
+		hostLabels = nil
+	}
 	var hostSuffix string
 	if byOS {
-		if _, err := exec.LookPath("pwsh"); err != nil && rec.Workflow == "fidelity-os.yml" {
+		if _, err := exec.LookPath("pwsh"); err != nil && name == "fidelity-os.yml" {
 			t.Skip("pwsh is not installed")
 		}
 		hostLabels = nil
@@ -153,17 +171,17 @@ func compare(t *testing.T, rec Recording) {
 	// The run of fidelity-cancel-signals.yml was cancelled once its four
 	// jobs and the first of the matrix were running; here they run at once.
 	waitingFor := 0
-	if rec.Workflow == "fidelity-cancel-signals.yml" {
+	if name == "fidelity-cancel-signals.yml" {
 		parallel, waitingFor = 8, 5
 	}
-	if rec.Workflow == "fidelity-concurrency.yml" {
+	if name == "fidelity-concurrency.yml" {
 		inputs, parallel = map[string]string{"long": "15"}, 32
 	}
 	// What the repository and its environment hold on GitHub for the scenario
 	// of the environments.
 	var vars map[string]string
 	var environments map[string]runner.Environment
-	if rec.Workflow == "fidelity-environment.yml" {
+	if name == "fidelity-environment.yml" {
 		vars = map[string]string{"FIDELITY_WHERE": "repository", "FIDELITY_ONLY_REPOSITORY": "kept"}
 		secrets = map[string]string{"FIDELITY_KEY": "repository-key"}
 		environments = map[string]runner.Environment{"fidelity": {
@@ -176,7 +194,7 @@ func compare(t *testing.T, rec Recording) {
 	// to main) gave them.
 	eventName, ghValues := "workflow_dispatch", map[string]string{"repository": rec.Repo(), "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor}
 	var payload *expr.Object
-	if rec.Workflow == "fidelity-pull-request.yml" {
+	if name == "fidelity-pull-request.yml" {
 		eventName = "pull_request"
 		ghValues = map[string]string{"repository": "dil-eight/ions", "sha": "0000000000000000000000000000000000000000", "actor": actor}
 		v, err := expr.ParseJSON(`{"action":"opened","number":2,"pull_request":{"number":2,"head":{"ref":"fidelity-pull-request"},"base":{"ref":"main"}}}`)
@@ -188,7 +206,7 @@ func compare(t *testing.T, rec Recording) {
 	// The pull request of ions-fidelity (number 1, from the branch
 	// fidelity-pull-request-target to main) as GitHub gave it when it was
 	// opened. sha is not given: ions takes the commit of the base.
-	if rec.Workflow == "fidelity-pull-request-target.yml" {
+	if name == "fidelity-pull-request-target.yml" {
 		eventName = "pull_request_target"
 		ghValues = map[string]string{"repository": rec.Repo(), "actor": actor}
 		v, err := expr.ParseJSON(`{"action":"opened","number":1,"pull_request":{"number":1,` +
@@ -200,7 +218,7 @@ func compare(t *testing.T, rec Recording) {
 		payload = v.(*expr.Object)
 	}
 	store := &action.Store{Dir: t.TempDir(), Token: token}
-	if rec.Workflow == "fidelity-artifact-runs.yml" {
+	if name == "fidelity-artifact-runs.yml" {
 		// The artifacts of the run before are real: GitHub is asked for
 		// them, with the token the run has on GitHub. The run here has an
 		// id of its own, since the scenario asks for the run 1 as one that
@@ -268,7 +286,7 @@ func compare(t *testing.T, rec Recording) {
 					j.Annotations = append(j.Annotations, a)
 				}
 			case event.Log:
-				if rec.Workflow == "fidelity-cancel.yml" && e.Line == Marker+"cancel me" {
+				if name == "fidelity-cancel.yml" && e.Line == Marker+"cancel me" {
 					// The run on GitHub was cancelled while this step ran.
 					cancel()
 				}
@@ -339,7 +357,7 @@ func compare(t *testing.T, rec Recording) {
 		}
 		// A hashFiles that fails says why in the words of the machine: GitHub
 		// "Fail to hash files under directory", ions what the file system said.
-		if rec.Annotations && !(rec.Workflow == "fidelity-hashfiles-links.yml" && strings.HasPrefix(mine.Name, "dangling-")) {
+		if rec.Annotations && !(name == "fidelity-hashfiles-links.yml" && strings.HasPrefix(mine.Name, "dangling-")) {
 			texts := func(list []Annotation) string {
 				var out []string
 				for _, a := range list {
