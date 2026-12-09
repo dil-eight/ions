@@ -1,7 +1,7 @@
 {
   "workflow": "fidelity-call-cross.yml",
   "repository": "dil-eight/ions-fidelity",
-  "run": "https://github.com/dil-eight/ions-fidelity/actions/runs/48408081731",
+  "run": "https://github.com/dil-eight/ions-fidelity/actions/runs/48409734985",
   "recorded": "2026-12-09",
   "conclusion": "success",
   "annotations": true,

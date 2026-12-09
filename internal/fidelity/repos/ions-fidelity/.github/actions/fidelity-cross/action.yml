@@ -6,4 +6,4 @@ runs:
   using: composite
   steps:
     - shell: bash
-      run: echo "=> local action of ${{ github.repository }} action_path ends with ${{ endsWith(github.action_path, '.github/actions/fidelity-cross') }}"
+      run: echo "=> local action of ${{ github.repository }} action_path ends with ${{ endsWith(github.action_path, 'fidelity-cross') }}"
