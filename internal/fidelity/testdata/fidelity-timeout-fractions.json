@@ -1,0 +1,83 @@
+{
+  "workflow": "fidelity-timeout-fractions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48205524048",
+  "recorded": "2026-12-09",
+  "conclusion": "cancelled",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "job-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 45",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "half minute: not stopped"
+      ]
+    },
+    {
+      "name": "job-one-and-a-half",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run sleep 75",
+          "conclusion": "cancelled"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The job has exceeded the maximum execution time of 1m0s"
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "step-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 45",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step half minute: not stopped",
+        "after"
+      ]
+    },
+    {
+      "name": "step-one-and-a-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 75",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The action 'Run sleep 75' has timed out after 1 minutes."
+        }
+      ]
+    }
+  ]
+}

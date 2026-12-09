@@ -5,6 +5,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -283,8 +284,10 @@ func objectOf(m map[string]string) *expr.Object {
 	return o
 }
 
-// minutes turns a number of timeout-minutes into a time.
+// minutes turns a number of timeout-minutes into a time. GitHub takes whole
+// minutes: 1.5 is one, and 0.5 is none, which is no limit.
 func (o *Options) minutes(n float64) time.Duration {
+	n = math.Floor(n)
 	unit := o.Minute
 	if unit <= 0 {
 		unit = time.Minute

@@ -65,7 +65,9 @@ type instance struct {
 	// timeout is the time limit of the job, 0 when it sets none; mayFail is
 	// its continue-on-error.
 	timeout time.Duration
-	mayFail bool
+	// timeoutMinutes is that limit in whole minutes, for the message.
+	timeoutMinutes int
+	mayFail        bool
 	// group is the concurrency group of the job, or ""; replaces is its
 	// cancel-in-progress.
 	group    string
@@ -347,6 +349,7 @@ func (r *run) plan(js *jobState) {
 				in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, r.mask(r.unexpected("timeout-minutes", job, job.TimeoutMinutes, v))
 			} else if !math.IsNaN(minutes) && minutes > 0 {
 				in.timeout = r.o.minutes(minutes)
+				in.timeoutMinutes = int(math.Floor(minutes))
 			}
 		}
 		if in.conclusion == "" && job.ContinueOnError != nil {

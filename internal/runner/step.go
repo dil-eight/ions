@@ -516,6 +516,7 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 	}
 
 	var timeout time.Duration
+	var limit int
 	if step.TimeoutMinutes != nil {
 		v, err := step.TimeoutMinutes.Eval(s.ctx)
 		if err != nil {
@@ -523,6 +524,7 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 		}
 		if minutes := expr.ToNumber(v); !math.IsNaN(minutes) && minutes > 0 {
 			timeout = r.o.minutes(minutes)
+			limit = int(math.Floor(minutes))
 		}
 	}
 
@@ -555,7 +557,7 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 	switch {
 	case timedOut.Load():
 		outcome = event.Failure
-		s.annotateError(fmt.Sprintf("The action '%s' has timed out after %s.", s.name, minutesText(timeout)))
+		s.annotateError(fmt.Sprintf("The action '%s' has timed out after %d minutes.", s.name, limit))
 	case errors.Is(runErr, context.Canceled):
 		outcome = event.Cancelled
 		s.annotateError("The operation was canceled.")

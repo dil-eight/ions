@@ -712,20 +712,20 @@ jobs:
 }
 
 func TestTimeouts(t *testing.T) {
-	r := runWorkflow(t, `
+	h := prepare(t, `
 on: push
 jobs:
   step:
     runs-on: ubuntu-latest
     steps:
       - name: Slow
-        timeout-minutes: 0.005
+        timeout-minutes: 1
         run: sleep 30
       - if: always()
         run: echo "after ${{ job.status }}"
   job:
     runs-on: ubuntu-latest
-    timeout-minutes: 0.005
+    timeout-minutes: 1
     steps:
       - run: sleep 30
       - run: echo never
@@ -734,13 +734,16 @@ jobs:
       - if: cancelled()
         run: echo "was cancelled"
 `)
+	// GitHub takes whole minutes; a minute of this test lasts 0.3 seconds.
+	h.o.Minute = 300 * time.Millisecond
+	r := h.run(context.Background())
 	check(t, "steps of step", r.steps("step"), "failure success")
 	check(t, "log of step", r.lines("step"), "after failure")
-	check(t, "annotations of step", r.annotations("step"), "error: The action 'Slow' has timed out after 0.005 minutes.")
+	check(t, "annotations of step", r.annotations("step"), "error: The action 'Slow' has timed out after 1 minutes.")
 	check(t, "steps of job", r.steps("job"), "cancelled skipped success success")
 	check(t, "log of job", r.lines("job"), "cleanup cancelled\nwas cancelled")
 	check(t, "jobs", r.jobs(), "step=failure job=cancelled")
-	if !strings.Contains(r.annotations("job"), "The job has exceeded the maximum execution time of 0.005 minutes.") {
+	if !strings.Contains(r.annotations("job"), "The job has exceeded the maximum execution time of 1m0s") {
 		t.Errorf("annotations of job = %s", r.annotations("job"))
 	}
 }
@@ -1127,5 +1130,19 @@ jobs:
 	check(t, "b", r.lines("b"), "not here")
 	if _, err := os.Stat(filepath.Join(h.o.Dir, "made-by-a")); err == nil {
 		t.Error("a step wrote to the folder of the repository")
+	}
+}
+
+// GitHub takes timeout-minutes in whole minutes (recording
+// fidelity-timeout-fractions): 0.5 sets no limit, and 1.5 is one minute.
+func TestTimeoutFractions(t *testing.T) {
+	o := &Options{Minute: time.Second}
+	for _, c := range []struct {
+		in   float64
+		want time.Duration
+	}{{0.5, 0}, {0.05, 0}, {1.5, time.Second}, {2, 2 * time.Second}} {
+		if got := o.minutes(c.in); got != c.want {
+			t.Errorf("minutes(%v) = %v, want %v", c.in, got, c.want)
+		}
 	}
 }

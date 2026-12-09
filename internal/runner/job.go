@@ -2,7 +2,6 @@ package runner
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -88,9 +87,11 @@ func (in *instance) run() {
 		conclusion = in.prepare(j)
 	}
 	if conclusion == "" {
-		timeout := defaultJobTimeout
+		timeout, limit := defaultJobTimeout, defaultJobTimeout
 		if in.timeout > 0 {
-			timeout = in.timeout
+			// The message tells the limit as it was set, not as it was
+			// shortened for a test.
+			timeout, limit = in.timeout, time.Duration(in.timeoutMinutes)*time.Minute
 		}
 		timer := time.AfterFunc(timeout, func() {
 			in.timedOut.Store(true)
@@ -103,7 +104,7 @@ func (in *instance) run() {
 		case in.soft.Err() != nil:
 			conclusion = event.Cancelled
 			if in.timedOut.Load() {
-				in.annotate(0, "error", fmt.Sprintf("The job has exceeded the maximum execution time of %s.", minutesText(timeout)))
+				in.annotate(0, "error", fmt.Sprintf("The job has exceeded the maximum execution time of %s", limit))
 			}
 		case j.root.failed:
 			conclusion = event.Failure
@@ -161,14 +162,6 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func minutesText(d time.Duration) string {
-	minutes := d.Minutes()
-	if minutes == math.Trunc(minutes) {
-		return fmt.Sprintf("%d minutes", int(minutes))
-	}
-	return fmt.Sprintf("%g minutes", minutes)
 }
 
 // prepare makes the folders and the contexts of the job. It gives a
