@@ -1,0 +1,17 @@
+# A composite action whose steps write to GITHUB_STEP_SUMMARY, for the
+# scenario fidelity-step-summary.yml.
+name: Fidelity summary
+description: Writes to the step summary from two steps
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo "composite first" >> "$GITHUB_STEP_SUMMARY"
+        echo "=> composite first file: $(basename "$GITHUB_STEP_SUMMARY" | sed 's/_.*//')"
+        echo "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/composite-first"
+    - shell: bash
+      run: |
+        echo "=> composite second sees the first: $(grep -c 'composite first' "$GITHUB_STEP_SUMMARY")"
+        echo "=> composite second has the file of the first: $([ "$(cat "$RUNNER_TEMP/composite-first")" = "$GITHUB_STEP_SUMMARY" ] && echo yes || echo no)"
+        echo "composite second" >> "$GITHUB_STEP_SUMMARY"
