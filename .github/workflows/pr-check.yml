@@ -1,0 +1,32 @@
+name: pr-check
+on: pull_request
+jobs:
+  refs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "=> event_name=${{ github.event_name }}"
+          echo "=> ref=${{ github.ref }}"
+          echo "=> ref_name=${{ github.ref_name }}"
+          echo "=> ref_type=${{ github.ref_type }}"
+          echo "=> head_ref=${{ github.head_ref }}"
+          echo "=> base_ref=${{ github.base_ref }}"
+          echo "=> workflow_ref=${{ github.workflow_ref }}"
+          echo "=> action=${{ github.event.action }}"
+          echo "=> number=${{ github.event.number }}"
+          echo "=> pr.number=${{ github.event.pull_request.number }}"
+          echo "=> pr.head.ref=${{ github.event.pull_request.head.ref }}"
+          echo "=> pr.base.ref=${{ github.event.pull_request.base.ref }}"
+          echo "=> sha_is_head_sha=${{ github.sha == github.event.pull_request.head.sha }}"
+          echo "=> sha_is_merge=$([ "$(git rev-parse HEAD)" = "${{ github.sha }}" ] && echo yes || echo no)"
+          echo "=> merge_parents=$(git rev-list --parents -n1 HEAD | wc -w)"
+          echo "=> env.GITHUB_REF=$GITHUB_REF"
+          echo "=> env.GITHUB_REF_NAME=$GITHUB_REF_NAME"
+          echo "=> env.GITHUB_HEAD_REF=$GITHUB_HEAD_REF"
+          echo "=> env.GITHUB_BASE_REF=$GITHUB_BASE_REF"
+          echo "=> env.GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME"
+          echo "=> keys=$(jq -r 'keys|join(",")' "$GITHUB_EVENT_PATH")"
+          echo "=> pr.keys=$(jq -r '.pull_request|keys|join(",")' "$GITHUB_EVENT_PATH")"
+          echo "=> head.keys=$(jq -r '.pull_request.head|keys|join(",")' "$GITHUB_EVENT_PATH")"
+          echo "=> repo.keys_has_full_name=$(jq -r '.repository|has("full_name")' "$GITHUB_EVENT_PATH")"
