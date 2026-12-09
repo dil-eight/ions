@@ -30,6 +30,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-step-summary.yml`](../.github/workflows/fidelity-step-summary.yml): `GITHUB_STEP_SUMMARY`: the file every step gets, the steps of a composite action, and the error for a summary that is too large;
 - [`fidelity-node-versions.yml`](../.github/workflows/fidelity-node-versions.yml): JavaScript actions that ask for `node12` to `node24`, the warning about them, and the old commands `set-output` and `save-state`;
 - [`fidelity-cancel.yml`](../.github/workflows/fidelity-cancel.yml): a run that is cancelled from outside while a step runs. Its run was cancelled by hand and recorded with `-run`; the test cancels ions at the same line of output;
+- [`fidelity-cancel-signals.yml`](../.github/workflows/fidelity-cancel-signals.yml): a run cancelled while four jobs and the first job of a matrix run, with scripts that catch the signals. Recorded the same way; the test runs the jobs at once and cancels ions when all five have started their long step;
 - [`fidelity-services.yml`](../.github/workflows/fidelity-services.yml) and [`fidelity-services-failing.yml`](../.github/workflows/fidelity-services-failing.yml): artifacts and caches.
 
 `go run ./internal/fidelity/record <file name>` starts one of them on GitHub with `workflow_dispatch`, waits for it, and writes to `internal/fidelity/testdata` what GitHub reported: the name and conclusion of every job, the name and conclusion of every step, the lines of output that start with `=> `, and the annotations of every job (the recordings made before 2026-12-08 do not have those). The test `TestAgainstGitHub` then runs the same file with ions and compares all of it. The test runs in CI on Linux, macOS and Windows.
@@ -132,6 +133,13 @@ A run that is cancelled (`fidelity-cancel.yml`):
 - the job is `cancelled`, and so is `needs.<id>.result`; the outputs it set before are there for the jobs behind it;
 - a job behind it with `always()` or `cancelled()` runs, and inside such a job a step with `cancelled()` is skipped, since that job is not being cancelled; a job behind it with no condition, with `failure()` or with `!cancelled()` is `cancelled`, not skipped;
 - the run concludes `cancelled`.
+
+A run cancelled while several jobs run, with scripts that catch the signals (`fidelity-cancel-signals.yml`):
+
+- every running job is cancelled at once, each with its annotations; a job of a matrix with `max-parallel: 1` that had not started is `cancelled` without a step;
+- the script of the running step gets `SIGINT` first, `SIGTERM` 7.5 seconds later if it is still there, and is killed 2.5 seconds after that; ions does the same;
+- a script that catches the signal and exits, with 0 or not, leaves its step `cancelled` all the same, `steps.<id>.outcome` and `conclusion` both; under `bash -e` a `wait` that a caught signal ends fails, and so ends the script;
+- the steps with `always()` after it run.
 
 Annotations (`fidelity-annotations.yml`):
 
@@ -290,7 +298,6 @@ JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
 ## Not checked yet
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
-- What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`, `workflow_call`, `pull_request` and `pull_request_target`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.

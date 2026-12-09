@@ -1,0 +1,152 @@
+{
+  "workflow": "fidelity-cancel-signals.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48393027137",
+  "recorded": "2026-12-09",
+  "conclusion": "cancelled",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "exit0",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run trap 'echo \"=\u003e exit0: got INT\"; exit 0' INT",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e exit0 after cancelled/cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "exit0: cancel me",
+        "exit0: got INT",
+        "exit0 after cancelled/cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "exit3",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run trap 'echo \"=\u003e exit3: got INT\"; exit 3' INT",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e exit3 after cancelled/cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "exit3: cancel me",
+        "exit3: got INT",
+        "exit3 after cancelled/cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "ignore",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run start=0",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e ignore after cancelled/cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ignore: cancel me",
+        "ignore: got INT",
+        "ignore: got TERM",
+        "ignore after cancelled/cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "plain",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e plain: cancel me\"",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e plain after cancelled/cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "plain: cancel me",
+        "plain after cancelled/cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "queued (1)",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e queued 1 ran\"",
+          "conclusion": "cancelled"
+        }
+      ],
+      "lines": [
+        "queued 1 ran"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "queued (2)",
+      "conclusion": "cancelled"
+    }
+  ]
+}

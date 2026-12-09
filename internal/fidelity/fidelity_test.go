@@ -147,6 +147,12 @@ func compare(t *testing.T, rec Recording) {
 	// of a group meet only when several run at a time.
 	var inputs map[string]string
 	parallel := 0
+	// The run of fidelity-cancel-signals.yml was cancelled once its four
+	// jobs and the first of the matrix were running; here they run at once.
+	waitingFor := 0
+	if rec.Workflow == "fidelity-cancel-signals.yml" {
+		parallel, waitingFor = 8, 5
+	}
 	if rec.Workflow == "fidelity-concurrency.yml" {
 		inputs, parallel = map[string]string{"long": "15"}, 32
 	}
@@ -252,6 +258,11 @@ func compare(t *testing.T, rec Recording) {
 				if rec.Workflow == "fidelity-cancel.yml" && e.Line == Marker+"cancel me" {
 					// The run on GitHub was cancelled while this step ran.
 					cancel()
+				}
+				if waitingFor > 0 && (strings.HasSuffix(e.Line, ": cancel me") || e.Line == Marker+"queued 1 ran") {
+					if waitingFor--; waitingFor == 0 {
+						cancel()
+					}
 				}
 				if strings.HasPrefix(e.Line, Marker) && !e.Debug && e.Group == "" {
 					jobs[e.Key].Lines = append(jobs[e.Key].Lines, strings.TrimPrefix(e.Line, Marker))
