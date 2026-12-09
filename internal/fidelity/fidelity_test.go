@@ -211,6 +211,16 @@ func compare(t *testing.T, rec Recording) {
 		secrets = map[string]string{"GITHUB_TOKEN": token}
 		ghValues["run_id"] = "2"
 	}
+	// GitHub gives every run a token; a scenario of another repository says
+	// whether it has one.
+	if rec.Repository != "" {
+		if secrets == nil {
+			secrets = map[string]string{}
+		}
+		if secrets["GITHUB_TOKEN"] == "" {
+			secrets["GITHUB_TOKEN"] = "a-token-of-the-test"
+		}
+	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:     w,
 		Payload:      payload,
@@ -221,7 +231,7 @@ func compare(t *testing.T, rec Recording) {
 		Parallel:     parallel,
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
-		Dir:        filepath.FromSlash(rec.Dir()),
+		Dir:        repoDir(t, rec),
 		Event:      eventName,
 		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.
@@ -370,4 +380,30 @@ func compare(t *testing.T, rec Recording) {
 func linuxContainers() bool {
 	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "linux"
+}
+
+// repoDir is the folder of the repository of a recording. The folder of
+// another repository is a part of this one, so a checkout would find no
+// repository of its own there: it is copied into one, with one commit.
+func repoDir(t *testing.T, rec Recording) string {
+	t.Helper()
+	dir := filepath.FromSlash(rec.Dir())
+	if rec.Repository == "" {
+		return dir
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	copied := t.TempDir()
+	if err := os.CopyFS(copied, os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-q", "-m", "the files of " + rec.Repository}} {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"}, args...)...)
+		cmd.Dir = copied
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	return copied
 }

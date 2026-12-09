@@ -136,6 +136,13 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 		}
 	}
 
+	// The token of the run reaches every called workflow, declared or not,
+	// as GitHub gives it.
+	if token, ok := lookupSecret(r.o.Secrets, "GITHUB_TOKEN"); ok {
+		if _, given := lookupSecret(secrets, "GITHUB_TOKEN"); !given {
+			secrets["GITHUB_TOKEN"] = token
+		}
+	}
 	o := r.o
 	o.Workflow = callee
 	o.Jobs = nil

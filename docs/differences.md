@@ -22,6 +22,7 @@ Workflows in this repository hold scenarios, and each runs on GitHub:
 - [`fidelity-annotations.yml`](../.github/workflows/fidelity-annotations.yml): the annotations GitHub keeps for a job;
 - `fidelity-pull-request.yml`: what a `pull_request` run gets. It cannot be dispatched, so it was recorded from a pull request of a branch that was closed after the run (`-run` of the recorder), and the test gives ions the payload of that pull request;
 - [`fidelity-pull-request-target.yml`](../internal/fidelity/repos/ions-fidelity/.github/workflows/fidelity-pull-request-target.yml): what a `pull_request_target` run gets. It runs in the private repository `dil-eight/ions-fidelity`, see below, and was recorded as the one of `pull_request`;
+- [`fidelity-call-cross.yml`](../internal/fidelity/repos/ions-fidelity/.github/workflows/fidelity-call-cross.yml): a workflow of `dil-eight/ions-fidelity` that calls [`fidelity-called-cross.yml`](../.github/workflows/fidelity-called-cross.yml) of this repository; it runs in `dil-eight/ions-fidelity`, and the test gives ions a token as GitHub gives every run one;
 - `fidelity-max-parallel.yml`, `fidelity-timeout-fractions.yml`, `fidelity-hashfiles-links.yml` and `fidelity-hashfiles-case.yml` (which runs on the three systems, as `fidelity-os.yml` does): `max-parallel` above 1, a part of a minute in `timeout-minutes`, `hashFiles` with symbolic links, and `hashFiles` and the case of a name;
 - [`fidelity-checkout.yml`](../.github/workflows/fidelity-checkout.yml): `ref`, `path`, `fetch-depth`, `fetch-tags` and `sparse-checkout` of `actions/checkout` for the repository of the run, and its outputs;
 - [`fidelity-concurrency.yml`](../.github/workflows/fidelity-concurrency.yml) and [`fidelity-concurrency-deadlock.yml`](../.github/workflows/fidelity-concurrency-deadlock.yml): the concurrency groups of jobs within one run;
@@ -216,6 +217,8 @@ Matrices, inputs and called workflows:
 - `${{ insert }}` in a matrix and in a mapping, an expression as a key of a mapping, and an array that is spliced into a list of a matrix;
 - the default of an input as an expression (`default: ${{ 1 }}`), in `workflow_dispatch` and `workflow_call`;
 - the secrets of a called workflow: only those it declares reach it, `secrets: inherit` gives it what the caller has, and a caller that names a secret the called workflow does not declare is not run: GitHub ends the run with `startup_failure` and no job, ions fails the job that calls;
+- the token of the run, `secrets.GITHUB_TOKEN`, reaches a called workflow that does not declare it, with `secrets: inherit` (`fidelity-call-cross.yml`); ions passes it to every called workflow;
+- a workflow of another repository (`fidelity-call-cross.yml`, `dil-eight/ions-fidelity` calling a workflow of `dil-eight/ions`): `github.repository`, `github.workflow_ref` and `GITHUB_REPOSITORY` are those of the caller, `job.workflow_ref`, `job.workflow_repository` and `job.workflow_file_path` those of the called file; `actions/checkout` without a `repository` checks out the caller's repository, and `./` actions are those of that checkout; the outputs reach the caller's jobs.
 - `on: workflow_call` written as a string or in a list makes a workflow that can be called.
 
 Which event starts a workflow. On 2026-12-08 a branch with some hundred workflows, each with one filter under `on.push`, was pushed three times, and a tag once; which of them GitHub started is the table of `TestPushFiltersAsGitHubTookThem`:
@@ -301,7 +304,7 @@ JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
 - Events other than `workflow_dispatch`, `workflow_call`, `pull_request` and `pull_request_target`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
 - The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
-- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
+- Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub.
 
 ## Self-checking scenarios
 

@@ -1,0 +1,58 @@
+{
+  "workflow": "fidelity-call-cross.yml",
+  "repository": "dil-eight/ions-fidelity",
+  "run": "https://github.com/dil-eight/ions-fidelity/actions/runs/48408081731",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after said=from dil-eight/ions-fidelity result=success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after said=from dil-eight/ions-fidelity result=success"
+      ]
+    },
+    {
+      "name": "call / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e who=fidelity repository=dil-eight/ions-fidelity owner=dil-eight event=workflow_dispatch\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e checked out: $(cat .github/fidelity-repository.txt 2\u003e/dev/null || echo nothing)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-cross",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v5",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "who=fidelity repository=dil-eight/ions-fidelity owner=dil-eight event=workflow_dispatch",
+        "github.workflow_ref=dil-eight/ions-fidelity/.github/workflows/fidelity-call-cross.yml@refs/heads/main github.workflow=Fidelity call cross",
+        "job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-called-cross.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-called-cross.yml",
+        "env GITHUB_REPOSITORY=dil-eight/ions-fidelity GITHUB_WORKFLOW_REF=dil-eight/ions-fidelity/.github/workflows/fidelity-call-cross.yml@refs/heads/main",
+        "token given: true",
+        "checked out: dil-eight/ions-fidelity",
+        "local action of dil-eight/ions-fidelity action_path ends with true"
+      ]
+    }
+  ]
+}
