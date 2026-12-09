@@ -113,6 +113,9 @@ func compare(t *testing.T, rec Recording) {
 		}
 		rec.Jobs = rest
 	}
+	if rec.Workflow == "fidelity-hashfiles-links.yml" && runtime.GOOS == "windows" {
+		t.Skip("symbolic links need a privilege on Windows, and the scenario makes them with ln")
+	}
 	hostLabels := []string{"ubuntu-latest"}
 	var hostSuffix string
 	if byOS {

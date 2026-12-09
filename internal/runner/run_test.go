@@ -618,8 +618,9 @@ jobs:
 `)
 	check(t, "log", r.lines("a"), "inside\n::error::not an error now\n::unknown-command::stays a line\nway")
 	check(t, "annotations", r.annotations("a"), "warning: Look at this\nnotice: FYI\nsecond line")
+	// A place over several lines keeps no columns, as on GitHub.
 	w := r.find(event.Annotation, "a")[0]
-	if w.File != "app.js" || w.StartLine != 10 || w.EndLine != 12 || w.StartCol != 5 || w.EndCol != 7 || w.Title != "Careful" || w.Step != 1 {
+	if w.File != "app.js" || w.StartLine != 10 || w.EndLine != 12 || w.StartCol != 0 || w.EndCol != 0 || w.Title != "Careful" || w.Step != 1 {
 		t.Errorf("warning = %+v", w)
 	}
 	var groups, debug []string

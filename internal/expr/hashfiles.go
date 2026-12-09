@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -87,6 +88,12 @@ type globSegment struct {
 }
 
 func (s globSegment) matches(name string) bool {
+	if runtime.GOOS == "windows" {
+		// The file system of Windows ignores case, and so does the glob of
+		// GitHub's runner there (fidelity-hashfiles-case.yml).
+		name = strings.ToLower(name)
+		s.literal, s.glob = strings.ToLower(s.literal), strings.ToLower(s.glob)
+	}
 	if s.isLiteral {
 		return s.literal == name
 	}
