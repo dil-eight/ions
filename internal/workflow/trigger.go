@@ -19,6 +19,9 @@ type Trigger struct {
 	Tags, TagsIgnore         []string
 	// Paths are patterns for the files that changed.
 	Paths, PathsIgnore []string
+	// Workflows are the names, or patterns of them, of the workflows whose
+	// runs a workflow_run is for.
+	Workflows []string
 }
 
 // Occurrence is one event that may start a workflow, as far as it is known.
@@ -33,6 +36,10 @@ type Occurrence struct {
 	BaseRef string
 	// Action is the activity type, the action of the payload, or "".
 	Action string
+	// Workflow and Branch are, for workflow_run, the name of the workflow
+	// whose run it is and the branch that run was on, or "" when they are
+	// not known.
+	Workflow, Branch string
 	// Changed are the files that changed, with paths from the root of the
 	// repository, when ChangedKnown says they are known.
 	Changed      []string
@@ -76,6 +83,8 @@ func (w *Workflow) Starts(o Occurrence) (bool, string, error) {
 
 	paths := false
 	switch {
+	case o.Event == "workflow_run":
+		return workflowRunStarts(t, o)
 	case o.Event == "push":
 		name, tag := strings.CutPrefix(o.Ref, "refs/tags/")
 		if !tag {
@@ -293,4 +302,43 @@ func compileGlob(pattern string) (*regexp.Regexp, error) {
 		return nil, fmt.Errorf("invalid pattern %s", pattern)
 	}
 	return re, nil
+}
+
+// workflowRunStarts holds a workflow_run to its filters, as GitHub took them:
+// workflows to the name of the workflow whose run it is, as a pattern and
+// without case; branches to the branch of that run, while tags alone start
+// nothing; paths are not looked at, and without types every activity counts.
+func workflowRunStarts(t *Trigger, o Occurrence) (bool, string, error) {
+	if len(t.Workflows) == 0 {
+		return false, "on.workflow_run names no workflows", nil
+	}
+	if o.Workflow != "" {
+		found := false
+		for _, pattern := range t.Workflows {
+			ok, err := MatchFilter(strings.ToLower(pattern), strings.ToLower(o.Workflow))
+			if err != nil {
+				return false, "", fmt.Errorf("workflow_run event contained invalid workflows patterns: %s", pattern)
+			}
+			found = found || ok
+		}
+		if !found {
+			return false, fmt.Sprintf("the workflow '%s' is not among on.workflow_run.workflows", o.Workflow), nil
+		}
+	}
+	if t.Branches == nil && t.BranchesIgnore == nil && (t.Tags != nil || t.TagsIgnore != nil) {
+		return false, "on.workflow_run has filters, and none for a branch", nil
+	}
+	if o.Branch == "" {
+		return true, "", nil
+	}
+	if t.Branches != nil {
+		if ok, err := matchAny(o.Event, "branches", t.Branches, o.Branch); err != nil || !ok {
+			return false, fmt.Sprintf("the branch '%s' is not among on.workflow_run.branches", o.Branch), err
+		}
+	} else if t.BranchesIgnore != nil {
+		if ok, err := matchAny(o.Event, "branches-ignore", t.BranchesIgnore, o.Branch); err != nil || ok {
+			return false, fmt.Sprintf("the branch '%s' is among on.workflow_run.branches-ignore", o.Branch), err
+		}
+	}
+	return true, "", nil
 }

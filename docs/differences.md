@@ -238,6 +238,13 @@ The filters of `pull_request`, recorded on 2026-12-09 with a pull request (dil-e
 - `paths` and `paths-ignore` are held to every file of the pull request against its base, not only to those of the last push: a file of the second commit started a workflow on `synchronize` and again on `reopened`; they hold for `closed` too;
 - `tags` alone, without `branches`, starts nothing for a pull request.
 
+The filters of `workflow_run`, recorded on 2026-12-09 in `dil-eight/ions-fidelity` (`TestWorkflowRunFiltersAsGitHubTookThem`): a workflow was started there on `main` and on another branch, and probe workflows waited for it:
+
+- without `types` a workflow starts three times for one run it waits for: `requested`, `in_progress` and `completed`;
+- `workflows` names the workflow by its `name`, without case, and takes patterns (`Fidelity sour*`); its file name does not name it; a `workflow_run` without `workflows` makes the file invalid, and ions starts nothing for it;
+- `branches` and `branches-ignore` are held to the branch of the run it waits for, with the patterns of a push; `tags` alone starts nothing; `paths` is not looked at;
+- the run is on the default branch: `github.ref` is `refs/heads/<default branch>` and `github.workflow_ref` ends with it, whatever branch the run it waits for was on. ions takes the default branch from `repository.default_branch` of the payload, and the name and branch of that run from `workflow_run.name` and `workflow_run.head_branch`.
+
 Actions:
 
 - a Docker action: `args` of `docker://` steps are split on spaces and double quotes only (a single quote and `\ ` stay as they are), `entrypoint` is one program, and `with.args` and `with.entrypoint` reach an action that does not declare them;
@@ -302,7 +309,7 @@ JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
 
 - The scenarios other than the one of the systems are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners.
 - Events other than `workflow_dispatch`, `workflow_call`, `pull_request` and `pull_request_target`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up.
-- The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
+- The filters of the events with `branches` other than `push`, `pull_request`, `pull_request_target` and `workflow_run` are not looked at, and a `schedule` starts whenever it is asked for.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub.
 

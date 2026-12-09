@@ -1,0 +1,12 @@
+# A workflow that the probes of workflow_run wait for, see
+# TestWorkflowRunFiltersAsGitHubTookThem. Started by hand on main and on the
+# branch other.
+name: Fidelity source
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo source

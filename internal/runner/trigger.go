@@ -56,6 +56,9 @@ func (r *run) occurrence() workflow.Occurrence {
 		BaseRef: text(r.github, "base_ref"),
 		Action:  text(payload, "action"),
 	}
+	if o.Event == "workflow_run" {
+		o.Workflow, o.Branch = text(payload, "workflow_run", "name"), text(payload, "workflow_run", "head_branch")
+	}
 	trigger := r.w.Trigger(o.Event)
 	if trigger == nil || trigger.Paths == nil && trigger.PathsIgnore == nil {
 		return o

@@ -314,3 +314,47 @@ func TestPullRequestTargetFiltersAsGitHubTookThem(t *testing.T) {
 		}
 	}
 }
+
+// The filters of workflow_run as GitHub took them, recorded on 2026-12-09 in
+// dil-eight/ions-fidelity: the workflow "Fidelity source" was started on main
+// and on the branch other, and the probes there (probe-w*.yml) started or not.
+// Each started for requested, in_progress and completed alike, but for its
+// types. A probe with no workflows made the file invalid on GitHub.
+func TestWorkflowRunFiltersAsGitHubTookThem(t *testing.T) {
+	const all = "requested in_progress completed"
+	for _, c := range []struct {
+		on          string
+		main, other string
+	}{
+		{`workflow_run: {workflows: [Fidelity source]}`, all, all},
+		{`workflow_run: {workflows: [Fidelity source], types: [completed]}`, "completed", "completed"},
+		{`workflow_run: {workflows: [Fidelity source], types: [requested]}`, "requested", "requested"},
+		{`workflow_run: {workflows: [Fidelity source], types: [in_progress]}`, "in_progress", "in_progress"},
+		{`workflow_run: {workflows: [Fidelity source], branches: [main]}`, all, ""},
+		{`workflow_run: {workflows: [Fidelity source], branches: [other]}`, "", all},
+		{`workflow_run: {workflows: [Fidelity source], branches-ignore: [main]}`, "", all},
+		{`workflow_run: {workflows: [Nothing]}`, "", ""},
+		{`workflow_run: {workflows: ['Fidelity sour*']}`, all, all},
+		{`workflow_run: {workflows: [fidelity-source.yml]}`, "", ""},
+		{`workflow_run: {workflows: [fidelity source]}`, all, all},
+		{`workflow_run: {workflows: [Fidelity source], branches: ['o*']}`, "", all},
+		{`workflow_run: {workflows: [Fidelity source], paths: ['nothing/**']}`, all, all},
+		{`workflow_run: {workflows: [Fidelity source], tags: [nothing]}`, "", ""},
+	} {
+		w, err := loadOn(t, c.on)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, branch := range []string{"main", "other"} {
+			started := map[string]string{"main": c.main, "other": c.other}[branch]
+			for _, action := range strings.Fields(all) {
+				want := strings.Contains(" "+started+" ", " "+action+" ")
+				starts, why, err := w.Starts(Occurrence{Event: "workflow_run", Ref: "refs/heads/main", Action: action,
+					Workflow: "Fidelity source", Branch: branch})
+				if err != nil || starts != want {
+					t.Errorf("%s, %s on %s: starts %v (%s), %v; GitHub: %v", c.on, action, branch, starts, why, err, want)
+				}
+			}
+		}
+	}
+}

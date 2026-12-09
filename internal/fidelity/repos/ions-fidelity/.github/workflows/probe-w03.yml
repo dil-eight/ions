@@ -1,0 +1,14 @@
+# A probe of the filters of workflow_run, see TestWorkflowRunFiltersAsGitHubTookThem.
+name: probe-w03
+on:
+  workflow_run:
+    workflows: [Fidelity source]
+    types: [requested]
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> action=${{ github.event.action }} branch=${{ github.event.workflow_run.head_branch }} conclusion=${{ github.event.workflow_run.conclusion }}"
+          echo "=> ref=${{ github.ref }} sha is the source's: ${{ github.sha == github.event.workflow_run.head_sha }} workflow_ref=${{ github.workflow_ref }}"

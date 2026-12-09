@@ -58,6 +58,17 @@ func (r *run) buildGitHub(eventPath string) {
 			}
 		}
 	}
+	// workflow_run runs on the default branch of the repository, whatever
+	// branch the run it follows was on.
+	if o.Event == "workflow_run" && o.Payload != nil {
+		if repo, ok := o.Payload.Get("repository"); ok {
+			if ro, ok := repo.(*expr.Object); ok {
+				if b, ok := ro.Get("default_branch"); ok && expr.ToString(b) != "" {
+					pullRef = "refs/heads/" + expr.ToString(b)
+				}
+			}
+		}
+	}
 	sha := get("sha", baseSHA)
 	if sha == "" {
 		sha = git(o.Dir, "rev-parse", "HEAD")

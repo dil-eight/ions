@@ -474,6 +474,8 @@ func (b *builder) filters(t *Trigger, y *yaml.Node) {
 			into = &t.Paths
 		case "paths-ignore":
 			into = &t.PathsIgnore
+		case "workflows":
+			into = &t.Workflows
 		default:
 			continue
 		}
