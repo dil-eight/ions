@@ -24,6 +24,9 @@ import (
 
 // TestAgainstGitHub runs every recorded scenario with ions and compares the
 // result with what GitHub did.
+// downloadedNode is the notice of ions that it downloaded a build of Node.
+var downloadedNode = regexp.MustCompile(`^Node v[0-9.]+ (for [^ ]+ )?was downloaded from `)
+
 func TestAgainstGitHub(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("testdata", "*.json"))
 	if err != nil || len(files) == 0 {
@@ -316,8 +319,9 @@ func compare(t *testing.T, rec Recording) {
 			texts := func(list []Annotation) string {
 				var out []string
 				for _, a := range list {
-					// What GitHub says about its own runners is not ions' to say.
-					if strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
+					// What GitHub says about its own runners is not ions' to say,
+					// and that ions downloaded a Node depends on the machine.
+					if downloadedNode.MatchString(a.Message) || strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
 					}
 					if strings.HasPrefix(a.Message, "Repository path '") {
