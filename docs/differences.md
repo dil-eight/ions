@@ -226,6 +226,8 @@ Actions:
 - a step that removes its file, writes over it or fails does not fail for it, and the next step has its file as always;
 - a summary of 1048576 bytes is taken. One byte more and the step gets the error `$GITHUB_STEP_SUMMARY upload aborted, supports content up to a size of 1024k, got 1024k. For more information see: …`, with the size in whole kibibytes; the summary is dropped (`step_summary` is empty in ions) and the step succeeds;
 - a step that wrote a summary of one line of a mebibyte did not end on GitHub in fourteen minutes; ions does not copy that.
+- on the page of the run, seen signed in: the summary of a job is what its steps wrote, one after the other in their order, masked values as `***`, the steps of a composite action in their place in it; a summary that was removed, dropped or only spaces shows nothing. ions tells the summary of a composite action's steps with the summary of the step that uses the action, after what that step wrote itself;
+- a job with 22 steps that each wrote a summary shows 20 of them on the page and says "Summary truncated after exceeding limits"; the two missing ones were the 5th and the 14th, not the last ones, so which ones GitHub leaves out is not something to copy: ions reports every step's summary.
 
 ## Known differences
 
@@ -268,7 +270,7 @@ Actions:
 - What a script that catches the signal does when a run is cancelled, and a run that is cancelled while several jobs run.
 - Events other than `workflow_dispatch`, `workflow_call` and `pull_request`: the `github.event` payload is what is given with `--event-file`, and ions does not make one up. `pull_request_target` could not be recorded.
 - The filters of `on.pull_request` and `on.pull_request_target`: `branches` is held to the base branch, `paths` to the files of the pull request, and without `types` the workflow starts for `opened`, `synchronize` and `reopened`, all as GitHub's documentation has it. The filters of `workflow_run` and of the other events with `branches` are not looked at, and a `schedule` starts whenever it is asked for.
-- What GitHub shows of `GITHUB_STEP_SUMMARY` on the page of a run: GitHub's API does not give a summary, and the page shows it only to someone who is signed in. So it is not compared whether a masked value is hidden there, which of more than 20 summaries of a job are shown, and where the summaries of the steps of a composite action go; ions reports the summary of every step of the job with its masks, and does not report those of the steps inside a composite action. GitHub also warns about the version of Node an action asks for, which ions does not.
+- GitHub warns about the version of Node an action asks for, which ions does not.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub. A reusable workflow of a repository other than the one of the run (the one compared is named with its repository, and is this one).
 

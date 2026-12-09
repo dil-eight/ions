@@ -101,7 +101,7 @@ A step that uses an action with a `pre` or `post` has steps for them too, named 
 | `outcome` | The result before `continue-on-error`. Always. |
 | `exit_code` | The exit code of the script, when it ran to an end. |
 | `outputs` | What the step wrote to `GITHUB_OUTPUT`. |
-| `step_summary` | What the step wrote to `GITHUB_STEP_SUMMARY`, with the masked values hidden. Empty when it was larger than 1048576 bytes: the step then has an error annotation, as on GitHub. |
+| `step_summary` | What the step wrote to `GITHUB_STEP_SUMMARY`, with the masked values hidden; for a step that uses a composite action, then what the steps of the action wrote. Empty when it was larger than 1048576 bytes: the step then has an error annotation, as on GitHub. |
 | `duration_ms` | |
 
 ### log

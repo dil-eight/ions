@@ -70,6 +70,10 @@ type stepRun struct {
 	stopToken string
 	// errored is set once the step has reported an error.
 	errored bool
+	// inner is what the steps of the composite action this step uses wrote
+	// to GITHUB_STEP_SUMMARY: GitHub shows it in the summary of the job,
+	// so it is told with the summary of this step.
+	inner strings.Builder
 }
 
 // emits reports whether the step has events of its own: those of a composite
@@ -295,12 +299,24 @@ func (s *stepRun) begin() {
 func (s *stepRun) end(conclusion, outcome string, exitCode *int, ms int64) {
 	in, r := s.j.in, s.j.in.r
 	if !s.emits() {
+		if summary := s.summary(); summary != "" {
+			top := s.outer
+			for top.outer != nil {
+				top = top.outer
+			}
+			top.mu.Lock()
+			top.inner.WriteString(summary)
+			top.mu.Unlock()
+		}
 		r.emit(event.Event{Kind: event.Log, Job: in.js.job.ID, Key: in.key, Step: s.number, Group: "end"})
 		return
 	}
 	finished := event.Event{Kind: event.StepFinished, Job: in.js.job.ID, Key: in.key, Step: s.number, StepID: s.step.ID,
 		Name: s.name, Conclusion: conclusion, Outcome: outcome, ExitCode: exitCode, DurationMS: &ms}
-	finished.Outputs, finished.StepSummary = s.maskedOutputs(), s.summary()
+	s.mu.Lock()
+	inner := s.inner.String()
+	s.mu.Unlock()
+	finished.Outputs, finished.StepSummary = s.maskedOutputs(), s.summary()+inner
 	r.emit(finished)
 }
 
