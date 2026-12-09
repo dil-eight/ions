@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -177,14 +175,15 @@ func compare(t *testing.T, rec Recording) {
 	}
 	store := &action.Store{Dir: t.TempDir(), Token: token}
 	if rec.Workflow == "fidelity-artifact-runs.yml" {
-		// The token of the run on GitHub, and the id of that run: the
-		// scenario asks for the run 1, which is another. GitHub knows no
-		// such run and no such repository.
-		secrets = map[string]string{"GITHUB_TOKEN": "the-token-of-the-run"}
-		ghValues["run_id"] = "48230321622"
-		api := httptest.NewServer(http.NotFoundHandler())
-		defer api.Close()
-		store = &action.Store{Dir: t.TempDir(), APIURL: api.URL}
+		// The artifacts of the run before are real: GitHub is asked for
+		// them, with the token the run has on GitHub. The run here has an
+		// id of its own, since the scenario asks for the run 1 as one that
+		// is not there.
+		if token == "" {
+			t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the artifacts of another run")
+		}
+		secrets = map[string]string{"GITHUB_TOKEN": token}
+		ghValues["run_id"] = "2"
 	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:     w,

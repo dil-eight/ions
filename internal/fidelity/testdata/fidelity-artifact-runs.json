@@ -1,6 +1,6 @@
 {
   "workflow": "fidelity-artifact-runs.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/48230321622",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48232340635",
   "recorded": "2026-12-09",
   "conclusion": "success",
   "annotations": true,
@@ -50,6 +50,34 @@
           "conclusion": "success"
         },
         {
+          "name": "Run run=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/fidelity-artifact-runs.yml/runs?status=success\u0026per_page=1\" -q '.workflow_runs[0].id')",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, the run before [success] [$(cat past/made.txt)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, all of the run before [success] [$(cd past-all \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, a pattern in the run before [success] [$(cd past-pattern \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
           "name": "Run actions/download-artifact@v4",
           "conclusion": "success"
         },
@@ -88,6 +116,10 @@
         "a token, this run [success] [made] path [true]",
         "a token alone, all artifacts [success] [./made/made.txt ./more/more.txt ]",
         "a token and a pattern [success] [./more.txt ]",
+        "a run before this one [found]",
+        "a token, the run before [success] [made]",
+        "a token, all of the run before [success] [./made/made.txt ./more/more.txt ]",
+        "a token, a pattern in the run before [success] [./made.txt ./more.txt ]",
         "a token, a run that is not there [failure] []",
         "a token, all of a run that is not there [failure] []",
         "a token, a repository that is not there [failure]",
