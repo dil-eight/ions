@@ -287,7 +287,6 @@ func objectOf(m map[string]string) *expr.Object {
 // minutes turns a number of timeout-minutes into a time. GitHub takes whole
 // minutes: 1.5 is one, and 0.5 is none, which is no limit.
 func (o *Options) minutes(n float64) time.Duration {
-	n = math.Floor(n)
 	unit := o.Minute
 	if unit <= 0 {
 		unit = time.Minute
@@ -297,6 +296,7 @@ func (o *Options) minutes(n float64) time.Duration {
 
 // readInputs fills the inputs context from the inputs of workflow_dispatch,
 // the way GitHub does for a run started without a form: what was given,
+	n = math.Floor(n)
 // else the default, as text; a boolean as a boolean, and false when there is
 // neither; and no key at all for any other input with neither.
 func (r *run) readInputs() error {

@@ -34,6 +34,9 @@ jobs:
           echo "::error file=README.md,line=3,endLine=3,col=2,endColumn=5::end line is the line"
           echo "::warning file=README.md,line=3,endLine=5,col=2,endColumn=5::columns over lines"
           echo "::notice file=README.md,line=5,endLine=3::end line before the line"
+          echo "::warning file=README.md,col=2,endColumn=4::columns without a line"
+          echo "::error file=README.md,endLine=4::an end line without a line"
+          echo "::notice line=3,col=2,endColumn=4::a place without a file"
 
   failing:
     runs-on: ubuntu-latest

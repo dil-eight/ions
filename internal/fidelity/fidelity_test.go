@@ -214,13 +214,6 @@ func compare(t *testing.T, rec Recording) {
 				if j := jobs[e.Key]; j != nil {
 					a := Annotation{Level: e.Level, Title: e.Title, Message: e.Message, File: e.File,
 						StartLine: e.StartLine, EndLine: e.EndLine, StartColumn: e.StartCol, EndColumn: e.EndCol}
-					if a.File != "" && a.StartLine != 0 && a.EndLine == 0 {
-						a.EndLine = a.StartLine
-					}
-					if a.StartLine != a.EndLine {
-						// GitHub keeps columns only for a place in one line.
-						a.StartColumn, a.EndColumn = 0, 0
-					}
 					j.Annotations = append(j.Annotations, a)
 				}
 			case event.Log:
