@@ -1,0 +1,21 @@
+# A workflow of another repository, dil-eight/ions, called from this one: the
+# repository, the refs, the workspace and the local actions the called jobs
+# get. Recorded on GitHub and compared with ions, see docs/differences.md of
+# dil-eight/ions.
+name: Fidelity call cross
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  call:
+    uses: dil-eight/ions/.github/workflows/fidelity-called-cross.yml@main
+    with:
+      who: fidelity
+    secrets: inherit
+
+  after:
+    needs: call
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> after said=${{ needs.call.outputs.said }} result=${{ needs.call.result }}"

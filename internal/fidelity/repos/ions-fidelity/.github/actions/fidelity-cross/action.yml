@@ -1,0 +1,9 @@
+# A local action of this repository, which the workflow of dil-eight/ions
+# that fidelity-call-cross.yml calls uses as ./.github/actions/fidelity-cross.
+name: Fidelity cross
+description: Tells whose action it is.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "=> local action of ${{ github.repository }} action_path ends with ${{ endsWith(github.action_path, '.github/actions/fidelity-cross') }}"

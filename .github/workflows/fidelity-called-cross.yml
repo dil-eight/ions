@@ -1,0 +1,32 @@
+# Called from another repository: dil-eight/ions-fidelity calls it with
+# fidelity-call-cross.yml (internal/fidelity/repos/ions-fidelity). It is not
+# recorded on its own. It tells what a workflow of one repository knows when
+# another calls it: whose repository, workspace and actions it has.
+name: Fidelity called cross
+on:
+  workflow_call:
+    inputs:
+      who:
+        type: string
+        required: true
+    outputs:
+      said:
+        value: ${{ jobs.inner.outputs.said }}
+jobs:
+  inner:
+    runs-on: ubuntu-latest
+    outputs:
+      said: ${{ steps.say.outputs.said }}
+    steps:
+      - id: say
+        run: |
+          echo "=> who=${{ inputs.who }} repository=${{ github.repository }} owner=${{ github.repository_owner }} event=${{ github.event_name }}"
+          echo "=> github.workflow_ref=${{ github.workflow_ref }} github.workflow=${{ github.workflow }}"
+          echo "=> job.workflow_ref=${{ job.workflow_ref }} repository=${{ job.workflow_repository }} path=${{ job.workflow_file_path }}"
+          echo "=> env GITHUB_REPOSITORY=$GITHUB_REPOSITORY GITHUB_WORKFLOW_REF=$GITHUB_WORKFLOW_REF"
+          echo "=> token given: ${{ secrets.GITHUB_TOKEN != '' }}"
+          echo "said=from ${{ github.repository }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+      - run: |
+          echo "=> checked out: $(cat .github/fidelity-repository.txt 2>/dev/null || echo nothing)"
+      - uses: ./.github/actions/fidelity-cross
