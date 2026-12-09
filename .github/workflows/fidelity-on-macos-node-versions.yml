@@ -1,0 +1,68 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-node-versions.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Actions that ask for different versions of Node: which Node GitHub runs
+# them on, and what it warns about. Recorded on GitHub and compared with ions,
+# see docs/differences.md.
+name: Fidelity node versions on macos
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  versions:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fidelity-node16
+      - uses: ./.github/actions/fidelity-node20
+      - uses: ./.github/actions/fidelity-node24
+      - name: node20 again
+        uses: ./.github/actions/fidelity-node20
+      - name: skipped node16
+        if: false
+        uses: ./.github/actions/fidelity-node16
+
+  node20-only:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/fidelity-node20
+      - uses: ./.github/actions/fidelity-js
+
+  none:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/fidelity-node24
+
+  skipped-only:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - if: false
+        uses: ./.github/actions/fidelity-node20
+
+  node12:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/fidelity-node12
+        continue-on-error: true
+
+  pre-only:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/fidelity-pre-only
+
+  commands:
+    runs-on: macos-latest
+    steps:
+      - id: one
+        run: |
+          echo "::set-output name=a::1"
+          echo "::set-output name=b::2"
+          echo "::save-state name=c::3"
+          echo "::save-state name=d::4"
+      - run: |
+          echo "=> a=${{ steps.one.outputs.a }} b=${{ steps.one.outputs.b }}"
+          echo "::set-output name=e::5"

@@ -1,0 +1,128 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-failing.yml: the same jobs on
+# windows-latest. Do not change it here.
+# Scenarios that compare ions with GitHub where jobs fail, so a run of this
+# workflow is red on purpose. See .github/workflows/fidelity.yml.
+name: Fidelity (fails on purpose) on windows
+on: workflow_dispatch
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  fail:
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> before"
+      - id: broken
+        run: exit 3
+      - run: echo "=> never"
+      - if: failure()
+        run: echo "=> failure ${{ steps.broken.outcome }} ${{ steps.broken.conclusion }} ${{ job.status }}"
+      - if: always()
+        run: echo "=> always"
+      - if: success() || failure()
+        run: echo "=> either"
+      - if: ${{ !cancelled() }}
+        run: echo "=> not cancelled"
+  after_fail:
+    needs: fail
+    runs-on: windows-latest
+    steps:
+      - run: echo never
+  behind_after_fail:
+    needs: after_fail
+    runs-on: windows-latest
+    steps:
+      - run: echo never
+  always_after_fail:
+    needs: fail
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ needs.fail.result }}"
+  behind_always:
+    needs: always_after_fail
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ran behind a job that ran after a failed one"
+  on_failure:
+    needs: fail
+    if: failure()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> on failure"
+  on_failure_far:
+    needs: after_fail
+    if: failure()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> on failure, two jobs away"
+  report:
+    needs: [fail, after_fail]
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ needs.fail.result }} ${{ needs.after_fail.result }}"
+  ff:
+    runs-on: windows-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: test "${{ matrix.n }}" != 2
+  noff:
+    runs-on: windows-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: test "${{ matrix.n }}" != 2
+  after_ff:
+    needs: ff
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ needs.ff.result }}"
+  # GitHub takes no notice of a part of a minute: with timeout-minutes 0.05
+  # these scripts ran to their end. So the timeouts are a whole minute.
+  step_timeout:
+    runs-on: windows-latest
+    steps:
+      - id: slow
+        timeout-minutes: 1
+        run: sleep 100
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> ${{ steps.slow.outcome }} ${{ steps.slow.conclusion }} ${{ job.status }}"
+      - if: failure()
+        run: echo "=> failure"
+      - if: cancelled()
+        run: echo "=> cancelled"
+  job_timeout:
+    runs-on: windows-latest
+    timeout-minutes: 1
+    steps:
+      - id: slow
+        run: sleep 100
+      - run: echo "=> never"
+      - if: always()
+        run: echo "=> always ${{ steps.slow.outcome }} ${{ job.status }}"
+      - if: failure()
+        run: echo "=> failure"
+      - if: cancelled()
+        run: echo "=> cancelled"
+  after_job_timeout:
+    needs: job_timeout
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ needs.job_timeout.result }}"
+  after_step_timeout:
+    needs: step_timeout
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ needs.step_timeout.result }}"

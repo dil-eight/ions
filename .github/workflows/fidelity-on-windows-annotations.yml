@@ -1,0 +1,67 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-annotations.yml: the same jobs on
+# windows-latest. Do not change it here.
+# The annotations of a run: the commands ::error::, ::warning:: and ::notice::
+# with their title and place, and what the runner says itself of a step that
+# fails. Recorded on GitHub and compared with ions, see docs/differences.md.
+name: Fidelity annotations on windows
+on:
+  workflow_dispatch:
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  commands:
+    runs-on: windows-latest
+    steps:
+      - run: |
+          echo "::error::plain error"
+          echo "::warning::plain warning"
+          echo "::notice::plain notice"
+          echo "::error file=README.md,line=3,endLine=4,col=2,endColumn=5,title=A title::with a place"
+          echo "::warning title=Only a title::titled"
+          echo "::notice file=docs/design.md::a file only"
+          echo "::warning file=README.md,line=7::a file and a line"
+          echo "::error::two%0Alines"
+          echo "::notice title=percent %25 and comma%2C::a message with 100%25"
+          echo "::debug::not an annotation"
+          echo "::ERROR::in capitals"
+          echo "::notice::"
+          echo "::error file=README.md,line=x::a line that is not a number"
+
+  columns:
+    runs-on: windows-latest
+    steps:
+      - run: |
+          echo "::error file=README.md,line=3,col=2,endColumn=5::columns in one line"
+          echo "::warning file=README.md,line=3,col=2::a column only"
+          echo "::notice file=README.md,line=3,endColumn=5::an end column only"
+          echo "::error file=README.md,line=3,endLine=3,col=2,endColumn=5::end line is the line"
+          echo "::warning file=README.md,line=3,endLine=5,col=2,endColumn=5::columns over lines"
+          echo "::notice file=README.md,line=5,endLine=3::end line before the line"
+          echo "::warning file=README.md,col=2,endColumn=4::columns without a line"
+          echo "::error file=README.md,endLine=4::an end line without a line"
+          echo "::notice line=3,col=2,endColumn=4::a place without a file"
+
+  failing:
+    runs-on: windows-latest
+    steps:
+      - run: exit 3
+      - if: always()
+        run: echo "::warning::after the failure"
+
+  allowed:
+    runs-on: windows-latest
+    steps:
+      - continue-on-error: true
+        run: exit 4
+
+  in-an-action:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fidelity-composite
+        with:
+          undeclared: value
+      - shell: bash
+        run: "true"

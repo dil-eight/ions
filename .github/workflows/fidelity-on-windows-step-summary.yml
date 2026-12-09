@@ -1,0 +1,148 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-step-summary.yml: the same jobs on
+# windows-latest. Do not change it here.
+# GITHUB_STEP_SUMMARY: what a step sees in its file, what the runner says of a
+# summary that is too large, and what GitHub shows on the page of the run.
+# The page is not in GitHub's API: what it showed is written down in
+# docs/differences.md by hand. Recorded on GitHub and compared with ions.
+name: Fidelity step summary on windows
+on:
+  workflow_dispatch:
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  files:
+    runs-on: windows-latest
+    steps:
+      - name: first
+        run: |
+          echo "=> the file is there: $([ -f "$GITHUB_STEP_SUMMARY" ] && echo yes || echo no)"
+          echo "=> its size at the start: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+          echo "FILES first step" >> "$GITHUB_STEP_SUMMARY"
+          echo "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/first"
+      - name: second
+        run: |
+          echo "=> another file than the first step had: $([ "$(cat "$RUNNER_TEMP/first")" != "$GITHUB_STEP_SUMMARY" ] && echo yes || echo no)"
+          echo "=> the file of the first step is still there: $([ -f "$(cat "$RUNNER_TEMP/first")" ] && echo yes || echo no)"
+          echo "=> its size at the start: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+          printf 'FILES second step, no end of line' >> "$GITHUB_STEP_SUMMARY"
+      - name: overwritten
+        run: |
+          echo "FILES written and lost" >> "$GITHUB_STEP_SUMMARY"
+          echo "FILES written over" > "$GITHUB_STEP_SUMMARY"
+      - name: removed
+        run: |
+          echo "FILES written and removed" >> "$GITHUB_STEP_SUMMARY"
+          rm "$GITHUB_STEP_SUMMARY"
+      - name: after the removed one
+        run: echo "FILES after the removed one" >> "$GITHUB_STEP_SUMMARY"
+      - name: only spaces
+        run: printf '  \n\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: failing
+        continue-on-error: true
+        run: |
+          echo "FILES of a step that fails" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: masked
+        run: |
+          echo "::add-mask::hidden-word-7731"
+          echo "FILES masked: hidden-word-7731 end" >> "$GITHUB_STEP_SUMMARY"
+      - name: markdown
+        run: |
+          {
+            echo "### FILES heading"
+            echo
+            echo "| a | b |"
+            echo "|---|---|"
+            echo "| 1 | 2 |"
+            echo
+            echo "<details><summary>FILES more</summary>inside</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  composite:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: before
+        run: echo "COMPOSITE before" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/fidelity-summary
+      - name: after
+        run: |
+          echo "=> after sees nothing of the action: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+          echo "COMPOSITE after" >> "$GITHUB_STEP_SUMMARY"
+
+  # The lines are short: a step that wrote one line of a mebibyte did not end
+  # on GitHub in fourteen minutes, and the run was cancelled.
+  large:
+    runs-on: windows-latest
+    steps:
+      - name: before
+        run: echo "LARGE before" >> "$GITHUB_STEP_SUMMARY"
+      - name: at the limit
+        run: |
+          echo "LARGE at the limit" >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' a)" | head -n 1023 >> "$GITHUB_STEP_SUMMARY"
+          printf '%1004s\n' | tr ' ' a >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+      - name: over the limit
+        run: |
+          echo "LARGE over the limit" >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' b)" | head -n 1023 >> "$GITHUB_STEP_SUMMARY"
+          printf '%1003s\n' | tr ' ' b >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+      - name: far over the limit
+        run: |
+          echo "LARGE far over the limit" >> "$GITHUB_STEP_SUMMARY"
+          yes "$(printf '%1023s' | tr ' ' c)" | head -n 3000 >> "$GITHUB_STEP_SUMMARY"
+          echo "=> bytes: $(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')"
+      - name: after
+        run: echo "LARGE after" >> "$GITHUB_STEP_SUMMARY"
+
+  many:
+    runs-on: windows-latest
+    steps:
+      - name: s1
+        run: echo "MANY step 1" >> "$GITHUB_STEP_SUMMARY"
+      - name: s2
+        run: echo "MANY step 2" >> "$GITHUB_STEP_SUMMARY"
+      - name: s3
+        run: echo "MANY step 3" >> "$GITHUB_STEP_SUMMARY"
+      - name: s4
+        run: echo "MANY step 4" >> "$GITHUB_STEP_SUMMARY"
+      - name: s5
+        run: echo "MANY step 5" >> "$GITHUB_STEP_SUMMARY"
+      - name: s6
+        run: echo "MANY step 6" >> "$GITHUB_STEP_SUMMARY"
+      - name: s7
+        run: echo "MANY step 7" >> "$GITHUB_STEP_SUMMARY"
+      - name: s8
+        run: echo "MANY step 8" >> "$GITHUB_STEP_SUMMARY"
+      - name: s9
+        run: echo "MANY step 9" >> "$GITHUB_STEP_SUMMARY"
+      - name: s10
+        run: echo "MANY step 10" >> "$GITHUB_STEP_SUMMARY"
+      - name: s11
+        run: echo "MANY step 11" >> "$GITHUB_STEP_SUMMARY"
+      - name: s12
+        run: echo "MANY step 12" >> "$GITHUB_STEP_SUMMARY"
+      - name: s13
+        run: echo "MANY step 13" >> "$GITHUB_STEP_SUMMARY"
+      - name: s14
+        run: echo "MANY step 14" >> "$GITHUB_STEP_SUMMARY"
+      - name: s15
+        run: echo "MANY step 15" >> "$GITHUB_STEP_SUMMARY"
+      - name: s16
+        run: echo "MANY step 16" >> "$GITHUB_STEP_SUMMARY"
+      - name: s17
+        run: echo "MANY step 17" >> "$GITHUB_STEP_SUMMARY"
+      - name: s18
+        run: echo "MANY step 18" >> "$GITHUB_STEP_SUMMARY"
+      - name: s19
+        run: echo "MANY step 19" >> "$GITHUB_STEP_SUMMARY"
+      - name: s20
+        run: echo "MANY step 20" >> "$GITHUB_STEP_SUMMARY"
+      - name: s21
+        run: echo "MANY step 21" >> "$GITHUB_STEP_SUMMARY"
+      - name: s22
+        run: echo "MANY step 22" >> "$GITHUB_STEP_SUMMARY"

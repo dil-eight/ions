@@ -1,0 +1,309 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Scenarios that compare ions with GitHub: this workflow runs on GitHub, its
+# result is recorded in internal/fidelity/testdata, and a test runs the same
+# file with ions and compares. Only lines that start with "=> " are compared.
+# See docs/differences.md.
+name: Fidelity on macos
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        default: hi
+      flag:
+        type: boolean
+        default: true
+      count:
+        type: number
+        default: 3
+      pick:
+        type: choice
+        options: [a, b]
+      notext:
+        type: string
+      noflag:
+        type: boolean
+      nocount:
+        type: number
+permissions: {}
+env:
+  E_FLOAT: 1.0
+  E_TRAILING: 3.10
+  E_BOOL: true
+  E_HEX: 0x10
+  E_EXP: 1e3
+  E_NULL: null
+  E_TILDE: ~
+  E_YES: yes
+  E_OCTAL: 010
+  E_OCTAL2: 0o10
+  E_DOT: .5
+  E_PLUS: +1
+  E_DATE: 2024-01-01
+  E_BIG: 12345678901234567890
+  E_QUOTED: "1.0"
+  E_UPPER: True
+  E_EMPTY:
+jobs:
+  scalars:
+    runs-on: macos-latest
+    steps:
+      - run: |
+          echo "=> float [$E_FLOAT] trailing [$E_TRAILING] bool [$E_BOOL] hex [$E_HEX] exp [$E_EXP]"
+          echo "=> null [$E_NULL] tilde [$E_TILDE] yes [$E_YES] octal [$E_OCTAL] octal2 [$E_OCTAL2]"
+          echo "=> dot [$E_DOT] plus [$E_PLUS] date [$E_DATE] big [$E_BIG] quoted [$E_QUOTED] upper [$E_UPPER] empty [$E_EMPTY]"
+
+  expressions:
+    runs-on: macos-latest
+    steps:
+      - run: |
+          sed 's/^/=> /' <<'EOT'
+          num [${{ 1.0 }}] [${{ 1e3 }}] [${{ 0xff }}] [${{ 1.5e-7 }}] [${{ 0.1 }}] [${{ 123456789012345678 }}] [${{ 1e21 }}] [${{ -0.0 }}] [${{ 3.10 }}] [${{ 0.000001 }}] [${{ 1234567.125 }}]
+          special [${{ NaN }}] [${{ Infinity }}] [${{ -Infinity }}] [${{ null }}] [${{ true }}] [${{ false }}]
+          eq [${{ 'a' == 'A' }}] [${{ '1' == 1 }}] [${{ true == 1 }}] [${{ null == 0 }}] [${{ null == '' }}] [${{ '' == 0 }}] [${{ '0x10' == 16 }}] [${{ ' 1 ' == 1 }}] [${{ 'x' == 0 }}] [${{ NaN == NaN }}] [${{ true == 'true' }}] [${{ false == '' }}] [${{ null == false }}]
+          order [${{ 'abc' < 'abd' }}] [${{ 'a' < 'B' }}] [${{ 'B' < 'a' }}] [${{ true > false }}] [${{ null >= null }}] [${{ 2 > '10' }}] [${{ 'b' > 'a' }}] [${{ null < 1 }}] [${{ 'x' < 1 }}] [${{ 'x' >= 'X' }}]
+          logic [${{ '' || 'default' }}] [${{ 'a' && 'b' }}] [${{ null || false }}] [${{ 0 || 'zero' }}] [${{ !'' }}] [${{ !'x' }}] [${{ !0 }}] [${{ 1 && 2 }}] [${{ '' && 'x' }}] [${{ !null }}] [${{ !NaN }}]
+          objects [${{ fromJSON('[1]') }}] [${{ fromJSON('{}') }}] [${{ fromJSON('[1]') == fromJSON('[1]') }}] [${{ !fromJSON('[]') }}] [${{ fromJSON('{}') && 'yes' }}]
+          contains [${{ contains('Hello', 'ell') }}] [${{ contains('Hello', 'ELL') }}] [${{ contains(fromJSON('["a","B"]'), 'b') }}] [${{ contains(fromJSON('[1,2]'), '2') }}] [${{ contains('a1b', 1) }}] [${{ contains(fromJSON('{"a":1}'), 'a') }}] [${{ contains('', '') }}] [${{ contains(null, '') }}]
+          starts [${{ startsWith('Hello', 'he') }}] [${{ endsWith('Hello', 'LO') }}] [${{ startsWith(123, 1) }}] [${{ endsWith(fromJSON('[1]'), 1) }}] [${{ startsWith('x', '') }}]
+          format [${{ format('{0}-{1}-{0}', 'a', 2) }}] [${{ format('{{0}} {0}', true) }}] [${{ format('{0}', null) }}] [${{ format('{0} {1}', fromJSON('[1]'), fromJSON('{}')) }}] [${{ format('no args') }}] [${{ format('}}{{') }}]
+          join [${{ join(fromJSON('["a","b"]')) }}] [${{ join(fromJSON('["a",1,true,null]'), ' + ') }}] [${{ join('single', '-') }}] [${{ join(fromJSON('[[1],{"a":2},"x"]'), '|') }}] [${{ join(fromJSON('[]'), '-') }}]
+          index [${{ fromJSON('[1,2,3]')[1] }}] [${{ fromJSON('[1,2,3]')[5] }}] [${{ fromJSON('[1,2,3]')['2'] }}] [${{ fromJSON('{"a":{"b":"c"}}').A.B }}] [${{ fromJSON('{"a":1}').missing.deeper }}] [${{ fromJSON('[1,2,3]')[1.9] }}] [${{ fromJSON('{"1":"one"}')[1] }}] [${{ fromJSON('[1,2]')[-1] }}]
+          filter [${{ join(fromJSON('[{"a":1},{"a":2},{"b":3}]').*.a, ',') }}] [${{ join(fromJSON('{"x":{"n":"a"},"y":{"n":"b"}}').*.n, '+') }}] [${{ join(fromJSON('[[1,2],[3]]').*.*, ',') }}] [${{ toJSON(fromJSON('"text"').*) }}]
+          jsonscalars [${{ toJSON('text') }}] [${{ toJSON(1.50) }}] [${{ toJSON(null) }}] [${{ toJSON(true) }}] [${{ fromJSON('"7"') == 7 }}] [${{ fromJSON(' [1] ')[0] }}]
+          json ${{ toJSON(fromJSON('{"a":[1,{"b":null}],"c":1.0,"d":"x\ty","e":[],"f":{},"g":true,"h":"é<>&"}')) }}
+          EOT
+
+  contexts:
+    runs-on: macos-latest
+    steps:
+      - id: first
+        run: echo "x=1" >> "$GITHUB_OUTPUT"
+      - run: |
+          sed 's/^/=> /' <<'EOT'
+          strategy ${{ toJSON(strategy) }}
+          matrix ${{ toJSON(matrix) }}
+          job ${{ job.status }} ${{ job.workflow_ref }} ${{ job.workflow_repository }} ${{ job.workflow_file_path }} ${{ github.workflow_ref }}
+          steps ${{ toJSON(steps) }}
+          needs ${{ toJSON(needs) }}
+          env ${{ toJSON(env) }}
+          inputs ${{ toJSON(inputs) }}
+          event-inputs ${{ toJSON(github.event.inputs) }}
+          event ${{ github.event_name }} ${{ github.ref_type }} ${{ github.job }} [${{ github.head_ref }}] ${{ github.run_attempt }}
+          EOT
+
+  hash:
+    runs-on: macos-latest
+    steps:
+      - run: |
+          mkdir -p hf/sub/deep hf/other
+          printf 'a' > hf/a.txt
+          printf 'b' > hf/b.txt
+          printf 'c' > hf/sub/c.txt
+          printf 'd' > hf/sub/deep/d.txt
+          printf 'e' > hf/other/e.md
+          printf 'f' > hf/.hidden
+          printf 'z' > hf/Z.txt
+      - run: |
+          sed 's/^/=> /' <<'EOT'
+          all ${{ hashFiles('hf/**') }}
+          one ${{ hashFiles('hf/a.txt') }}
+          order-ba ${{ hashFiles('hf/b.txt', 'hf/a.txt') }}
+          order-ab ${{ hashFiles('hf/a.txt', 'hf/b.txt') }}
+          star ${{ hashFiles('hf/*') }}
+          startxt ${{ hashFiles('hf/*.txt') }}
+          folder ${{ hashFiles('hf/sub') }}
+          deep ${{ hashFiles('**/d.txt') }}
+          exclude ${{ hashFiles('hf/**', '!hf/sub/**') }}
+          newline ${{ hashFiles(format('hf/a.txt{0}hf/sub/c.txt', fromJSON('"\n"'))) }}
+          missing [${{ hashFiles('nope/**') }}]
+          folders-then-file ${{ hashFiles('hf/sub/**', 'hf/a.txt') }}
+          EOT
+
+  steps:
+    runs-on: macos-latest
+    env:
+      LAYER: job
+      FROM_JOB: job
+    steps:
+      - id: flaky
+        continue-on-error: true
+        run: exit 1
+      - run: echo "=> flaky ${{ steps.flaky.outcome }} ${{ steps.flaky.conclusion }} ${{ job.status }} [${{ steps.nope.outcome }}]"
+      - id: skipped
+        if: false
+        run: echo never
+      - run: echo "=> skipped ${{ steps.skipped.outcome }} ${{ steps.skipped.conclusion }} [${{ steps.skipped.outputs.x }}]"
+      - id: out
+        run: |
+          echo "one=1" >> "$GITHUB_OUTPUT"
+          echo "one=2" >> "$GITHUB_OUTPUT"
+          { echo 'multi<<EOF'; echo 'a'; echo ''; echo 'b'; echo 'EOF'; } >> "$GITHUB_OUTPUT"
+          echo "::set-output name=old::way"
+          echo "LAYER=file" >> "$GITHUB_ENV"
+          echo "NEW=new" >> "$GITHUB_ENV"
+          echo "$HOME/ions-fidelity-a" >> "$GITHUB_PATH"
+          echo "$HOME/ions-fidelity-b" >> "$GITHUB_PATH"
+      - env:
+          STEP: step
+        run: |
+          sed 's/^/=> /' <<'EOT'
+          out ${{ steps.out.outputs.one }} ${{ steps.out.outputs.old }} ${{ toJSON(steps.out.outputs.multi) }}
+          EOT
+          echo "=> env $LAYER $NEW $FROM_JOB $STEP ${{ env.LAYER }} ${{ env.NEW }}"
+          echo "=> path $(echo "$PATH" | tr ':' '\n' | grep ions-fidelity | sed 's|.*/||' | paste -sd' ' -)"
+      - env:
+          LAYER: step
+        run: echo "=> stepenv $LAYER ${{ env.LAYER }}"
+      - if: env.NEW == 'new' && env.COND == 'yes'
+        env:
+          COND: 'yes'
+        run: echo "=> the condition sees the env of its step"
+      - run: echo "=> action $GITHUB_ACTION ${{ github.action }} $CI $GITHUB_ACTIONS"
+      - id: with_id
+        run: echo "=> action $GITHUB_ACTION"
+      - run: echo "=> action $GITHUB_ACTION"
+      - run: |
+          false | true
+          echo "=> the default shell goes on after a failed pipe"
+      - id: pipe
+        shell: bash
+        continue-on-error: true
+        run: |
+          false | true
+          echo "=> never"
+      - shell: sh
+        run: echo "=> pipe ${{ steps.pipe.outcome }}"
+      - id: commands
+        run: |
+          echo "::stop-commands::tok123"
+          echo "::set-output name=stopped::yes"
+          echo "::tok123::"
+          echo "::set-output name=resumed::yes"
+          echo "::add-mask::hide-me-42"
+          echo "=> masked hide-me-42"
+      - run: echo "=> commands [${{ steps.commands.outputs.stopped }}] [${{ steps.commands.outputs.resumed }}]"
+      - name: Named ${{ steps.out.outputs.one }}
+        run: echo "=> named"
+
+  mx:
+    name: Matrix
+    runs-on: macos-latest
+    strategy:
+      max-parallel: 1
+      matrix:
+        os: [linux, mac]
+        v: [1.10, 2]
+        exclude:
+          - os: mac
+            v: 2
+        include:
+          - os: linux
+            extra: yes
+          - os: win
+            v: 3
+    steps:
+      - run: echo "=> ${{ matrix.os }} ${{ matrix.v }} [${{ matrix.extra }}] ${{ strategy.job-index }}/${{ strategy.job-total }} ${{ strategy.fail-fast }} ${{ strategy.max-parallel }}"
+  mx_expression_name:
+    name: Named ${{ matrix.n }}
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        n: [a, b]
+    steps:
+      - run: echo "=> ${{ matrix.n }}"
+  mx_noname:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        cfg:
+          - name: x
+            n: 1
+        flag: [true]
+    steps:
+      - run: echo "=> ${{ matrix.cfg.name }} ${{ toJSON(matrix.flag) }}"
+
+  off:
+    if: false
+    runs-on: macos-latest
+    steps:
+      - run: echo never
+  after_off:
+    needs: off
+    runs-on: macos-latest
+    steps:
+      - run: echo never
+  always_after_off:
+    needs: off
+    if: always()
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ${{ needs.off.result }} [${{ needs.off.outputs.x }}]"
+  behind_always_after_off:
+    needs: always_after_off
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ran behind a job that ran after a skipped one"
+  not_cancelled_behind:
+    needs: always_after_off
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ran because it is not cancelled"
+  coe:
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - run: exit 1
+  after_coe:
+    needs: coe
+    if: always()
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ${{ needs.coe.result }}"
+  default_after_coe:
+    needs: coe
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ran after a job that was allowed to fail"
+  trap:
+    if: ${{ github.event_name }} == 'nothing'
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> text around an expression makes the condition true"
+  outputs:
+    runs-on: macos-latest
+    outputs:
+      a: ${{ steps.s.outputs.a }}
+      literal: text
+      empty: ${{ steps.s.outputs.nope }}
+    steps:
+      - id: s
+        run: echo "a=1" >> "$GITHUB_OUTPUT"
+  reads_outputs:
+    needs: outputs
+    runs-on: macos-latest
+    steps:
+      - run: |
+          sed 's/^/=> /' <<'EOT'
+          needs ${{ toJSON(needs) }}
+          EOT
+
+  action_in_names:
+    runs-on: macos-latest
+    env:
+      FOO: bar
+    steps:
+      - id: a
+        run: echo "x=1" >> "$GITHUB_OUTPUT"
+      - run: echo "=> n1 ${{ github.action }}"
+      - run: echo "=> n2 ${{ github.action }} ${{ steps.a.outputs.x }}"
+      - run: echo "=> n3 ${{ github.action }} ${{ env.FOO }}"
+      - run: echo "=> n4 ${{ github.action }} ${{ job.status }}"
+      - run: echo "=> n5 ${{ github.action }} ${{ github.job }}"
+      - run: echo "=> n6 ${{ github.action }} ${{ runner.os != '' }}"
+      - run: echo "=> n7 ${{ github.action }} ${{ steps.a.conclusion }}"
+      - if: always()
+        run: echo "=> n8 ${{ github.action }}"
+      - if: false
+        run: echo "=> n9 ${{ github.action }} ${{ steps.a.outputs.x }}"

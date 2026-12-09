@@ -1,0 +1,76 @@
+// Command onsystems writes the copies of scenarios that run on macOS and
+// Windows: each scenario written for ubuntu-latest gets a file that runs the
+// same jobs on macos-latest and one on windows-latest, so that ions on those
+// systems is compared with GitHub's runners of them, and not with Linux.
+//
+//	go run ./internal/fidelity/onsystems
+//
+// The copies are recorded as every scenario is, with the recorder. Run it
+// again after changing one of the scenarios below, and record the copies
+// again.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Scenarios are the scenarios that are copied: those that need neither
+// Docker nor a workflow of their own on ubuntu-latest.
+var Scenarios = []string{
+	"fidelity.yml",
+	"fidelity-failing.yml",
+	"fidelity-annotations.yml",
+	"fidelity-step-summary.yml",
+	"fidelity-node-versions.yml",
+}
+
+func main() {
+	dir := filepath.Join(".github", "workflows")
+	for _, name := range Scenarios {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "onsystems:", err)
+			os.Exit(1)
+		}
+		for _, system := range []string{"macos", "windows"} {
+			out := filepath.Join(dir, Copy(name, system))
+			if err := os.WriteFile(out, []byte(copyFor(name, system, string(data))), 0o644); err != nil {
+				fmt.Fprintln(os.Stderr, "onsystems:", err)
+				os.Exit(1)
+			}
+			fmt.Println("wrote", out)
+		}
+	}
+}
+
+// Copy is the file name of the copy of a scenario for a system:
+// fidelity.yml gives fidelity-on-macos.yml, fidelity-failing.yml gives
+// fidelity-on-macos-failing.yml.
+func Copy(name, system string) string {
+	rest := strings.TrimPrefix(strings.TrimSuffix(name, ".yml"), "fidelity")
+	return "fidelity-on-" + system + rest + ".yml"
+}
+
+func copyFor(name, system, src string) string {
+	lines := strings.Split(src, "\n")
+	var out []string
+	out = append(out, fmt.Sprintf("# Made by go run ./internal/fidelity/onsystems from %s: the same jobs on\n# %s-latest. Do not change it here.", name, system))
+	named := false
+	for _, line := range lines {
+		line = strings.ReplaceAll(line, "runs-on: ubuntu-latest", "runs-on: "+system+"-latest")
+		if !named && strings.HasPrefix(line, "name: ") {
+			line += " on " + system
+			named = true
+		}
+		// The scenarios are written for bash, which Windows has, but not as
+		// the shell of a run step.
+		if system == "windows" && strings.HasPrefix(line, "jobs:") {
+			out = append(out, "defaults:", "  run:", "    shell: bash")
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
