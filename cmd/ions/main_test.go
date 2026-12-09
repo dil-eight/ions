@@ -354,8 +354,9 @@ jobs:
 		t.Errorf("the first run:\n%s", out)
 	}
 	run(exitSuccess, filepath.Join(dir, "build.yml"))
-	for id, want := range map[string]string{"1": "built by run 1\n", "2": "built by run 2\n"} {
-		if text, _ := os.ReadFile(filepath.Join(kept, id, "app", "app.txt")); string(text) != want {
+	// The shell of Windows ends a line in its own way.
+	for id, want := range map[string]string{"1": "built by run 1", "2": "built by run 2"} {
+		if text, _ := os.ReadFile(filepath.Join(kept, id, "app", "app.txt")); strings.TrimSpace(string(text)) != want {
 			t.Errorf("the artifact of run %s holds %q", id, text)
 		}
 	}
