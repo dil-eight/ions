@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 )
 
@@ -433,6 +434,13 @@ func glob(workspace string, lines []string, follow, outside bool) ([]string, err
 		entries, err := os.ReadDir(name) // sorted by name
 		if err != nil {
 			return err
+		}
+		if runtime.GOOS == "windows" {
+			// GitHub's runner on Windows sorts the names of a folder without
+			// case (fidelity-on-windows.yml): a.txt before Z.txt.
+			sort.SliceStable(entries, func(i, j int) bool {
+				return strings.ToLower(entries[i].Name()) < strings.ToLower(entries[j].Name())
+			})
 		}
 		for _, entry := range entries {
 			if err := visit(filepath.Join(name, entry.Name()), chain); err != nil {

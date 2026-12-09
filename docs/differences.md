@@ -173,6 +173,7 @@ The copies for macOS and Windows: the jobs, steps, lines and annotations were th
 - without `--follow-symbolic-links` a link to a folder is not walked into and a link to a file is hashed; with the option a folder behind a link is walked into (the option is not case-sensitive);
 - a link that points to nothing makes `hashFiles` fail (`Fail to hash files under directory`) when a pattern reaches it, also when it names it, and with the option the link is left out. A pattern that does not reach it is not affected. ions fails the same jobs, in its own words;
 - and the case of a name (`fidelity-hashfiles-case.yml`): `hashFiles` asks the file system of the runner. On Linux no other case matches. On macOS the folder and the file may be written in another case, but the `*` of a pattern is case-sensitive (`*.TXT` does not match `Top.txt`); on Windows all of it ignores case. ions does the same on each system, which the test compares with the runner of that system.
+- and the order of the files on Windows (`fidelity-on-windows.yml`): GitHub's runner there sorts the names in a folder without case, so `hf/a.txt` comes before `hf/Z.txt` and the hash is not the one of Linux and macOS; ions sorts them so on Windows too.
 
 Reusable workflows:
 
