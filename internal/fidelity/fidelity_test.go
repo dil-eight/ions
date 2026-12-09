@@ -17,6 +17,7 @@ import (
 
 	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
+	"github.com/dil-eight/ions/internal/expr"
 	"github.com/dil-eight/ions/internal/runner"
 	"github.com/dil-eight/ions/internal/workflow"
 )
@@ -155,8 +156,23 @@ func compare(t *testing.T, rec Recording) {
 			Secrets: map[string]string{"FIDELITY_KEY": "environment-key"},
 		}}
 	}
+	// A pull request: the refs and branches come from the payload, as the
+	// pull request on GitHub (number 2, from the branch fidelity-pull-request
+	// to main) gave them.
+	eventName, ghValues := "workflow_dispatch", map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor}
+	var payload *expr.Object
+	if rec.Workflow == "fidelity-pull-request.yml" {
+		eventName = "pull_request"
+		ghValues = map[string]string{"repository": "dil-eight/ions", "sha": "0000000000000000000000000000000000000000", "actor": actor}
+		v, err := expr.ParseJSON(`{"action":"opened","number":2,"pull_request":{"number":2,"head":{"ref":"fidelity-pull-request"},"base":{"ref":"main"}}}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		payload = v.(*expr.Object)
+	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:     w,
+		Payload:      payload,
 		Jobs:         only,
 		Inputs:       inputs,
 		Vars:         vars,
@@ -165,7 +181,7 @@ func compare(t *testing.T, rec Recording) {
 		// The repository itself: the scenarios use its actions and its
 		// reusable workflow, after a checkout.
 		Dir:        filepath.Join("..", ".."),
-		Event:      "workflow_dispatch",
+		Event:      eventName,
 		HostLabels: hostLabels,
 		// Caches of earlier runs would answer the keys of these.
 		Actions: &action.Store{Dir: t.TempDir(), Token: token},
@@ -173,7 +189,7 @@ func compare(t *testing.T, rec Recording) {
 		// GitHub takes them.
 		Minute:  time.Second,
 		Secrets: secrets,
-		GitHub:  map[string]string{"repository": "dil-eight/ions", "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor},
+		GitHub:  ghValues,
 		Emit: func(e event.Event) {
 			mu.Lock()
 			defer mu.Unlock()
