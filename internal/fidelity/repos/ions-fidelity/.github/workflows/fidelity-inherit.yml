@@ -1,0 +1,21 @@
+# What a called workflow gets of the repository's secrets: PROBE_SECRET is a
+# secret of this repository that the called workflow does not declare. A
+# secret's value shows in the log as ***, so the steps tell only whether it
+# was there.
+name: Fidelity inherit
+on: workflow_dispatch
+permissions: {}
+jobs:
+  inherited:
+    uses: ./.github/workflows/fidelity-inherited.yml
+    secrets: inherit
+  named:
+    uses: ./.github/workflows/fidelity-inherited.yml
+    secrets:
+      declared: one
+  none:
+    uses: ./.github/workflows/fidelity-inherited.yml
+  caller:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> caller probe=${{ secrets.PROBE_SECRET != '' }} missing=[${{ secrets.NO_SUCH_SECRET }}]"

@@ -1,0 +1,15 @@
+# Called by fidelity-inherit.yml. It declares one secret and reads two more.
+name: Fidelity inherited
+on:
+  workflow_call:
+    secrets:
+      declared:
+        required: false
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "=> declared=[${{ secrets.declared }}] probe=${{ secrets.PROBE_SECRET != '' }} token=${{ secrets.GITHUB_TOKEN != '' }}"
+      - env:
+          PROBE: ${{ secrets.PROBE_SECRET }}
+        run: echo "=> masked=[$PROBE]"

@@ -220,8 +220,8 @@ Matrices, inputs and called workflows:
 
 - `${{ insert }}` in a matrix and in a mapping, an expression as a key of a mapping, and an array that is spliced into a list of a matrix;
 - the default of an input as an expression (`default: ${{ 1 }}`), in `workflow_dispatch` and `workflow_call`;
-- the secrets of a called workflow: only those it declares reach it, `secrets: inherit` gives it what the caller has, and a caller that names a secret the called workflow does not declare is not run: GitHub ends the run with `startup_failure` and no job, ions fails the job that calls;
-- the token of the run, `secrets.GITHUB_TOKEN`, reaches a called workflow that does not declare it, with `secrets: inherit` (`fidelity-call-cross.yml`); ions passes it to every called workflow;
+- the secrets of a called workflow: only those it declares reach it, `secrets: inherit` gives it every secret the caller has, also those it does not declare (`fidelity-inherit.yml` in `dil-eight/ions-fidelity`, with a secret of that repository; without `inherit` that secret does not reach it), and a caller that names a secret the called workflow does not declare is not run: GitHub ends the run with `startup_failure` and no job, ions fails the job that calls;
+- the token of the run, `secrets.GITHUB_TOKEN`, reaches a called workflow that does not declare it, with `secrets: inherit` (`fidelity-call-cross.yml`) and without it (`fidelity-inherit.yml`); ions passes it to every called workflow;
 - a workflow of another repository (`fidelity-call-cross.yml`, `dil-eight/ions-fidelity` calling a workflow of `dil-eight/ions`): `github.repository`, `github.workflow_ref` and `GITHUB_REPOSITORY` are those of the caller, `job.workflow_ref`, `job.workflow_repository` and `job.workflow_file_path` those of the called file; `actions/checkout` without a `repository` checks out the caller's repository, and `./` actions are those of that checkout; the outputs reach the caller's jobs.
 - `on: workflow_call` written as a string or in a list makes a workflow that can be called.
 

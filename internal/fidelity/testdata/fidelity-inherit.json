@@ -1,0 +1,77 @@
+{
+  "workflow": "fidelity-inherit.yml",
+  "repository": "dil-eight/ions-fidelity",
+  "run": "https://github.com/dil-eight/ions-fidelity/actions/runs/48426030354",
+  "recorded": "2026-12-09",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "caller",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e caller probe=true missing=[]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "caller probe=true missing=[]"
+      ]
+    },
+    {
+      "name": "inherited / show",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e declared=[] probe=true token=true\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e masked=[$PROBE]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "declared=[] probe=true token=true",
+        "masked=[***]"
+      ]
+    },
+    {
+      "name": "named / show",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e declared=[***] probe=false token=true\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e masked=[$PROBE]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "declared=[***] probe=false token=true",
+        "masked=[]"
+      ]
+    },
+    {
+      "name": "none / show",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e declared=[] probe=false token=true\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e masked=[$PROBE]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "declared=[] probe=false token=true",
+        "masked=[]"
+      ]
+    }
+  ]
+}

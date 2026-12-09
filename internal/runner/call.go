@@ -114,8 +114,9 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 			return fail("Secret %s is required, but not provided while calling.", want.Name)
 		}
 	}
-	// A called workflow gets only the secrets it declares, unless the caller
-	// passes them all with inherit.
+	// A called workflow gets the secrets it declares, or with inherit all the
+	// caller has, declared or not (fidelity-inherit.yml in
+	// dil-eight/ions-fidelity).
 	declared := map[string]bool{}
 	for _, s := range callee.Call.Secrets {
 		declared[strings.ToUpper(s.Name)] = true
@@ -126,12 +127,6 @@ func (in *instance) subRun() (*run, *workflow.Workflow, error) {
 		for name := range secrets {
 			if !declared[strings.ToUpper(name)] {
 				return fail("Invalid secret, %s is not defined in the referenced workflow: %s", name, job.Uses)
-			}
-		}
-	} else {
-		for name := range secrets {
-			if !declared[strings.ToUpper(name)] {
-				delete(secrets, name)
 			}
 		}
 	}

@@ -246,6 +246,9 @@ func compare(t *testing.T, rec Recording) {
 		if secrets["GITHUB_TOKEN"] == "" {
 			secrets["GITHUB_TOKEN"] = "a-token-of-the-test"
 		}
+		// PROBE_SECRET is a secret of dil-eight/ions-fidelity, of which the
+		// scenarios tell only whether it is there.
+		secrets["PROBE_SECRET"] = "a-value-of-the-test"
 	}
 	conclusion, err := runner.Run(ctx, runner.Options{
 		Workflow:     w,
