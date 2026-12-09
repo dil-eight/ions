@@ -141,7 +141,7 @@ A pull request (`fidelity-pull-request.yml`):
 - `github.sha` is the merge commit of the pull request, not the head of the branch; ions has no merge commit, so its `github.sha` is that of the checked-out commit unless `--github sha=...` gives one;
 - the payload has `action`, `number`, `organization`, `pull_request`, `repository` and `sender`; ions does not make one up, and takes the refs from the one it is given.
 
-A `pull_request_target` run could not be recorded: GitHub did not start it on this repository (`startup_failure`, also for a workflow of one step), and the page that says why needs a sign-in, so there is nothing to compare it with.
+A `pull_request_target` run could not be recorded: GitHub did not start it on this repository (`startup_failure`, also for a workflow of one step). The page of the run, seen signed in, says why: "GitHub restricts `pull_request_target` on public repositories by default. To allow the event trigger, configure an Actions policy." Since December 2026 GitHub blocks the event in a public repository that has no Actions event policy allowing it; this one has none, so there is nothing to compare ions with. ions knows nothing of the policies of a repository and runs a `pull_request_target` workflow when it is asked to.
 
 `max-parallel` above 1 (`fidelity-max-parallel.yml`): a matrix of four jobs with `max-parallel: 2` ran two at a time, the third and the fourth starting when one of the first two had finished. `strategy.max-parallel` is 2 in the context. The runner test `TestMaxParallelTwo` holds ions to that.
 
