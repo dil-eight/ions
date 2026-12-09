@@ -1,7 +1,0 @@
-name: fidelity-pull-request-target
-on: pull_request_target
-jobs:
-  refs:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "=> event_name=${{ github.event_name }}"
