@@ -1,0 +1,75 @@
+# A run that is cancelled while several jobs run, with scripts that catch the
+# signals the runner sends. It is recorded by hand: start it, cancel it once
+# every job has printed its "cancel me" line (gh run cancel), and give the
+# run to the recorder with -run. The test cancels ions when all four have.
+# The lines without "=> " tell the seconds, which are not compared.
+# See docs/differences.md.
+name: Fidelity cancel signals
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  plain:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        run: |
+          echo "=> plain: cancel me"
+          sleep 300
+          echo "=> plain: never"
+      - if: always()
+        run: echo "=> plain after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+
+  exit0:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        run: |
+          trap 'echo "=> exit0: got INT"; exit 0' INT
+          trap 'echo "=> exit0: got TERM"; exit 0' TERM
+          echo "=> exit0: cancel me"
+          sleep 300 & wait
+          echo "=> exit0: never"
+      - if: always()
+        run: echo "=> exit0 after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+
+  exit3:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        run: |
+          trap 'echo "=> exit3: got INT"; exit 3' INT
+          trap 'echo "=> exit3: got TERM"; exit 3' TERM
+          echo "=> exit3: cancel me"
+          sleep 300 & wait
+          echo "=> exit3: never"
+      - if: always()
+        run: echo "=> exit3 after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+
+  ignore:
+    runs-on: ubuntu-latest
+    steps:
+      - id: s
+        run: |
+          start=0
+          trap 'start=$SECONDS; echo "=> ignore: got INT"' INT
+          trap 'echo "=> ignore: got TERM"; echo "TERM came $((SECONDS - start)) s after INT"' TERM
+          echo "=> ignore: cancel me"
+          for i in $(seq 1 600); do
+            sleep 0.5 & wait
+            [ "$start" != 0 ] && echo "alive $((SECONDS - start)) s after INT"
+          done
+          echo "=> ignore: never"
+      - if: always()
+        run: echo "=> ignore after: ${{ steps.s.outcome }}/${{ steps.s.conclusion }}"
+
+  queued:
+    strategy:
+      max-parallel: 1
+      matrix:
+        n: [1, 2]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "=> queued ${{ matrix.n }} ran"
+          sleep 300
