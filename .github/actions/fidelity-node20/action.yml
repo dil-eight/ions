@@ -1,0 +1,5 @@
+name: Fidelity node20
+description: A JavaScript action that asks for node20 and tells the Node it runs on, for fidelity-node-versions.yml.
+runs:
+  using: node20
+  main: main.js

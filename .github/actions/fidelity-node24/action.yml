@@ -1,0 +1,5 @@
+name: Fidelity node24
+description: A JavaScript action that asks for node24 and tells the Node it runs on, for fidelity-node-versions.yml.
+runs:
+  using: node24
+  main: main.js

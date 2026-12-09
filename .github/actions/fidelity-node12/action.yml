@@ -1,0 +1,5 @@
+name: Fidelity node12
+description: A JavaScript action that asks for node12 and tells the Node it runs on, for fidelity-node-versions.yml.
+runs:
+  using: node12
+  main: main.js
