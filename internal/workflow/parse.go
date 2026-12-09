@@ -412,26 +412,29 @@ func (b *builder) workflow(w *Workflow, y *yaml.Node) {
 
 func (b *builder) on(w *Workflow, y *yaml.Node) {
 	y = resolve(y)
+	add := func(name string) *Trigger {
+		t := &Trigger{Event: name}
+		w.Events = append(w.Events, name)
+		w.Triggers = append(w.Triggers, t)
+		if name == "workflow_call" && w.Call == nil {
+			w.Call = &Call{}
+		}
+		return t
+	}
 	switch y.Kind {
 	case yaml.ScalarNode:
 		if name, ok := b.plain(y); ok {
-			w.Events = []string{name}
-			if name == "workflow_call" {
-				w.Call = &Call{}
-			}
+			add(name)
 		}
 	case yaml.SequenceNode:
 		for _, item := range b.items(y) {
 			if name, ok := b.plain(item); ok {
-				w.Events = append(w.Events, name)
-				if name == "workflow_call" {
-					w.Call = &Call{}
-				}
+				add(name)
 			}
 		}
 	default:
 		for _, p := range b.pairs(y) {
-			w.Events = append(w.Events, p.key.Value)
+			t := add(p.key.Value)
 			switch {
 			case p.key.Value == "workflow_dispatch" && p.value.Kind == yaml.MappingNode:
 				for _, q := range b.pairs(p.value) {
@@ -442,6 +445,59 @@ func (b *builder) on(w *Workflow, y *yaml.Node) {
 			case p.key.Value == "workflow_call":
 				w.Call = b.call(p.value)
 			}
+			if v := resolve(p.value); v.Kind == yaml.MappingNode && p.key.Value != "workflow_call" {
+				b.filters(t, v)
+			}
+		}
+	}
+}
+
+// filters reads the filters of an event: its types, and the patterns for
+// branches, tags and paths. A key it does not know is left alone, as GitHub
+// leaves it.
+func (b *builder) filters(t *Trigger, y *yaml.Node) {
+	seen := map[string]bool{}
+	for _, p := range b.pairs(y) {
+		var into *[]string
+		switch p.key.Value {
+		case "types":
+			into = &t.Types
+		case "branches":
+			into = &t.Branches
+		case "branches-ignore":
+			into = &t.BranchesIgnore
+		case "tags":
+			into = &t.Tags
+		case "tags-ignore":
+			into = &t.TagsIgnore
+		case "paths":
+			into = &t.Paths
+		case "paths-ignore":
+			into = &t.PathsIgnore
+		default:
+			continue
+		}
+		seen[p.key.Value] = true
+		if base, ok := strings.CutSuffix(p.key.Value, "-ignore"); ok && seen[base] {
+			b.errorf(p.key, "you may only define one of `%s` and `%s` for a single event", base, p.key.Value)
+		} else if !ok && seen[p.key.Value+"-ignore"] {
+			b.errorf(p.key, "you may only define one of `%s` and `%s-ignore` for a single event", p.key.Value, p.key.Value)
+		}
+		switch v := resolve(p.value); v.Kind {
+		case yaml.ScalarNode:
+			if v.Tag != "!!null" {
+				*into = []string{v.Value}
+			}
+		case yaml.SequenceNode:
+			for _, item := range v.Content {
+				if item = resolve(item); item.Kind == yaml.ScalarNode {
+					*into = append(*into, item.Value)
+				} else {
+					b.errorf(item, "A string was expected")
+				}
+			}
+		default:
+			b.errorf(v, "A mapping was not expected")
 		}
 	}
 }

@@ -61,6 +61,12 @@ func textLines(e Event) []string {
 			name = e.Path
 		}
 		return []string{fmt.Sprintf("Run %s on %s", name, e.Event)}
+	case RunNotStarted:
+		name := e.Workflow
+		if name == "" {
+			name = e.Path
+		}
+		return []string{fmt.Sprintf("%s is not started: %s", name, e.Detail)}
 	case JobPlanned:
 		if !e.Skipped {
 			return nil

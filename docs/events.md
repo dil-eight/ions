@@ -20,6 +20,8 @@ run.finished
 summary            the whole run again, in one object
 ```
 
+When the event does not start the workflow, as its `on` key has it, the stream is one event, `run.not_started`, and nothing is run: on GitHub there is no run then. `--always` runs the workflow all the same.
+
 A job that waits for other jobs is planned when they have finished, because its condition and its matrix may read their results. So `job.planned` events also come in the middle of a run. Jobs run one at a time unless `--parallel` is given; then events of different jobs mix, and `key` tells them apart.
 
 `ions plan` writes `run.started` and the `job.planned` events, and runs nothing. The jobs of a workflow that a job calls are planned too, and come after the job that calls them. A job whose condition or matrix reads the results of other jobs cannot be worked out ahead of a run; a plan reports it as skipped with the reason `deferred`.
@@ -33,6 +35,14 @@ A job that waits for other jobs is planned when they have finished, because its 
 A job that calls a reusable workflow (`uses:` on the job) has events of its own, and so do the jobs of the workflow it calls: their `job`, `key` and `name` start with the calling job, as `deploy/build`, `deploy[0]/build[1]` and `deploy / build (1.26)`; GitHub shows the name `deploy / build (1.26)`, and does not show the job that calls. `needs` of a called job holds ids with the same start. The summary lists the called jobs right after the job that calls them.
 
 ## Kinds
+
+### run.not_started
+
+| Field | |
+| --- | --- |
+| `schema` | The version of the stream. Always. |
+| `workflow`, `path`, `event` | As in `run.started`. |
+| `detail` | Why the event does not start the workflow: the event is not one of `on`, or a filter of it leaves out the branch, the tag, the type or the files. Always. |
 
 ### run.started
 
@@ -136,6 +146,7 @@ The last line: the conclusion of the run and `jobs`, a list with for every job `
 | 1 | `failure`. |
 | 2 | Wrong arguments, or a workflow file that is not valid. Nothing was run. |
 | 3 | `incomplete`: nothing failed, but some jobs were not supported. |
+| 4 | Not started: the event does not start the workflow. Nothing was run. `ions plan` gives 0 for it. |
 | 130 | `cancelled`. |
 
 ## Text

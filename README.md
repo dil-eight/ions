@@ -44,6 +44,7 @@ A job runs when its `runs-on` fits this machine: its operating system and archit
 | 1 | failure |
 | 2 | wrong usage, or a workflow file that is not valid |
 | 3 | incomplete: nothing failed, but some jobs are not supported |
+| 4 | not started: the event does not start the workflow, as its `on` has it; `--always` runs it all the same |
 | 130 | cancelled |
 
 ## How close to GitHub

@@ -18,16 +18,19 @@ const Schema = 1
 type Kind string
 
 const (
-	RunStarted   Kind = "run.started"
-	JobPlanned   Kind = "job.planned"
-	JobStarted   Kind = "job.started"
-	JobFinished  Kind = "job.finished"
-	StepStarted  Kind = "step.started"
-	StepFinished Kind = "step.finished"
-	Log          Kind = "log"
-	Annotation   Kind = "annotation"
-	RunFinished  Kind = "run.finished"
-	Summary      Kind = "summary"
+	RunStarted Kind = "run.started"
+	// RunNotStarted stands for the whole run when the event does not start
+	// the workflow: nothing comes after it.
+	RunNotStarted Kind = "run.not_started"
+	JobPlanned    Kind = "job.planned"
+	JobStarted    Kind = "job.started"
+	JobFinished   Kind = "job.finished"
+	StepStarted   Kind = "step.started"
+	StepFinished  Kind = "step.finished"
+	Log           Kind = "log"
+	Annotation    Kind = "annotation"
+	RunFinished   Kind = "run.finished"
+	Summary       Kind = "summary"
 )
 
 // Conclusions of steps, jobs and runs.
@@ -42,6 +45,9 @@ const (
 	// Incomplete is the conclusion of a run in which nothing failed, but
 	// some jobs were not supported.
 	Incomplete = "incomplete"
+	// NotStarted is what a run gives when the event does not start the
+	// workflow: on GitHub there is no run then.
+	NotStarted = "not_started"
 )
 
 // Reasons a job is not run, in job.planned.

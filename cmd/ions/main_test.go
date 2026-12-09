@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,6 +34,9 @@ func write(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -205,5 +209,101 @@ jobs:
 	code, _, errOut = ions(t, "run", filepath.Join(dir, "ci.yml"), "--dir", dir, "--environments-file", filepath.Join(dir, "wrong.json"))
 	if code != exitUsage || !strings.Contains(errOut, "may hold secrets and vars") {
 		t.Errorf("exit code %d: %s", code, errOut)
+	}
+}
+
+func TestAnEventThatDoesNotStartTheWorkflow(t *testing.T) {
+	dir := write(t, map[string]string{
+		"ci.yml": `name: CI
+on:
+  push:
+    branches: [main, 'release/**']
+    paths-ignore: ['docs/**']
+  pull_request:
+    types: [opened]
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - run: echo built
+`,
+		"closed.json": `{"action": "closed"}`,
+	})
+	file := filepath.Join(dir, "ci.yml")
+	for _, c := range []struct {
+		args []string
+		code int
+		out  string
+	}{
+		{[]string{"--github", "ref=refs/heads/main"}, exitSuccess, "| built"},
+		{[]string{"--github", "ref=refs/heads/release/1/2"}, exitSuccess, "| built"},
+		{[]string{"--github", "ref=refs/heads/topic"}, exitNotStarted, "CI is not started: the branch 'topic' is not among on.push.branches"},
+		{[]string{"--github", "ref=refs/tags/v1"}, exitNotStarted, "CI is not started: on.push has filters, and none for a tag"},
+		{[]string{"--github", "ref=refs/heads/main", "--changed", "docs/a.md"}, exitNotStarted, "CI is not started: every file that changed is among on.push.paths-ignore"},
+		{[]string{"--github", "ref=refs/heads/main", "--changed", "docs/a.md", "--changed", "main.go"}, exitSuccess, "| built"},
+		{[]string{"--github", "ref=refs/heads/topic", "--always"}, exitSuccess, "| built"},
+		{[]string{"--event", "workflow_dispatch"}, exitNotStarted, "CI is not started: the workflow does not start on workflow_dispatch, but on push, pull_request"},
+		{[]string{"--event", "pull_request"}, exitSuccess, "| built"},
+		{[]string{"--event", "pull_request", "--event-file", filepath.Join(dir, "closed.json")}, exitNotStarted, "the type 'closed' is not among on.pull_request.types"},
+	} {
+		code, out, errOut := ions(t, append([]string{"run", file, "--dir", dir}, c.args...)...)
+		if code != c.code || !strings.Contains(out, c.out) {
+			t.Errorf("%v: exit code %d, want %d with %q\n%s\n%s", c.args, code, c.code, c.out, out, errOut)
+		}
+	}
+	code, out, _ := ions(t, "plan", file, "--dir", dir, "--github", "ref=refs/heads/topic", "--events", "json")
+	if code != exitSuccess || !strings.Contains(out, `"kind":"run.not_started"`) || !strings.Contains(out, `"schema":1`) || strings.Contains(out, "job.planned") {
+		t.Errorf("plan: exit code %d\n%s", code, out)
+	}
+}
+
+// Without --changed the files are those git names between the commits of
+// the payload.
+func TestPathsFiltersAskGit(t *testing.T) {
+	dir := write(t, map[string]string{
+		"ci.yml": "on:\n  push:\n    paths: ['src/**']\njobs:\n  build:\n    runs-on: self-hosted\n    steps:\n      - run: echo built\n",
+		"src/a":  "1\n",
+		"docs/a": "1\n",
+	})
+	git := func(args ...string) string {
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("add", "-A")
+	git("commit", "-q", "-m", "one")
+	first := git("rev-parse", "HEAD")
+	commit := func(file string) string {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("2\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("commit", "-q", "-am", file)
+		return git("rev-parse", "HEAD")
+	}
+	docs := commit("docs/a")
+	src := commit("src/a")
+	for _, c := range []struct {
+		before, after string
+		code          int
+	}{
+		{first, docs, exitNotStarted},
+		{docs, src, exitSuccess},
+		{first, src, exitSuccess},
+		// A new branch has no commit before, and one that is not here cannot be asked about.
+		{"0000000000000000000000000000000000000000", docs, exitSuccess},
+		{"1111111111111111111111111111111111111111", docs, exitSuccess},
+	} {
+		payload := filepath.Join(t.TempDir(), "event.json")
+		if err := os.WriteFile(payload, []byte(`{"before": "`+c.before+`", "after": "`+c.after+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := ions(t, "run", filepath.Join(dir, "ci.yml"), "--dir", dir, "--in-place", "--event-file", payload)
+		if code != c.code {
+			t.Errorf("%s..%s: exit code %d, want %d\n%s\n%s", c.before[:7], c.after[:7], code, c.code, out, errOut)
+		}
 	}
 }

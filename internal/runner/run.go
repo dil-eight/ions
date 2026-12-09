@@ -11,7 +11,8 @@ import (
 
 // Run runs the workflow and gives the conclusion of the run: success,
 // failure, cancelled, or incomplete when nothing failed but some jobs are
-// not supported. When ctx ends the run is cancelled the way GitHub cancels
+// not supported. When the event does not start the workflow on GitHub,
+// nothing runs and it gives not_started. When ctx ends the run is cancelled the way GitHub cancels
 // one: jobs and steps whose condition holds while cancelled still run.
 //
 // The error is not nil only when the run could not start.
@@ -24,6 +25,9 @@ func Run(ctx context.Context, o Options) (string, error) {
 		return "", err
 	}
 	defer r.cleanUp()
+	if started, err := r.started(); err != nil || !started {
+		return event.NotStarted, err
+	}
 
 	start := r.o.now()
 	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event})
@@ -72,7 +76,8 @@ func (r *run) execute(ctx context.Context) string {
 }
 
 // Plan works the jobs out without running them and reports each with
-// job.planned. A job that reads the results of the jobs it needs cannot be
+// job.planned, or reports run.not_started when the event does not start the
+// workflow. A job that reads the results of the jobs it needs cannot be
 // worked out ahead of a run, and is reported as deferred.
 func Plan(o Options) error {
 	r, err := newRun(o)
@@ -84,6 +89,9 @@ func Plan(o Options) error {
 		return err
 	}
 	defer r.cleanUp()
+	if started, err := r.started(); err != nil || !started {
+		return err
+	}
 	r.emit(event.Event{Kind: event.RunStarted, Schema: event.Schema, Workflow: r.w.Name, Path: r.w.Path, Event: r.o.Event})
 	r.planReady()
 	return nil

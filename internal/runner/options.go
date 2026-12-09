@@ -37,6 +37,15 @@ type Options struct {
 	Event string
 	// Payload is the payload of the event: github.event.
 	Payload *expr.Object
+	// Changed are the files the event changed, with paths from the root of
+	// the repository, for the paths filters of on. Nil means they are not
+	// given: they are then asked of git, with the commits the payload
+	// names, and a filter on them lets the workflow start when git cannot
+	// tell.
+	Changed []string
+	// Always runs the workflow also when the event would not start it on
+	// GitHub.
+	Always bool
 	// GitHub overrides values of the github context by key, such as
 	// repository, ref, sha and actor.
 	GitHub map[string]string

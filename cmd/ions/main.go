@@ -27,6 +27,7 @@ const (
 	exitFailure    = 1
 	exitUsage      = 2 // wrong arguments, or a workflow file that is not valid
 	exitIncomplete = 3 // nothing failed, but some jobs are not supported
+	exitNotStarted = 4 // the event does not start the workflow
 	exitCancelled  = 130
 )
 
@@ -45,6 +46,12 @@ Flags:
   --event NAME           the event that starts the run (default: the only event of the
                          workflow, or push)
   --event-file FILE      the payload of the event, as JSON: github.event
+  --changed PATH         a file the event changed, for the paths filters of on; may be
+                         repeated. Without it git is asked, with the commits the
+                         payload names
+  --always               run the workflow also when the event would not start it on
+                         GitHub: another event than those of on, or a branch, a tag,
+                         a type or files that its filters leave out
   --job ID               run this job and the jobs it needs; may be repeated
   --input NAME=VALUE     an input of workflow_dispatch; may be repeated
   --secret NAME[=VALUE]  a secret; without a value it is read from the environment
@@ -75,6 +82,7 @@ there is one; it is sent to api.github.com and nowhere else.
 Exit codes:
   0  success       1  failure       2  wrong usage or an invalid workflow file
   3  incomplete: nothing failed, but some jobs are not supported by ions
+  4  not started: the event does not start the workflow, see --always
   130  cancelled
 `
 
@@ -155,12 +163,14 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		temp             = fs.String("temp", "", "")
 		cache            = fs.String("cache", "", "")
 		offline          = fs.Bool("offline", false, "")
+		always           = fs.Bool("always", false, "")
 		node             = fs.String("node", "", "")
 
-		jobs, inputs, secrets, vars, github list
+		jobs, inputs, secrets, vars, github, changed list
 	)
 	fs.Var(&jobs, "job", "")
 	fs.Var(&inputs, "input", "")
+	fs.Var(&changed, "changed", "")
 	fs.Var(&secrets, "secret", "")
 	fs.Var(&vars, "var", "")
 	fs.Var(&github, "github", "")
@@ -189,6 +199,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		Dir:      *dir,
 		InPlace:  *inPlace,
 		Event:    *eventName,
+		Always:   *always,
 		Jobs:     jobs,
 		Parallel: *parallel,
 		TempDir:  *temp,
@@ -291,6 +302,9 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 			o.Environments[name] = env
 		}
 	}
+	if len(changed) > 0 {
+		o.Changed = changed
+	}
 	if *eventFile != "" {
 		payload, err := readObject(*eventFile)
 		if err != nil {
@@ -340,6 +354,8 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		return exitSuccess
 	case event.Incomplete:
 		return exitIncomplete
+	case event.NotStarted:
+		return exitNotStarted
 	case event.Cancelled:
 		return exitCancelled
 	}

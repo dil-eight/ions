@@ -16,6 +16,8 @@ type Workflow struct {
 	RunName *Node
 	// Events are the names of the events under on, in file order.
 	Events []string
+	// Triggers are the events under on with their filters, in file order.
+	Triggers []*Trigger
 	// Inputs are the inputs of on.workflow_dispatch.
 	Inputs []Input
 	// Call is what on.workflow_call says, or nil for a workflow that others
