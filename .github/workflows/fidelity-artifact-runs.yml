@@ -71,6 +71,43 @@ jobs:
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
       - run: echo "=> a token and a pattern [${{ steps.pattern.outcome }}] [$(cd pattern && find . -type f | sort | tr '\n' ' ')]"
+      # The artifacts of another run: the last run of this workflow that
+      # succeeded, which GitHub still keeps the artifacts of for ninety days.
+      - id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fidelity-artifact-runs.yml/runs?status=success&per_page=1" -q '.workflow_runs[0].id')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "=> a run before this one [$([ -n "$run" ] && [ "$run" != "$GITHUB_RUN_ID" ] && echo found)]"
+      - id: past
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: past
+          run-id: ${{ steps.before.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, the run before [${{ steps.past.outcome }}] [$(cat past/made.txt)]"
+      - id: past-all
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: past-all
+          run-id: ${{ steps.before.outputs.run }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, all of the run before [${{ steps.past-all.outcome }}] [$(cd past-all && find . -type f | sort | tr '\n' ' ')]"
+      - id: past-pattern
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: past-pattern
+          pattern: m*e
+          merge-multiple: true
+          run-id: ${{ steps.before.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, a pattern in the run before [${{ steps.past-pattern.outcome }}] [$(cd past-pattern && find . -type f | sort | tr '\n' ' ')]"
       - id: other-run
         continue-on-error: true
         uses: actions/download-artifact@v4
