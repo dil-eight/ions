@@ -56,7 +56,8 @@ jobs:
           trap 'echo "=> ignore: got TERM"; echo "TERM came $((SECONDS - start)) s after INT"' TERM
           echo "=> ignore: cancel me"
           for i in $(seq 1 600); do
-            sleep 0.5 & wait
+            # A wait that a caught signal ends fails, and bash -e would stop.
+            sleep 0.5 & wait || true
             [ "$start" != 0 ] && echo "alive $((SECONDS - start)) s after INT"
           done
           echo "=> ignore: never"
