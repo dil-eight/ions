@@ -53,13 +53,14 @@ func TestEventRefs(t *testing.T) {
 		{"issues", `{"action":"opened","repository":{"default_branch":"trunk"}}`, "refs/heads/trunk"},
 		{"issue_comment", `{"action":"created","repository":{"default_branch":"trunk"}}`, "refs/heads/trunk"},
 		{"repository_dispatch", `{"action":"probe","repository":{"default_branch":"trunk"}}`, "refs/heads/trunk"},
+		{"schedule", `{"schedule":"*/5 * * * *","workflow":".github/workflows/probe.yml","repository":{"default_branch":"trunk"}}`, "refs/heads/trunk"},
 		{"delete", `{"ref":"probe-tag","ref_type":"tag","repository":{"default_branch":"trunk"}}`, "refs/heads/trunk"},
 		{"create", `{"ref":"probe-tag","ref_type":"tag","repository":{"default_branch":"trunk"}}`, "refs/tags/probe-tag"},
 		{"create", `{"ref":"probe-branch","ref_type":"branch","repository":{"default_branch":"trunk"}}`, "refs/heads/probe-branch"},
 		{"release", `{"action":"published","release":{"tag_name":"v1"},"repository":{"default_branch":"trunk"}}`, "refs/tags/v1"},
 		{"merge_group", `{"action":"checks_requested","merge_group":{"base_ref":"refs/heads/trunk","head_ref":"refs/heads/gh-readonly-queue/trunk/pr-1-abc","head_sha":"5c25b6e"}}`, "refs/heads/gh-readonly-queue/trunk/pr-1-abc"},
 	} {
-		h := prepare(t, `on: [issues, issue_comment, repository_dispatch, delete, create, release, merge_group]
+		h := prepare(t, `on: [issues, issue_comment, repository_dispatch, schedule, delete, create, release, merge_group]
 jobs:
   a:
     runs-on: ubuntu-latest

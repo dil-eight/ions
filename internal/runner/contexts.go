@@ -281,9 +281,11 @@ func stringMap(o *expr.Object) map[string]string {
 
 // defaultBranchEvents run on the default branch of the repository, as GitHub
 // ran them in dil-eight/ions-fidelity: a delete is not of the ref it deleted,
-// and a workflow_run not of the branch of the run it follows.
+// a workflow_run not of the branch of the run it follows, and a schedule runs
+// the workflow of the default branch.
 var defaultBranchEvents = map[string]bool{
 	"issues": true, "issue_comment": true, "repository_dispatch": true, "delete": true, "workflow_run": true,
+	"schedule": true,
 }
 
 // eventRef gives the ref GitHub gives a run of an event from its payload, or

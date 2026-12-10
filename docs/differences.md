@@ -250,6 +250,7 @@ The filters of `pull_request`, recorded on 2026-12-09 with a pull request (dil-e
 The refs of other events, recorded on 2026-12-09 in `dil-eight/ions-fidelity` with [`fidelity-events.yml`](../internal/fidelity/repos/ions-fidelity/.github/workflows/fidelity-events.yml), for an issue opened, commented on and closed, a `repository_dispatch`, a tag and a branch created and deleted, and a release published (`TestEventRefs`):
 
 - `issues`, `issue_comment`, `repository_dispatch` and `delete` run on the default branch: `github.ref` is `refs/heads/<default branch>`, also when the ref deleted was a tag;
+- `schedule` runs on the default branch too, recorded on 2026-12-10 with a probe that first ran twelve hours after it was pushed, though its cron asked for every five minutes. Its payload has only `schedule` (the cron), `workflow` (the path of the file), `repository` and `organization`, no `sender`; `github.actor` was the one who last changed the cron;
 - `create` runs on the ref created, `refs/tags/<tag>` or `refs/heads/<branch>`, and `release` on `refs/tags/<tag of the release>`; publishing a release with a new tag also makes a `create` of that tag;
 - `github.event.action` of a `repository_dispatch` is its `event_type`; an issue that is opened or closed also makes an `issues` event with the action `status_changed`;
 - ions takes these refs from the payload given with `--event-file`: `repository.default_branch`, `ref` and `ref_type`, `release.tag_name`. Without them it takes the ref from git.
@@ -324,8 +325,8 @@ JavaScript actions and Node, recorded with `fidelity-node-versions.yml`:
 ## Not checked yet
 
 - The scenarios other than those of the systems and their copies for macOS and Windows (above) are written for `ubuntu-latest`; on macOS and Windows ions answers `ubuntu-latest` with its own `bash`, so what they say there is about ions, not about GitHub's macOS and Windows runners. Those with Docker cannot run on GitHub's macOS runners, and those that call a workflow of their own would need copies of it too.
-- `schedule` and the events not named above: `github.ref` comes from git or `--github`, not from the event. A `schedule` was not recorded, since its workflow would run every few minutes until it is removed. The `github.event` payload of every event is what is given with `--event-file`; ions does not make one up.
-- A `schedule` starts whenever it is asked for.
+- The events not named above: `github.ref` comes from git or `--github`, not from the event. The `github.event` payload of every event is what is given with `--event-file`; ions does not make one up.
+- A `schedule` starts whenever it is asked for: its cron is not read, and GitHub runs it only from the default branch, late and at times not at all.
 - `credentials` that GitHub accepts, with a real registry: the scenario runs only on GitHub, because ions must not send your token to a registry.
 - Actions from other repositories than `actions/setup-go`, `actions/setup-node` and the ones tested against fakes: ions has run others in tests with a stand-in for the API of GitHub.
 
