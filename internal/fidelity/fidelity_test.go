@@ -105,8 +105,8 @@ func compare(t *testing.T, rec Recording) {
 			secrets = map[string]string{"GITHUB_TOKEN": token}
 			actor = os.Getenv("GITHUB_ACTOR")
 		} else if linuxContainers() {
-			image, user, password := ownRegistry(t)
-			registryVars = map[string]string{"FIDELITY_REGISTRY_IMAGE": image, "FIDELITY_REGISTRY_USER": user}
+			images, user, password := ownRegistry(t, "node:20-slim", "nginx:alpine")
+			registryVars = map[string]string{"FIDELITY_REGISTRY_IMAGE": images[0], "FIDELITY_REGISTRY_SERVICE_IMAGE": images[1], "FIDELITY_REGISTRY_USER": user}
 			secrets = map[string]string{"FIDELITY_REGISTRY_PASSWORD": password}
 		}
 	}
@@ -409,10 +409,10 @@ func compare(t *testing.T, rec Recording) {
 
 // linuxContainers reports whether Docker is there and runs Linux containers.
 // ownRegistry starts a registry of Docker on this machine that takes one
-// user, with a password of the test, and puts an image there: the image that
-// the scenario of the containers uses. The registry and the image are
-// removed when the test ends.
-func ownRegistry(t *testing.T) (image, user, password string) {
+// user, with a password of the test, and puts images there: for the scenario
+// of the credentials, one for a container and one that runs as a service. The
+// registry and the images are removed when the test ends.
+func ownRegistry(t *testing.T, sources ...string) (images []string, user, password string) {
 	t.Helper()
 	user, password = "ions", "a-value-of-the-test"
 	// bcrypt of the password, as htpasswd -B makes it.
@@ -436,10 +436,13 @@ func ownRegistry(t *testing.T) (image, user, password string) {
 	t.Cleanup(func() { exec.Command("docker", "rm", "--force", id).Run() })
 	port := docker("", "port", id, "5000")
 	host := strings.Replace(port[strings.LastIndex(port, "\n")+1:], "0.0.0.0", "127.0.0.1", 1)
-	image = host + "/ions-fidelity:latest"
-	docker("", "pull", "node:20-slim")
-	docker("", "tag", "node:20-slim", image)
-	t.Cleanup(func() { exec.Command("docker", "rmi", "--force", image).Run() })
+	for i, source := range sources {
+		image := fmt.Sprintf("%s/ions-fidelity-%d:latest", host, i)
+		docker("", "pull", source)
+		docker("", "tag", source, image)
+		t.Cleanup(func() { exec.Command("docker", "rmi", "--force", image).Run() })
+		images = append(images, image)
+	}
 	// The registry takes requests a moment after it starts.
 	var err error
 	for range 50 {
@@ -453,11 +456,15 @@ func ownRegistry(t *testing.T) (image, user, password string) {
 	if err != nil {
 		t.Fatalf("docker login %s: %v", host, err)
 	}
-	docker("", "push", "--quiet", image)
+	for _, image := range images {
+		docker("", "push", "--quiet", image)
+	}
 	docker("", "logout", host)
-	// ions pulls it from the registry, not from here.
-	docker("", "rmi", image)
-	return image, user, password
+	// ions pulls them from the registry, not from here.
+	for _, image := range images {
+		docker("", "rmi", image)
+	}
+	return images, user, password
 }
 
 var backOff = regexp.MustCompile(`back off [0-9.]+ seconds`)
