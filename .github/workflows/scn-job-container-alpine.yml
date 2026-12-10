@@ -1,0 +1,14 @@
+name: actions in a container whose C library is musl
+on: push
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    container: alpine:3.20
+    steps:
+      # GitHub has a Node for Alpine on x64 that needs nothing of the image.
+      # For another architecture ions takes a build that needs this library.
+      - if: runner.arch != 'X64'
+        run: apk add --no-cache libstdc++
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/job-container-alpine--inside
+      - uses: ./.github/actions/job-container-alpine--inside-js

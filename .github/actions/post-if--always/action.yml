@@ -1,0 +1,7 @@
+name: always
+description: post runs when always()
+runs:
+  using: node20
+  main: main.js
+  post: post.js
+  post-if: always()

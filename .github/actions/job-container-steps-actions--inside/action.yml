@@ -1,0 +1,7 @@
+name: inside
+description: a composite step in the container
+runs:
+  using: composite
+  steps:
+    - shell: sh
+      run: test -f /etc/debian_version

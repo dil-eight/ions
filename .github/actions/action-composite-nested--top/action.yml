@@ -1,0 +1,11 @@
+name: top
+description: level one
+outputs:
+  depth:
+    description: depth
+    value: ${{ steps.middle.outputs.depth }}
+runs:
+  using: composite
+  steps:
+    - id: middle
+      uses: ./.github/actions/action-composite-nested--middle

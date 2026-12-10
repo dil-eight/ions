@@ -1,0 +1,10 @@
+name: a Docker action used by a composite action
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: ./.github/actions/docker-action-in-composite--outer
+      - run: test "${{ steps.c.outputs.value }}" = done

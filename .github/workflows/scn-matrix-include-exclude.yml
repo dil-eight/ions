@@ -1,0 +1,24 @@
+name: include and exclude
+on: push
+jobs:
+  combos:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [a, b]
+        n: [1, 2]
+        exclude:
+          - os: a
+            n: 2
+        include:
+          - os: a
+            n: 1
+            extra: added to a matching job
+          - os: c
+            n: 9
+    steps:
+      - run: |
+          test "${{ matrix.os }}-${{ matrix.n }}" != "a-2"
+          if [ "${{ matrix.os }}-${{ matrix.n }}" = "a-1" ]; then test "${{ matrix.extra }}" = "added to a matching job"; fi
+          if [ "${{ matrix.os }}" = c ]; then test "${{ matrix.n }}" = 9; fi
+          test "${{ strategy.job-total }}" = 4

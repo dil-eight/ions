@@ -1,0 +1,13 @@
+name: composite inputs
+description: has no INPUT_ variables
+inputs:
+  some-input:
+    description: i
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        env | grep -c '^INPUT_' || true
+        test -z "$(env | grep '^INPUT_' || true)"
+        test "${{ inputs.some-input }}" = given

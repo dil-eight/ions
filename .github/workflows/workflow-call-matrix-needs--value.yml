@@ -1,0 +1,17 @@
+name: value
+on:
+  workflow_call:
+    inputs:
+      value:
+        type: string
+        required: true
+    outputs:
+      value:
+        value: ${{ jobs.pass.outputs.value }}
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    outputs:
+      value: ${{ inputs.value }}
+    steps:
+      - run: echo "${{ inputs.value }}"

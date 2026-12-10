@@ -1,0 +1,9 @@
+name: noargs
+description: declares no args
+inputs:
+  args:
+    description: given by the step
+    default: ""
+runs:
+  using: docker
+  image: Dockerfile

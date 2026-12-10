@@ -1,0 +1,42 @@
+name: the forms of permissions
+on: push
+permissions: read-all
+jobs:
+  all:
+    permissions: write-all
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  none:
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  each:
+    permissions:
+      actions: read
+      attestations: write
+      checks: none
+      contents: read
+      deployments: write
+      discussions: read
+      id-token: write
+      issues: read
+      models: read
+      packages: write
+      pages: read
+      pull-requests: write
+      security-events: read
+      statuses: write
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  # A called workflow may ask for less than its caller has, and one that
+  # asks for nothing gets what the caller has, also when that is nothing.
+  less:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/permissions--reads.yml
+  nothing:
+    permissions: {}
+    uses: ./.github/workflows/permissions--plain.yml

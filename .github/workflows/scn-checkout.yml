@@ -1,0 +1,8 @@
+name: actions/checkout of the repository of the run
+on: push
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test -d .github

@@ -1,0 +1,15 @@
+name: docker:// steps
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://alpine:3.20
+        with:
+          entrypoint: /bin/sh
+          args: -c "test $0 = /bin/sh"
+      - name: args are split on spaces, so a word of its own reaches the program
+        uses: docker://alpine:3.20
+        with:
+          entrypoint: /bin/sh
+          args: -c "test $# = 0"

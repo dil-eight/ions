@@ -1,0 +1,13 @@
+name: timeout-minutes and continue-on-error
+on: push
+jobs:
+  soft-job:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - run: exit 1
+  after:
+    needs: soft-job
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.soft-job.result }}" = success

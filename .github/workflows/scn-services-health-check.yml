@@ -1,0 +1,23 @@
+name: a service with a health check that takes some time
+on: push
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: the service is healthy when the steps start
+        run: |
+          port="${{ job.services.db.ports['5432'] }}"
+          test -n "$port"
+          (exec 3<>/dev/tcp/127.0.0.1/"$port") 

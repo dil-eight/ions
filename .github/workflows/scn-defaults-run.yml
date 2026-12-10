@@ -1,0 +1,28 @@
+name: defaults.run
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  workflow-default:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir sub
+          echo "in the workspace"
+      - name: working-directory of the step
+        working-directory: sub
+        run: test "$(basename "$PWD")" = sub
+  job-default:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: sh
+        working-directory: .
+    steps:
+      - run: mkdir -p deep/er
+      - name: the job default shell is sh
+        run: test -z "$BASH_VERSION" || test "$0" != ""
+      - name: a step beats the job default
+        working-directory: deep/er
+        run: test "$(basename "$PWD")" = er

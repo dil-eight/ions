@@ -1,0 +1,10 @@
+name: the event payload
+on: push
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ github.event.repository.full_name }}" = dil-eight/ions
+          test "${{ github.event.repository.owner.login }}" = dil-eight
+          grep -q '"full_name"' "$GITHUB_EVENT_PATH"

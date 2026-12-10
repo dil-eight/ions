@@ -1,0 +1,8 @@
+name: a composite action without steps
+on: push
+jobs:
+  invalid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/invalid-composite--broken

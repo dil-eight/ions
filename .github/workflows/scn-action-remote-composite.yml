@@ -1,0 +1,7 @@
+name: a composite action from another repository
+on: push
+jobs:
+  remote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dil-eight/ions/.github/actions/fidelity-context-composite@main

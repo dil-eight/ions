@@ -1,0 +1,10 @@
+name: composite actions that use composite actions
+on: push
+jobs:
+  nested:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: top
+        uses: ./.github/actions/action-composite-nested--top
+      - run: test "${{ steps.top.outputs.depth }}" = 3

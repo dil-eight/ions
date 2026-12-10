@@ -1,0 +1,16 @@
+name: a container run as another user
+on: push
+jobs:
+  as-user:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.20
+      options: --user 1001
+    steps:
+      - run: test "$(id -u)" = 1001
+      - name: the workspace and the files of the runner are open to the user
+        run: |
+          echo hello > "$GITHUB_WORKSPACE/written"
+          echo "X=1" >> "$GITHUB_ENV"
+          echo "k=v" >> "$GITHUB_OUTPUT"
+      - run: test "$X" = 1

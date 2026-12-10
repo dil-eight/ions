@@ -1,0 +1,11 @@
+name: post-if decides whether post runs
+on: push
+jobs:
+  post-if:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/post-if--on-success
+      - uses: ./.github/actions/post-if--on-failure
+      - uses: ./.github/actions/post-if--always
+      - run: echo the job succeeds

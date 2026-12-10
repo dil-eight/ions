@@ -1,0 +1,14 @@
+name: inputs of composite actions do not collide
+on: push
+env:
+  INPUT_WHO: from the job env
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/action-composite-inputs--outer
+        with:
+          who: outer
+      - name: the inputs of the action do not stay
+        run: test "$INPUT_WHO" = "from the job env"

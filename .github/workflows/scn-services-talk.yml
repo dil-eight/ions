@@ -1,0 +1,21 @@
+name: services that talk to each other
+on: push
+jobs:
+  talk:
+    runs-on: ubuntu-latest
+    container: alpine:3.20
+    services:
+      first:
+        image: nginx:alpine
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://second/"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      second:
+        image: nginx:alpine
+    steps:
+      - name: the first service saw the second by name, so it became healthy
+        run: |
+          wget -q -O /dev/null http://first/
+          wget -q -O /dev/null http://second/

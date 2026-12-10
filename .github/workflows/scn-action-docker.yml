@@ -1,0 +1,16 @@
+name: a Docker action built from a Dockerfile
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        uses: ./.github/actions/action-docker--docker
+        with:
+          who: world
+      - run: test "${{ steps.d.outputs.said }}" = "hello world"
+      - name: args and entrypoint of the step, for an action that has none
+        uses: ./.github/actions/action-docker--noargs
+        with:
+          args: one "two words"

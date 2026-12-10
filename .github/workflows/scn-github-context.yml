@@ -1,0 +1,30 @@
+name: the github context
+on: push
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ github.event_name }}" = push
+          test "${{ github.repository }}" = dil-eight/ions
+          test "${{ github.repository_owner }}" = dil-eight
+          test "${{ startsWith(github.ref, 'refs/heads/') }}" = true
+          test "${{ github.ref_type }}" = branch
+          test "${{ github.ref_name }}" = "${GITHUB_REF#refs/heads/}"
+          test "${{ github.job }}" = context
+          test "${{ github.workflow }}" = "the github context"
+          test "${{ github.action }}" = __run
+          test "${{ github.run_id != '' }}" = true
+          test "${{ github.run_number != '' }}" = true
+          test "${{ github.actor != '' }}" = true
+          test "$(printf '%s' "${{ github.sha }}" | wc -c | tr -d ' ')" = 40
+          test "$GITHUB_REPOSITORY" = dil-eight/ions
+          test "$GITHUB_JOB" = context
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_SHA" = "${{ github.sha }}"
+          test "$GITHUB_REF" = "${{ github.ref }}"
+          test "$GITHUB_WORKFLOW" = "the github context"
+          test -f "$GITHUB_EVENT_PATH"
+          test -d "$GITHUB_WORKSPACE"
+          test "${{ runner.os != '' }}" = true
+          test "${{ runner.temp != '' }}" = true

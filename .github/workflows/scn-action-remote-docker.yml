@@ -1,0 +1,11 @@
+name: a Docker action from another repository
+on: push
+jobs:
+  remote:
+    runs-on: ubuntu-latest
+    steps:
+      - id: hello
+        uses: actions/hello-world-docker-action@v2
+        with:
+          who-to-greet: scenario
+      - run: test -n "${{ steps.hello.outputs.time }}"

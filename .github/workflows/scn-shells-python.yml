@@ -1,0 +1,15 @@
+name: python as a shell
+on: push
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: python
+        run: |
+          import sys
+          assert sys.version_info[0] >= 3
+          print("ran python")
+      - name: a custom shell with {0}
+        shell: python {0}
+        run: |
+          print("custom")

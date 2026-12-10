@@ -1,0 +1,8 @@
+name: a Docker action with a Dockerfile of another name
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/docker-action-image-path--custom

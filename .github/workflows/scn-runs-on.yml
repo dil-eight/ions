@@ -1,0 +1,19 @@
+name: runs-on
+on: push
+jobs:
+  string:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+  list:
+    runs-on: [ubuntu-latest]
+    steps:
+      - run: echo ok
+  expression:
+    runs-on: ${{ 'ubuntu-latest' }}
+    steps:
+      - run: echo ok
+  versioned:
+    runs-on: ubuntu-22.04
+    steps:
+      - run: echo ok

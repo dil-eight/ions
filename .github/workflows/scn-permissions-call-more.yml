@@ -1,0 +1,11 @@
+name: a called workflow that asks for more than its caller has
+on: push
+jobs:
+  call:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/permissions-call-more--callee.yml
+  other:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok

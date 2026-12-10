@@ -1,0 +1,14 @@
+name: INPUT_ variables are for JavaScript and Docker actions, not composite ones
+on: push
+jobs:
+  inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/composite-inputs-env--js-inputs
+        with:
+          some-input: given
+          Mixed Case: value
+      - uses: ./.github/actions/composite-inputs-env--composite-inputs
+        with:
+          some-input: given

@@ -1,0 +1,8 @@
+name: a folder with only a Dockerfile is an action
+on: push
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/action-docker-only-dockerfile--bare

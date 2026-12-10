@@ -1,0 +1,6 @@
+name: custom path
+description: runs the Dockerfile under docker/
+runs:
+  using: docker
+  image: docker/Dockerfile.other
+  args: [one, two]

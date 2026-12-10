@@ -1,0 +1,4 @@
+on: workflow_call
+jobs:
+  deeper:
+    uses: ./.github/workflows/permissions-call-through--writes.yml

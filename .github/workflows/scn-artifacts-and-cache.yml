@@ -1,0 +1,32 @@
+name: artifacts and cache
+on: push
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out
+          echo data > out/file.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: out
+      - uses: actions/cache/save@v4
+        with:
+          path: out
+          key: scenario-cache-${{ github.run_id }}
+  consume:
+    needs: produce
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: result
+          path: got
+      - run: test "$(cat got/file.txt)" = data
+      - id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: scenario-cache-${{ github.run_id }}
+      - run: test "${{ steps.restore.outputs.cache-hit }}" = true

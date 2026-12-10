@@ -1,0 +1,25 @@
+name: sh runs a script with -e and no pipefail
+on: push
+jobs:
+  shells:
+    runs-on: ubuntu-latest
+    steps:
+      - name: sh sees a script of its own
+        shell: sh
+        run: |
+          echo "from sh"
+          test "$0" != ""
+      - name: a pipe that fails does not stop sh
+        shell: sh
+        run: |
+          false | true
+          echo "after the pipe"
+      - name: a failing command stops sh
+        id: stops
+        continue-on-error: true
+        shell: sh
+        run: |
+          false
+          echo "never"
+      - run: test "${{ steps.stops.outcome }}" = failure
+        shell: bash

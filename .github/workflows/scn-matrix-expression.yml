@@ -1,0 +1,38 @@
+name: a matrix from an expression
+on: push
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+      os: ${{ steps.list.outputs.os }}
+    steps:
+      - id: list
+        run: |
+          echo 'list=[1,2,3]' >> "$GITHUB_OUTPUT"
+          echo 'os=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+  fan:
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        n: ${{ fromJSON(needs.plan.outputs.list) }}
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+    steps:
+      - run: |
+          test "${{ matrix.os }}" = ubuntu-latest
+          test "${{ strategy.job-total }}" = 3
+  whole:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJSON('{"v":[1,2],"w":["x"]}') }}
+    steps:
+      - run: test "${{ strategy.job-total }}" = 2
+  runs-on-in-matrix:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-22.04]
+    steps:
+      - run: echo "${{ matrix.runner }}"

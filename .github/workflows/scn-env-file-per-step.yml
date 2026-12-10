@@ -1,0 +1,24 @@
+name: every step has its own file for GITHUB_ENV and the others
+on: push
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    steps:
+      - name: remember the file
+        run: echo "$GITHUB_ENV" > "$RUNNER_TEMP/env-file-1"
+      - name: another file in the next step
+        run: |
+          test "$GITHUB_ENV" != "$(cat "$RUNNER_TEMP/env-file-1")"
+          echo "A=1" >> "$GITHUB_ENV"
+      - name: a value written earlier does not come back from the file
+        run: |
+          test "$A" = 1
+          echo "A=2" >> "$GITHUB_ENV"
+      - run: test "$A" = 2
+      - name: GITHUB_ENV can be set from a step with env of the same name
+        env:
+          A: from step
+        run: |
+          echo "A=ignored for this step" >> "$GITHUB_ENV"
+          test "$A" = "from step"
+      - run: test "$A" = "ignored for this step"

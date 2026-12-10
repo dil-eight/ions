@@ -1,0 +1,9 @@
+name: an image that does not exist fails the job
+on: push
+jobs:
+  missing:
+    runs-on: ubuntu-latest
+    container:
+      image: ions.invalid/not-an-image:none
+    steps:
+      - run: echo never

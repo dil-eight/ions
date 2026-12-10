@@ -1,0 +1,4 @@
+name: broken
+description: has no steps
+runs:
+  using: composite

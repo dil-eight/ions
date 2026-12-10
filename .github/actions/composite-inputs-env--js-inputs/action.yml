@@ -1,0 +1,10 @@
+name: js inputs
+description: reads its inputs from the environment
+inputs:
+  some-input:
+    description: i
+  Mixed Case:
+    description: m
+runs:
+  using: node20
+  main: main.js

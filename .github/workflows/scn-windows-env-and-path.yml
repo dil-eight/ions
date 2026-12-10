@@ -1,0 +1,20 @@
+name: GITHUB_ENV and GITHUB_PATH on Windows
+on: push
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          "WIN_VALUE=set" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wbin" | Out-Null
+          Set-Content -Path "$env:RUNNER_TEMP\wbin\wtool.cmd" -Value "@echo off`r`necho from-wtool"
+          "$env:RUNNER_TEMP\wbin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - shell: pwsh
+        run: |
+          if ($env:WIN_VALUE -ne 'set') { throw "WIN_VALUE is [$env:WIN_VALUE]" }
+          if ((cmd /c wtool) -ne 'from-wtool') { throw 'wtool is not on PATH' }
+      - shell: cmd
+        run: |
+          if not "%WIN_VALUE%"=="set" exit /b 1
+          wtool | findstr from-wtool

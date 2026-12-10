@@ -1,0 +1,9 @@
+name: post of an action runs when the job fails
+on: push
+jobs:
+  fails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/post-runs-after-failure--mark
+      - run: exit 1

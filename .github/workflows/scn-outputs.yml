@@ -1,0 +1,35 @@
+name: step, job and workflow outputs
+on: push
+jobs:
+  producer:
+    runs-on: ubuntu-latest
+    outputs:
+      plain: ${{ steps.a.outputs.plain }}
+      multi: ${{ steps.a.outputs.multi }}
+      fromjson: ${{ steps.b.outputs.json }}
+    steps:
+      - id: a
+        run: |
+          echo "plain=value with spaces" >> "$GITHUB_OUTPUT"
+          {
+            echo "multi<<EOF"
+            echo "line one"
+            echo "line two"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - id: b
+        run: echo 'json={"n":3,"list":[1,2]}' >> "$GITHUB_OUTPUT"
+      - name: outputs of a step in the same job
+        run: |
+          test "${{ steps.a.outputs.plain }}" = "value with spaces"
+          test "${{ fromJSON(steps.b.outputs.json).n }}" = 3
+  consumer:
+    needs: producer
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          MULTI: ${{ needs.producer.outputs.multi }}
+        run: |
+          test "${{ needs.producer.outputs.plain }}" = "value with spaces"
+          test "$(printf '%s' "$MULTI" | wc -l | tr -d ' ')" = 1
+          test "${{ fromJSON(needs.producer.outputs.fromjson).list[1] }}" = 2

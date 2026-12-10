@@ -1,0 +1,16 @@
+name: a service that never turns healthy fails the job
+on: push
+jobs:
+  unhealthy:
+    runs-on: ubuntu-latest
+    services:
+      broken:
+        image: nginx:alpine
+        options: >-
+          --health-start-period 0s
+          --health-cmd "false"
+          --health-interval 1s
+          --health-timeout 1s
+          --health-retries 2
+    steps:
+      - run: echo never

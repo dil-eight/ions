@@ -1,0 +1,6 @@
+name: mark
+description: leaves a file from post
+runs:
+  using: node20
+  main: main.js
+  post: post.js

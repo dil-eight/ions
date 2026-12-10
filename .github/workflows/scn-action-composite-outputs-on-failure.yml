@@ -1,0 +1,13 @@
+name: a composite action that fails still gives the outputs it has
+on: push
+jobs:
+  outputs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        continue-on-error: true
+        uses: ./.github/actions/action-composite-outputs-on-failure--partial
+      - run: |
+          test "${{ steps.c.outcome }}" = failure
+          test "${{ steps.c.outputs.early }}" = set

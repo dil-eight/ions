@@ -1,0 +1,13 @@
+name: options of a container
+on: push
+jobs:
+  options:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.20
+      options: --hostname named-host --env FROM_OPTION=yes --label ions.test=1 --tmpfs /scratch
+    steps:
+      - run: |
+          test "$(hostname)" = named-host
+          test "$FROM_OPTION" = yes
+          test -d /scratch

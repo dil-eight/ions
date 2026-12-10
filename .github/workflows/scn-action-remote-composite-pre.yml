@@ -1,0 +1,15 @@
+name: a remote composite action that uses an action with a pre step
+on: push
+jobs:
+  remote:
+    runs-on: ubuntu-latest
+    steps:
+      - id: given
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+        with:
+          word: given
+      - id: defaulted
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+      - run: |
+          test "${{ steps.given.outputs.word }}" = given
+          test "${{ steps.defaulted.outputs.word }}" = fallback
