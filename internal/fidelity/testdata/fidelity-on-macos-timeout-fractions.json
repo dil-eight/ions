@@ -1,0 +1,103 @@
+{
+  "workflow": "fidelity-on-macos-timeout-fractions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48446070689",
+  "recorded": "2026-12-10",
+  "conclusion": "cancelled",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "job-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 45",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "half minute: not stopped"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "job-one-and-a-half",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run sleep 75",
+          "conclusion": "cancelled"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The job has exceeded the maximum execution time of 1m0s"
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "step-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 45",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step half minute: not stopped",
+        "after"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "step-one-and-a-half",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 75",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The action 'Run sleep 75' has timed out after 1 minutes."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

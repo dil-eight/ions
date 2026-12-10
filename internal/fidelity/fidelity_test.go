@@ -53,8 +53,8 @@ func TestAgainstGitHub(t *testing.T) {
 var systemCopy = regexp.MustCompile(`^fidelity-on-(macos|windows)(-.+)?\.yml$`)
 
 // workFolder is a path in a message, of which only the last name is the
-// same on every machine.
-var workFolder = regexp.MustCompile(`'[^']*/([^'/]+)'`)
+// same on every machine; on Windows its names are parted with backslashes.
+var workFolder = regexp.MustCompile(`'[^']*[/\\]([^'/\\]+)'`)
 
 func compare(t *testing.T, rec Recording) {
 	// A copy of a scenario for macOS or Windows is compared on that system

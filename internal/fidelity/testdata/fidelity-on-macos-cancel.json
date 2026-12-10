@@ -1,0 +1,121 @@
+{
+  "workflow": "fidelity-on-macos-cancel.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48447011648",
+  "recorded": "2026-12-10",
+  "conclusion": "cancelled",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after-always",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after always result=cancelled early=set-before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after always sees cancelled\"",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "after always result=cancelled early=set-before"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "after-cancelled",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after cancelled result=cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after cancelled result=cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "after-failure",
+      "conclusion": "cancelled"
+    },
+    {
+      "name": "after-not-cancelled",
+      "conclusion": "cancelled"
+    },
+    {
+      "name": "running",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e cancel me\"",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e a step after it\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e success\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e failure\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e cancelled cancelled slow=cancelled/cancelled\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e always \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e not cancelled\"",
+          "conclusion": "skipped"
+        }
+      ],
+      "lines": [
+        "before",
+        "cancel me",
+        "cancelled cancelled slow=cancelled/cancelled",
+        "always cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The run was canceled by @dilbarov."
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "waiting",
+      "conclusion": "cancelled"
+    }
+  ]
+}

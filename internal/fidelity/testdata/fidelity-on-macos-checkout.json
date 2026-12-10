@@ -1,0 +1,480 @@
+{
+  "workflow": "fidelity-on-macos-checkout.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48445971318",
+  "recorded": "2026-12-10",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "default",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e default commits $(git rev-list --count HEAD) branch [$(git branch --show-current)] shallow $(git rev-parse --is-shallow-repository) tags [$(git tag | wc -l | tr -d ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "The outputs",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e default upstream [$(git rev-parse --abbrev-ref '@{u}')] remotes [$(git branch -r | tr -d ' ' | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "default commits 1 branch [main] shallow true tags [0]",
+        "default outputs [refs/heads/main] commit is HEAD yes",
+        "default upstream [origin/main] remotes [origin/main ]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "depth-one-tags",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e depth one with tags commits $(git rev-list --count HEAD) tag [$(git tag -l fidelity-checkout)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "depth one with tags commits 1 tag []"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "depth-two",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e depth two commits $(git rev-list --count HEAD) shallow $(git rev-parse --is-shallow-repository) tags [$(git tag | wc -l | tr -d ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "depth two commits 2 shallow true tags [0]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "depth-zero",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e depth zero more than one commit $([ \"$(git rev-list --count HEAD)\" -gt 1 ] \u0026\u0026 echo yes || echo no) branch [$(git branch --show-current)] shallow $(git rev-parse --is-shallow-repository)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e depth zero tag [$(git tag -l fidelity-checkout)] origin/main $(git rev-parse -q --verify refs/remotes/origin/main \u003e/dev/null \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "depth zero more than one commit yes branch [main] shallow false",
+        "depth zero tag [fidelity-checkout] origin/main yes"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "path",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e path inside $([ -d a/b/.github ] \u0026\u0026 echo yes || echo no) at the root $([ -e .github ] \u0026\u0026 echo yes || echo no) branch [$(git -C a/b branch --show-current)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "path inside yes at the root no branch [main]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "path-outside",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e path outside failure\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "path outside failure"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "error",
+          "message": "Repository path '/Users/runner/work/ions/outside' is not under '/Users/runner/work/ions/ions'"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ref-branch",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref branch [$(git branch --show-current)] upstream [$(git rev-parse --abbrev-ref '@{u}')] outputs [main]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ref branch [main] upstream [origin/main] outputs [main]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ref-sha",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref sha head $(git rev-parse HEAD) branch [$(git branch --show-current)] tags [$(git tag | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref sha outputs [] [88307c1262cde08493faa467478d8d03b68752e7]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ref sha head 88307c1262cde08493faa467478d8d03b68752e7 branch [] tags []",
+        "ref sha outputs [] [88307c1262cde08493faa467478d8d03b68752e7]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ref-tag",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref tag head $(git rev-parse HEAD) branch [$(git branch --show-current)] commits $(git rev-list --count HEAD) tags [$(git tag | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref tag outputs [fidelity-checkout] [88307c1262cde08493faa467478d8d03b68752e7]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ref tag head 88307c1262cde08493faa467478d8d03b68752e7 branch [] commits 1 tags [fidelity-checkout ]",
+        "ref tag outputs [fidelity-checkout] [88307c1262cde08493faa467478d8d03b68752e7]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "ref-tag-qualified",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e ref qualified tag head $(git rev-parse HEAD) branch [$(git branch --show-current)] tags [$(git tag | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "ref qualified tag head 88307c1262cde08493faa467478d8d03b68752e7 branch [] tags [fidelity-checkout ]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "sparse-cone",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e sparse cone README $([ -f README.md ] \u0026\u0026 echo yes || echo no) docs $([ -f docs/design.md ] \u0026\u0026 echo yes || echo no) internal $([ -e internal ] \u0026\u0026 echo yes || echo no) .github $([ -e .github ] \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "sparse cone README yes docs yes internal no .github no"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "sparse-cone-two",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e sparse cone two expr $([ -d internal/expr ] \u0026\u0026 echo yes || echo no) runner $([ -e internal/runner ] \u0026\u0026 echo yes || echo no) docs $([ -d docs ] \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "sparse cone two expr yes runner no docs yes"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "sparse-patterns",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e sparse patterns README $([ -f README.md ] \u0026\u0026 echo yes || echo no) differences $([ -f docs/differences.md ] \u0026\u0026 echo yes || echo no) design $([ -e docs/design.md ] \u0026\u0026 echo yes || echo no)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "sparse patterns README no differences yes design no"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "twice",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e twice here $(git rev-list --count HEAD) [$(git branch --show-current)] old $(git -C old rev-parse HEAD) status [$(git status --short old)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "twice here 1 [main] old 88307c1262cde08493faa467478d8d03b68752e7 status [?? old/]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

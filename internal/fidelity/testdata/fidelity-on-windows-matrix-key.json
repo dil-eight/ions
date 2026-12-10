@@ -1,0 +1,45 @@
+{
+  "workflow": "fidelity-on-windows-matrix-key.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48446045051",
+  "recorded": "2026-12-10",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "evalm (a)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ]
+    },
+    {
+      "name": "evalm (b)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ]
+    },
+    {
+      "name": "prepare",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo 'matrix=[\"a\", \"b\"]' \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

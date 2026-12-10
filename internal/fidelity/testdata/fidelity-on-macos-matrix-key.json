@@ -1,0 +1,63 @@
+{
+  "workflow": "fidelity-on-macos-matrix-key.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48446036758",
+  "recorded": "2026-12-10",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "evalm (a)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "evalm (b)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e {",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "{"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "prepare",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo 'matrix=[\"a\", \"b\"]' \u003e\u003e \"$GITHUB_OUTPUT\"",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}

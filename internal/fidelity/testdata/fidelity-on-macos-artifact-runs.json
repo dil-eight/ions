@@ -1,0 +1,184 @@
+{
+  "workflow": "fidelity-on-macos-artifact-runs.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48445938478",
+  "recorded": "2026-12-10",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "download",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e no token, another run and repository [success] [$(cat no-token/made.txt)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e an empty token, another run [success] [$(cat empty-token/made.txt)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, this run [success] [$(cat same/made.txt)] path [true]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token alone, all artifacts [success] [$(cd token-only \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token and a pattern [success] [$(cd pattern \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run run=$(gh api \"repos/$GITHUB_REPOSITORY/actions/workflows/fidelity-artifact-runs.yml/runs?status=success\u0026per_page=1\" -q '.workflow_runs[0].id')",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, the run before [success] [$(cat past/made.txt)]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, all of the run before [success] [$(cd past-all \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, a pattern in the run before [success] [$(cd past-pattern \u0026\u0026 find . -type f | sort | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, a run that is not there [failure] [$(ls other-run 2\u003e/dev/null | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, all of a run that is not there [failure] [$(ls other-run-all 2\u003e/dev/null | tr '\\n' ' ')]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, a repository that is not there [failure]\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e a token, a name that is not there [failure]\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "no token, another run and repository [success] [made]",
+        "an empty token, another run [success] [made]",
+        "a token, this run [success] [made] path [true]",
+        "a token alone, all artifacts [success] [./made/made.txt ./more/more.txt ]",
+        "a token and a pattern [success] [./more.txt ]",
+        "a run before this one [found]",
+        "a token, the run before [success] [made]",
+        "a token, all of the run before [success] [./made/made.txt ./more/more.txt ]",
+        "a token, a pattern in the run before [success] [./made.txt ./more.txt ]",
+        "a token, a run that is not there [failure] []",
+        "a token, all of a run that is not there [failure] []",
+        "a token, a repository that is not there [failure]",
+        "a token, a name that is not there [failure]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "error",
+          "message": "Unable to download artifact(s): Artifact not found for name: not-made\n        Please ensure that your artifact is not expired and the artifact was uploaded using a compatible version of toolkit/upload-artifact.\n        For more information, visit the GitHub Artifacts FAQ: https://github.com/actions/toolkit/blob/main/packages/artifact/docs/faq.md"
+        },
+        {
+          "level": "error",
+          "message": "Unable to download artifact(s): Not Found"
+        },
+        {
+          "level": "error",
+          "message": "Unable to download artifact(s): Not Found"
+        },
+        {
+          "level": "error",
+          "message": "Unable to download artifact(s): Not Found"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "upload",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run mkdir out \u0026\u0026 echo made \u003e out/made.txt \u0026\u0026 echo more \u003e out/more.txt",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    }
+  ]
+}
