@@ -1,0 +1,22 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-composite-pre.yml: the same jobs on
+# windows-latest. Do not change it here.
+# The pre step of an action that a remote composite action uses, that
+# compares ions with GitHub. See docs/differences.md.
+name: Fidelity composite pre on windows
+on: workflow_dispatch
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  nested-pre:
+    runs-on: windows-latest
+    steps:
+      - id: first
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+        with:
+          word: one
+      - id: second
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+      - run: echo "=> ${{ steps.first.outputs.word }} ${{ steps.second.outputs.word }}"

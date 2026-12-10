@@ -1,0 +1,146 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-artifact-runs.yml: the same jobs on
+# macos-latest. Do not change it here.
+# download-artifact with run-id, repository and github-token: when the
+# artifacts are asked of GitHub's API, and when of the run itself. Recorded
+# on GitHub and compared with ions, see docs/differences.md.
+name: Fidelity artifact runs on macos
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: macos-latest
+    steps:
+      - run: mkdir out && echo made > out/made.txt && echo more > out/more.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: made
+          path: out/made.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: more
+          path: out/more.txt
+
+  download:
+    needs: upload
+    runs-on: macos-latest
+    permissions:
+      actions: read
+    steps:
+      # Without a token the run and the repository are not looked at.
+      - id: no-token
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: no-token
+          run-id: 1
+          repository: dil-eight/not-there
+      - run: echo "=> no token, another run and repository [${{ steps.no-token.outcome }}] [$(cat no-token/made.txt)]"
+      - id: empty-token
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: empty-token
+          run-id: 1
+          github-token: ''
+      - run: echo "=> an empty token, another run [${{ steps.empty-token.outcome }}] [$(cat empty-token/made.txt)]"
+      - id: same
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: same
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, this run [${{ steps.same.outcome }}] [$(cat same/made.txt)] path [${{ endsWith(steps.same.outputs.download-path, 'same') }}]"
+      - id: token-only
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: token-only
+          github-token: ${{ github.token }}
+      - run: echo "=> a token alone, all artifacts [${{ steps.token-only.outcome }}] [$(cd token-only && find . -type f | sort | tr '\n' ' ')]"
+      - id: pattern
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: pattern
+          pattern: mo*
+          merge-multiple: true
+          run-id: ${{ github.run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token and a pattern [${{ steps.pattern.outcome }}] [$(cd pattern && find . -type f | sort | tr '\n' ' ')]"
+      # The artifacts of another run: the last run of this workflow that
+      # succeeded, which GitHub still keeps the artifacts of for ninety days.
+      - id: before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fidelity-artifact-runs.yml/runs?status=success&per_page=1" -q '.workflow_runs[0].id')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "=> a run before this one [$([ -n "$run" ] && [ "$run" != "$GITHUB_RUN_ID" ] && echo found)]"
+      - id: past
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: past
+          run-id: ${{ steps.before.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, the run before [${{ steps.past.outcome }}] [$(cat past/made.txt)]"
+      - id: past-all
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: past-all
+          run-id: ${{ steps.before.outputs.run }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, all of the run before [${{ steps.past-all.outcome }}] [$(cd past-all && find . -type f | sort | tr '\n' ' ')]"
+      - id: past-pattern
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: past-pattern
+          pattern: m*e
+          merge-multiple: true
+          run-id: ${{ steps.before.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, a pattern in the run before [${{ steps.past-pattern.outcome }}] [$(cd past-pattern && find . -type f | sort | tr '\n' ' ')]"
+      - id: other-run
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: other-run
+          run-id: 1
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, a run that is not there [${{ steps.other-run.outcome }}] [$(ls other-run 2>/dev/null | tr '\n' ' ')]"
+      - id: other-run-all
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          path: other-run-all
+          run-id: 1
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, all of a run that is not there [${{ steps.other-run-all.outcome }}] [$(ls other-run-all 2>/dev/null | tr '\n' ' ')]"
+      - id: other-repository
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: made
+          path: other-repository
+          repository: dil-eight/not-there
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, a repository that is not there [${{ steps.other-repository.outcome }}]"
+      - id: missing-name
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: not-made
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
+      - run: echo "=> a token, a name that is not there [${{ steps.missing-name.outcome }}]"

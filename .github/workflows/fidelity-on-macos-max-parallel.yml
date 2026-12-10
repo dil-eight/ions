@@ -1,0 +1,20 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-max-parallel.yml: the same jobs on
+# macos-latest. Do not change it here.
+# max-parallel above 1: a matrix of four jobs that last a while, two at a
+# time. The conclusions are compared; how many ran together is read from the
+# times GitHub gives (see docs/differences.md).
+name: Fidelity max-parallel on macos
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  two:
+    runs-on: macos-latest
+    strategy:
+      max-parallel: 2
+      matrix:
+        n: [1, 2, 3, 4]
+    steps:
+      - run: |
+          echo "=> n=${{ matrix.n }} of ${{ strategy.job-total }}, max ${{ strategy.max-parallel }}"
+          sleep 8

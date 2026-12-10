@@ -1,0 +1,19 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-composite-pre.yml: the same jobs on
+# macos-latest. Do not change it here.
+# The pre step of an action that a remote composite action uses, that
+# compares ions with GitHub. See docs/differences.md.
+name: Fidelity composite pre on macos
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  nested-pre:
+    runs-on: macos-latest
+    steps:
+      - id: first
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+        with:
+          word: one
+      - id: second
+        uses: dil-eight/ions/.github/actions/scenario-remote-composite@main
+      - run: echo "=> ${{ steps.first.outputs.word }} ${{ steps.second.outputs.word }}"

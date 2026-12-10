@@ -1,0 +1,28 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-matrix-key.yml: the same jobs on
+# windows-latest. Do not change it here.
+# A matrix whose key is an expression, that compares ions with GitHub. See
+# docs/differences.md.
+name: Fidelity matrix key on windows
+on: workflow_dispatch
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  prepare:
+    runs-on: windows-latest
+    outputs:
+      matrix: ${{ steps.r1.outputs.matrix }}
+      helix: steady
+    steps:
+      - id: r1
+        run: echo 'matrix=["a", "b"]' >> "$GITHUB_OUTPUT"
+  evalm:
+    needs: prepare
+    strategy:
+      matrix:
+        ${{ needs.prepare.outputs.helix }}: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> ${{ toJSON(matrix) }}"

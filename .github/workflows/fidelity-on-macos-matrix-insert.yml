@@ -1,0 +1,31 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-matrix-insert.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Values of a matrix that are expressions or hold the insert directive, that
+# compare ions with GitHub. See docs/differences.md.
+name: Fidelity matrix insert on macos
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  insert-object:
+    strategy:
+      matrix:
+        a:
+          - env:
+              key1: val1
+              ${{ insert }}:
+                key2: val2
+              ${{ insert }}: ${{ fromJSON('{"key3":"val3"}') }}
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ${{ matrix.a.env.key1 }} ${{ matrix.a.env.key2 }} ${{ matrix.a.env.key3 }}"
+  array-from-json:
+    strategy:
+      matrix:
+        a:
+          - env:
+              key1: ${{ 'val' }}1
+          - ${{ fromJSON('[{"env":{"key2":"val2"}},{"env":{"key3":"val3"}}]') }}
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ${{ toJSON(matrix.a) }}"

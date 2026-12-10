@@ -18,13 +18,24 @@ import (
 )
 
 // Scenarios are the scenarios that are copied: those that need neither
-// Docker nor a workflow of their own on ubuntu-latest.
+// Docker nor a workflow of their own on ubuntu-latest. Those of concurrency
+// are left out, since copies would share their groups, and those of job
+// expressions, which reckon runs-on with expressions.
 var Scenarios = []string{
 	"fidelity.yml",
 	"fidelity-failing.yml",
 	"fidelity-annotations.yml",
 	"fidelity-step-summary.yml",
 	"fidelity-node-versions.yml",
+	"fidelity-artifact-runs.yml",
+	"fidelity-cancel.yml",
+	"fidelity-checkout.yml",
+	"fidelity-composite-pre.yml",
+	"fidelity-environment.yml",
+	"fidelity-matrix-insert.yml",
+	"fidelity-matrix-key.yml",
+	"fidelity-max-parallel.yml",
+	"fidelity-timeout-fractions.yml",
 }
 
 func main() {
