@@ -1,0 +1,248 @@
+{
+  "workflow": "fidelity-on-windows-concurrency.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48454474749",
+  "recorded": "2026-12-10",
+  "conclusion": "cancelled",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after-queue",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after queue success cancelled success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after queue success cancelled success"
+      ]
+    },
+    {
+      "name": "after-replace",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after replace cancelled success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after replace cancelled success"
+      ]
+    },
+    {
+      "name": "after-together",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after together success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after together success"
+      ]
+    },
+    {
+      "name": "apart (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e apart 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "apart 1"
+      ]
+    },
+    {
+      "name": "apart (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e apart 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "apart 2"
+      ]
+    },
+    {
+      "name": "behind-queue-second",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "behind-replace-first",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "case-first",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep \"$LONG\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e case first went on\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "case first went on"
+      ]
+    },
+    {
+      "name": "case-second",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e case second ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "case second ran"
+      ]
+    },
+    {
+      "name": "queue-first",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep \"$LONG\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e queue first ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "queue first ran"
+      ]
+    },
+    {
+      "name": "queue-second",
+      "conclusion": "cancelled",
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Canceling since a higher priority waiting request for fidelity-windows-queue exists"
+        }
+      ]
+    },
+    {
+      "name": "queue-third",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e queue third ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "queue third ran"
+      ]
+    },
+    {
+      "name": "replace-first",
+      "conclusion": "cancelled",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e replace first starts\"",
+          "conclusion": "cancelled"
+        },
+        {
+          "name": "Run echo \"=\u003e replace first went on\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e replace first always \"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e replace first cancelled\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "replace first starts",
+        "replace first always cancelled",
+        "replace first cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Canceling since a higher priority waiting request for fidelity-windows-replace exists"
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
+      ]
+    },
+    {
+      "name": "replace-second",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e replace second ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "replace second ran"
+      ]
+    },
+    {
+      "name": "together (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e together 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "together 1"
+      ]
+    },
+    {
+      "name": "together (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e together 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "together 2"
+      ]
+    },
+    {
+      "name": "wait-a",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 3",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "wait-b",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run sleep 3",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}
