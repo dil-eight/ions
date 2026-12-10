@@ -93,25 +93,21 @@ func compare(t *testing.T, rec Recording) {
 	if name == "fidelity-real-actions.yml" && token == "" {
 		t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the actions")
 	}
-	// The credentials of a container are given only where the token belongs
-	// to the run: a token of this machine's user is not sent to a registry.
-	// Elsewhere the job that logs in with it is left out.
-	var secrets map[string]string
+	// The credentials of a container: the token of a run on GitHub is given
+	// to ghcr.io, as GitHub gave it, but a token of this machine's user is
+	// not sent to a registry. Elsewhere the job that logs in is given a
+	// registry of its own, with a password of the test.
+	var secrets, registryVars map[string]string
 	var only []string
 	actor := "ions"
 	if name == "fidelity-container-credentials.yml" {
 		if os.Getenv("GITHUB_ACTIONS") == "true" && token != "" {
 			secrets = map[string]string{"GITHUB_TOKEN": token}
 			actor = os.Getenv("GITHUB_ACTOR")
-		} else {
-			only = []string{"bad", "empty-password"}
-			var rest []Job
-			for _, job := range rec.Jobs {
-				if job.Name != "good" {
-					rest = append(rest, job)
-				}
-			}
-			rec.Jobs = rest
+		} else if linuxContainers() {
+			image, user, password := ownRegistry(t)
+			registryVars = map[string]string{"FIDELITY_REGISTRY_IMAGE": image, "FIDELITY_REGISTRY_USER": user}
+			secrets = map[string]string{"FIDELITY_REGISTRY_PASSWORD": password}
 		}
 	}
 	// The setup script of Python for macOS installs a system package, which a
@@ -189,6 +185,9 @@ func compare(t *testing.T, rec Recording) {
 	// of the environments.
 	var vars map[string]string
 	var environments map[string]runner.Environment
+	if registryVars != nil {
+		vars = registryVars
+	}
 	if name == "fidelity-environment.yml" {
 		vars = map[string]string{"FIDELITY_WHERE": "repository", "FIDELITY_ONLY_REPOSITORY": "kept"}
 		secrets = map[string]string{"FIDELITY_KEY": "repository-key"}
@@ -406,6 +405,58 @@ func compare(t *testing.T, rec Recording) {
 }
 
 // linuxContainers reports whether Docker is there and runs Linux containers.
+// ownRegistry starts a registry of Docker on this machine that takes one
+// user, with a password of the test, and puts an image there: the image that
+// the scenario of the containers uses. The registry and the image are
+// removed when the test ends.
+func ownRegistry(t *testing.T) (image, user, password string) {
+	t.Helper()
+	user, password = "ions", "a-value-of-the-test"
+	// bcrypt of the password, as htpasswd -B makes it.
+	auth := t.TempDir()
+	if err := os.WriteFile(filepath.Join(auth, "htpasswd"), []byte(user+":$2a$10$O7wVlQmogr/99wwr1.NQue6WGxzTsyEFfLWv6ChQhCWZn1uWQQ7ha\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	docker := func(stdin string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("docker", args...)
+		cmd.Stdin = strings.NewReader(stdin)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	id := docker("", "run", "--detach", "--rm", "--publish", "127.0.0.1::5000", "--volume", auth+":/auth:ro",
+		"--env", "REGISTRY_AUTH=htpasswd", "--env", "REGISTRY_AUTH_HTPASSWD_REALM=ions", "--env", "REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd",
+		"registry:2")
+	t.Cleanup(func() { exec.Command("docker", "rm", "--force", id).Run() })
+	port := docker("", "port", id, "5000")
+	host := strings.Replace(port[strings.LastIndex(port, "\n")+1:], "0.0.0.0", "127.0.0.1", 1)
+	image = host + "/ions-fidelity:latest"
+	docker("", "pull", "node:20-slim")
+	docker("", "tag", "node:20-slim", image)
+	t.Cleanup(func() { exec.Command("docker", "rmi", "--force", image).Run() })
+	// The registry takes requests a moment after it starts.
+	var err error
+	for range 50 {
+		login := exec.Command("docker", "login", "--username", user, "--password-stdin", host)
+		login.Stdin = strings.NewReader(password)
+		if err = login.Run(); err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("docker login %s: %v", host, err)
+	}
+	docker("", "push", "--quiet", image)
+	docker("", "logout", host)
+	// ions pulls it from the registry, not from here.
+	docker("", "rmi", image)
+	return image, user, password
+}
+
 func linuxContainers() bool {
 	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "linux"
