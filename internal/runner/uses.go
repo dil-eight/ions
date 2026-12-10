@@ -559,7 +559,7 @@ func (s *stepRun) executeNodeInBox(la *loaded, script string, inputs, env *expr.
 	}
 	c := j.inBox()
 	if c == nil {
-		return fail("The container of the job is not running.")
+		return fail("Value cannot be null. (Parameter 'ContainerId')")
 	}
 	node, err := s.boxNodeProgram(la.action.Runs.NodeVersion())
 	if err != nil {

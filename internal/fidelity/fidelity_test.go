@@ -376,6 +376,9 @@ func compare(t *testing.T, rec Recording) {
 					if downloadedNode.MatchString(a.Message) || strings.HasPrefix(a.Message, "Due to capacity constraints") || strings.HasPrefix(a.Message, "The run was canceled by ") {
 						continue
 					}
+					// The runner waits a time of chance before it tries to
+					// log in again.
+					a.Message = backOff.ReplaceAllString(a.Message, "back off N seconds")
 					if strings.HasPrefix(a.Message, "Repository path '") {
 						// The folder of a job is elsewhere on every machine.
 						a.Message = workFolder.ReplaceAllString(strings.ReplaceAll(a.Message, `\`, "/"), "'$1'")
@@ -456,6 +459,8 @@ func ownRegistry(t *testing.T) (image, user, password string) {
 	docker("", "rmi", image)
 	return image, user, password
 }
+
+var backOff = regexp.MustCompile(`back off [0-9.]+ seconds`)
 
 func linuxContainers() bool {
 	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()

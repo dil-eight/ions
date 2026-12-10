@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -100,8 +103,17 @@ func (j *jobRun) wantsContainers() bool {
 func (j *jobRun) evalSpecs() error {
 	job := j.in.js.job
 	ctx := &expr.Context{Named: j.named, Workspace: j.workspace}
+	at := func(err error) string {
+		if empty, ok := err.(emptyValue); ok {
+			return fmt.Sprintf("%s (Line: %d, Col: %d): %v", j.in.r.workflowFile(), empty.at.Line, empty.at.Column, err)
+		}
+		return err.Error()
+	}
 	if job.Container != nil {
 		spec, err := evalSpec(job.Container, ctx, "")
+		if _, ok := err.(emptyValue); ok {
+			return fmt.Errorf("%s", at(err))
+		}
 		if err != nil {
 			return fmt.Errorf("container: %v", err)
 		}
@@ -109,6 +121,9 @@ func (j *jobRun) evalSpecs() error {
 	}
 	for _, svc := range job.Services {
 		spec, err := evalSpec(svc.Spec, ctx, svc.ID)
+		if _, ok := err.(emptyValue); ok {
+			return fmt.Errorf("%s", at(err))
+		}
 		if err != nil {
 			return fmt.Errorf("services.%s: %v", svc.ID, err)
 		}
@@ -118,6 +133,12 @@ func (j *jobRun) evalSpecs() error {
 	}
 	return nil
 }
+
+// emptyValue is the error of credentials that come out empty, with where
+// they are written.
+type emptyValue struct{ at *workflow.Node }
+
+func (e emptyValue) Error() string { return "Unexpected value ''" }
 
 // containerSpec is a container: key once its expressions are worked out.
 type containerSpec struct {
@@ -171,7 +192,17 @@ func evalSpec(node *workflow.Node, ctx *expr.Context, id string) (*containerSpec
 					p, _ := obj.Get("password")
 					spec.user, spec.password = expr.ToString(u), expr.ToString(p)
 					if spec.user == "" || spec.password == "" {
-						return nil, fmt.Errorf("credentials: Unexpected value ''")
+						// GitHub tells where the empty value is written.
+						at := node.Get("credentials")
+						if spec.user == "" && at.Get("username") != nil {
+							at = at.Get("username")
+						} else if spec.user != "" && at.Get("password") != nil {
+							at = at.Get("password")
+						}
+						if at == nil {
+							at = node
+						}
+						return nil, emptyValue{at}
 					}
 				}
 			}
@@ -244,13 +275,39 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 		return nil
 	}
 	if spec.user != "" || spec.password != "" {
-		login := exec.CommandContext(in.soft, "docker", "login", "--username", spec.user, "--password-stdin", registry(spec.image))
-		login.Env = r.o.Env
-		login.Stdin = strings.NewReader(spec.password)
-		if out, err := login.CombinedOutput(); err != nil {
-			return fmt.Errorf("Docker login failed: %s", r.mask(strings.TrimSpace(string(out))))
+		// As the runner does: three tries, with a wait of one to ten seconds
+		// between them, a minute being the minute of the run.
+		server := registry(spec.image)
+		for try := 1; ; try++ {
+			login := exec.CommandContext(in.soft, "docker", "login", "--username", spec.user, "--password-stdin", server)
+			login.Env = r.o.Env
+			login.Stdin = strings.NewReader(spec.password)
+			out, err := login.CombinedOutput()
+			if err == nil {
+				break
+			}
+			if in.soft.Err() != nil {
+				return in.soft.Err()
+			}
+			for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+				s.output(r.mask(line))
+			}
+			code := -1
+			if exit, ok := err.(*exec.ExitError); ok {
+				code = exit.ExitCode()
+			}
+			if try == 3 {
+				return fmt.Errorf("Docker login for '%s' failed with exit code %d", server, code)
+			}
+			backOff := 1 + 9*rand.Float64()
+			in.annotate(s.number, "warning", fmt.Sprintf("Docker login for '%s' failed with exit code %d, back off %s seconds before retry.", server, code, strconv.FormatFloat(math.Round(backOff*1000)/1000, 'f', -1, 64)))
+			select {
+			case <-time.After(time.Duration(backOff / 60 * float64(r.o.minutes(1)))):
+			case <-in.soft.Done():
+				return in.soft.Err()
+			}
 		}
-		defer exec.Command("docker", "logout", registry(spec.image)).Run()
+		defer exec.Command("docker", "logout", server).Run()
 	}
 	s.output("Docker pull " + spec.image)
 	code, err := host.Exec{

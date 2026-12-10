@@ -493,7 +493,7 @@ func (s *stepRun) executeInBox(shellName, script string, env *expr.Object) (stri
 	}
 	c := j.inBox()
 	if c == nil {
-		return fail("The container of the job is not running.")
+		return fail("Value cannot be null. (Parameter 'ContainerId')")
 	}
 	shell, err := host.ResolveShellInContainer(shellName)
 	if err != nil {
