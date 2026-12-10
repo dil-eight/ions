@@ -1,0 +1,152 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-concurrency.yml: the same jobs on
+# windows-latest. Do not change it here.
+# Concurrency groups of jobs within one run: a job that waits for its group,
+# a waiting job that a later one replaces, and cancel-in-progress. Recorded on
+# GitHub and compared with ions, see docs/differences.md. The jobs that hold a
+# group sleep for inputs.long seconds, so a run takes a few minutes.
+name: Fidelity concurrency on windows
+on:
+  workflow_dispatch:
+    inputs:
+      long:
+        type: number
+        default: 90
+      replace:
+        type: boolean
+        default: true
+permissions: {}
+env:
+  LONG: ${{ inputs.long }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  wait-a:
+    runs-on: windows-latest
+    steps:
+      - run: sleep 3
+
+  wait-b:
+    needs: wait-a
+    runs-on: windows-latest
+    steps:
+      - run: sleep 3
+
+  # A group as text: the second waits, and the third takes its place.
+  queue-first:
+    runs-on: windows-latest
+    concurrency: fidelity-windows-queue
+    steps:
+      - run: sleep "$LONG"
+      - run: echo "=> queue first ran"
+
+  queue-second:
+    needs: wait-a
+    runs-on: windows-latest
+    concurrency: fidelity-windows-queue
+    steps:
+      - run: echo "=> queue second ran"
+
+  queue-third:
+    needs: wait-b
+    runs-on: windows-latest
+    concurrency:
+      group: fidelity-windows-queue
+    steps:
+      - run: echo "=> queue third ran"
+
+  after-queue:
+    needs: [queue-first, queue-second, queue-third]
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> after queue ${{ needs.queue-first.result }} ${{ needs.queue-second.result }} ${{ needs.queue-third.result }}"
+
+  behind-queue-second:
+    needs: queue-second
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> behind queue second ran"
+
+  # cancel-in-progress: the job that holds the group is stopped.
+  replace-first:
+    runs-on: windows-latest
+    concurrency: fidelity-windows-replace
+    steps:
+      - run: |
+          echo "=> replace first starts"
+          sleep "$LONG"
+      - run: echo "=> replace first went on"
+      - if: always()
+        run: echo "=> replace first always ${{ job.status }}"
+      - if: cancelled()
+        run: echo "=> replace first cancelled"
+
+  replace-second:
+    needs: wait-a
+    runs-on: windows-latest
+    concurrency:
+      group: fidelity-windows-replace
+      cancel-in-progress: ${{ inputs.replace }}
+    steps:
+      - run: echo "=> replace second ran"
+
+  after-replace:
+    needs: [replace-first, replace-second]
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> after replace ${{ needs.replace-first.result }} ${{ needs.replace-second.result }}"
+
+  behind-replace-first:
+    needs: replace-first
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> behind replace first ran"
+
+  # Groups whose names differ only in upper and lower case: on GitHub the
+  # second job ran beside the first and did not stop it.
+  case-first:
+    runs-on: windows-latest
+    concurrency: Fidelity-windows-Case
+    steps:
+      - run: sleep "$LONG"
+      - run: echo "=> case first went on"
+
+  case-second:
+    needs: wait-a
+    runs-on: windows-latest
+    concurrency:
+      group: fidelity-windows-case
+      cancel-in-progress: true
+    steps:
+      - run: echo "=> case second ran"
+
+  # A group of its own for every job of a matrix.
+  apart:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        v: [1, 2]
+    concurrency: fidelity-windows-apart-${{ matrix.v }}-${{ github.workflow }}
+    steps:
+      - run: echo "=> apart ${{ matrix.v }}"
+
+  # One group for the jobs of a matrix: one runs after the other. With three
+  # jobs one of them is cancelled, and GitHub does not always pick the same.
+  together:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        v: [1, 2]
+    concurrency: fidelity-windows-together
+    steps:
+      - run: |
+          echo "=> together ${{ matrix.v }}"
+          sleep 10
+
+  after-together:
+    needs: together
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> after together ${{ needs.together.result }}"

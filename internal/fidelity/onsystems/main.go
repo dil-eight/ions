@@ -14,13 +14,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
 // Scenarios are the scenarios that are copied: those that need neither
-// Docker nor a workflow of their own on ubuntu-latest. Those of concurrency
-// are left out, since copies would share their groups, and those of job
-// expressions, which reckon runs-on with expressions.
+// Docker nor a workflow of their own on ubuntu-latest. Those of job
+// expressions are left out, since they reckon runs-on with expressions.
 var Scenarios = []string{
 	"fidelity.yml",
 	"fidelity-failing.yml",
@@ -36,6 +36,8 @@ var Scenarios = []string{
 	"fidelity-matrix-key.yml",
 	"fidelity-max-parallel.yml",
 	"fidelity-timeout-fractions.yml",
+	"fidelity-concurrency.yml",
+	"fidelity-concurrency-deadlock.yml",
 }
 
 func main() {
@@ -65,6 +67,9 @@ func Copy(name, system string) string {
 	return "fidelity-on-" + system + rest + ".yml"
 }
 
+// group is the start of the name of a concurrency group of the scenarios.
+var group = regexp.MustCompile(`\b([Ff]idelity)-`)
+
 func copyFor(name, system, src string) string {
 	lines := strings.Split(src, "\n")
 	var out []string
@@ -72,6 +77,12 @@ func copyFor(name, system, src string) string {
 	named := false
 	for _, line := range lines {
 		line = strings.ReplaceAll(line, "runs-on: ubuntu-latest", "runs-on: "+system+"-latest")
+		// A concurrency group is one of the repository: the copies get groups
+		// of their own, so that runs of the copies and of the scenario do not
+		// wait for each other. The case of a name is kept.
+		if t := strings.TrimSpace(line); strings.HasPrefix(t, "concurrency:") || strings.HasPrefix(t, "group:") {
+			line = group.ReplaceAllString(line, "${1}-"+system+"-")
+		}
 		if !named && strings.HasPrefix(line, "name: ") {
 			line += " on " + system
 			named = true

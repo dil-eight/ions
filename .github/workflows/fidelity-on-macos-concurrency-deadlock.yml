@@ -1,0 +1,27 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-concurrency-deadlock.yml: the same jobs on
+# macos-latest. Do not change it here.
+# A job in the concurrency group of its own workflow. Recorded on GitHub and
+# compared with ions, see docs/differences.md.
+name: Fidelity concurrency deadlock on macos
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: fidelity-macos-deadlock
+jobs:
+  free:
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> free ran"
+
+  same:
+    runs-on: macos-latest
+    concurrency: fidelity-macos-deadlock
+    steps:
+      - run: echo "=> same ran"
+
+  after:
+    needs: [free, same]
+    if: always()
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> after ${{ needs.free.result }} ${{ needs.same.result }}"

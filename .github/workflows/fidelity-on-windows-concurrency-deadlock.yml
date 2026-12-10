@@ -1,0 +1,30 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-concurrency-deadlock.yml: the same jobs on
+# windows-latest. Do not change it here.
+# A job in the concurrency group of its own workflow. Recorded on GitHub and
+# compared with ions, see docs/differences.md.
+name: Fidelity concurrency deadlock on windows
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: fidelity-windows-deadlock
+defaults:
+  run:
+    shell: bash
+jobs:
+  free:
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> free ran"
+
+  same:
+    runs-on: windows-latest
+    concurrency: fidelity-windows-deadlock
+    steps:
+      - run: echo "=> same ran"
+
+  after:
+    needs: [free, same]
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> after ${{ needs.free.result }} ${{ needs.same.result }}"
