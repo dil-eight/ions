@@ -38,7 +38,14 @@ var Scenarios = []string{
 	"fidelity-timeout-fractions.yml",
 	"fidelity-concurrency.yml",
 	"fidelity-concurrency-deadlock.yml",
+	"fidelity-job-expression-types.yml",
+	"fidelity-real-actions.yml",
+	"fidelity-hashfiles-links.yml",
 }
+
+// MacOSOnly are the scenarios copied for macOS alone: the symbolic links of
+// the links of hashFiles need a privilege on Windows.
+var MacOSOnly = map[string]bool{"fidelity-hashfiles-links.yml": true}
 
 func main() {
 	dir := filepath.Join(".github", "workflows")
@@ -49,6 +56,9 @@ func main() {
 			os.Exit(1)
 		}
 		for _, system := range []string{"macos", "windows"} {
+			if system == "windows" && MacOSOnly[name] {
+				continue
+			}
 			out := filepath.Join(dir, Copy(name, system))
 			if err := os.WriteFile(out, []byte(copyFor(name, system, string(data))), 0o644); err != nil {
 				fmt.Fprintln(os.Stderr, "onsystems:", err)
@@ -77,6 +87,8 @@ func copyFor(name, system, src string) string {
 	named := false
 	for _, line := range lines {
 		line = strings.ReplaceAll(line, "runs-on: ubuntu-latest", "runs-on: "+system+"-latest")
+		// A runs-on of labels reckoned with an expression.
+		line = strings.ReplaceAll(line, `'["ubuntu-latest"]'`, `'["`+system+`-latest"]'`)
 		// A concurrency group is one of the repository: the copies get groups
 		// of their own, so that runs of the copies and of the scenario do not
 		// wait for each other. The case of a name is kept.
