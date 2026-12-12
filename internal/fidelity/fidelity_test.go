@@ -387,7 +387,9 @@ func compare(t *testing.T, rec Recording) {
 					// folders of its machine.
 					a.Message = processArgs.ReplaceAllString(a.Message, "file name 'docker', arguments '...'.")
 					// So does the folder of the workspace.
-					a.Message = workspaceOf.ReplaceAllString(a.Message, "under '<workspace>/$1")
+					if slashed := strings.ReplaceAll(a.Message, `\`, "/"); workspaceOf.MatchString(slashed) {
+						a.Message = workspaceOf.ReplaceAllString(slashed, "under '<workspace>/$1")
+					}
 					if strings.HasPrefix(a.Message, "Repository path '") {
 						// The folder of a job is elsewhere on every machine.
 						a.Message = workFolder.ReplaceAllString(strings.ReplaceAll(a.Message, `\`, "/"), "'$1'")
