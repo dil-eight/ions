@@ -1,0 +1,155 @@
+{
+  "workflow": "fidelity-on-windows-actions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48999533420",
+  "recorded": "2026-12-12",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after result=from-callee-ions call=success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after result=from-callee-ions call=success"
+      ]
+    },
+    {
+      "name": "call / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e callee who=ions n=5 flag=true event=workflow_dispatch workflow=Fidelity actions on windows\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "callee who=ions n=5 flag=true event=workflow_dispatch workflow=Fidelity actions on windows"
+      ]
+    },
+    {
+      "name": "call / second",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e second needs=from-callee-ions result=success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "second needs=from-callee-ions result=success"
+      ]
+    },
+    {
+      "name": "composite",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e outputs said=hello ions fromenv=set-in-composite env=$COMPOSITE_ENV\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "composite who=ions num=7",
+        "action=a GITHUB_ACTION=a path-set=yes",
+        "env=set-in-composite said=hello ions",
+        "unnamed action=a name=composite",
+        "composite who=world num=7",
+        "action=__self GITHUB_ACTION=__self path-set=yes",
+        "env=set-in-composite said=hello world",
+        "unnamed action=__self name=composite",
+        "outputs said=hello ions fromenv=set-in-composite env=set-in-composite",
+        "action=__run"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
+      ]
+    },
+    {
+      "name": "javascript",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e result=made-custom\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-js",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "main word=custom unused=dflt state=-",
+        "main action=j path-set=no",
+        "result=made-custom",
+        "post action=j k=kept"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: ./.github/actions/fidelity-js, actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "warning",
+          "message": "Unexpected input(s) 'nope', valid inputs are ['word', 'unused']"
+        },
+        {
+          "level": "warning",
+          "message": "`pre` execution is not supported for local action from './.github/actions/fidelity-js'"
+        },
+        {
+          "level": "warning",
+          "message": "The `save-state` command is deprecated and will be disabled soon. Please upgrade to using Environment Files. For more information see: https://github.blog/changelog/2022-10-11-github-actions-deprecating-save-state-and-set-output-commands/"
+        },
+        {
+          "level": "warning",
+          "message": "Unexpected input(s) 'nope', valid inputs are ['word', 'unused']"
+        },
+        {
+          "level": "warning",
+          "message": "`pre` execution is not supported for local action from './.github/actions/fidelity-js'"
+        }
+      ]
+    }
+  ]
+}

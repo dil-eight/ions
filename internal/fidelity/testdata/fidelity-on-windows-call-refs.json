@@ -1,0 +1,96 @@
+{
+  "workflow": "fidelity-on-windows-call-refs.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48999538472",
+  "recorded": "2026-12-12",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "after",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e after success success success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "after success success success"
+      ]
+    },
+    {
+      "name": "local / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e called local github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "called local github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows",
+        "called job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-called-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-on-windows-called-refs.yml",
+        "called same sha: job true github true env dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main"
+      ]
+    },
+    {
+      "name": "matrix (a) / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e called a github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "called a github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows",
+        "called job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-called-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-on-windows-called-refs.yml",
+        "called same sha: job true github true env dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main"
+      ]
+    },
+    {
+      "name": "matrix (b) / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e called b github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "called b github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows",
+        "called job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-called-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-on-windows-called-refs.yml",
+        "called same sha: job true github true env dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main"
+      ]
+    },
+    {
+      "name": "own",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e own job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-on-windows-call-refs.yml\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "own job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-on-windows-call-refs.yml",
+        "own same sha: job true github true env dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main"
+      ]
+    },
+    {
+      "name": "remote / inner",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e called remote github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "called remote github.workflow_ref=dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main github.workflow=Fidelity call refs on windows",
+        "called job.workflow_ref=dil-eight/ions/.github/workflows/fidelity-called-refs.yml@refs/heads/main repository=dil-eight/ions path=.github/workflows/fidelity-called-refs.yml",
+        "called same sha: job true github true env dil-eight/ions/.github/workflows/fidelity-on-windows-call-refs.yml@refs/heads/main"
+      ]
+    }
+  ]
+}

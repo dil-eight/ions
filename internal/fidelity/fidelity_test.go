@@ -140,11 +140,9 @@ func compare(t *testing.T, rec Recording) {
 		t.Skip("symbolic links need a privilege on Windows, and the scenario makes them with ln")
 	}
 	hostLabels := []string{"ubuntu-latest"}
-	if system != "" {
-		// The jobs ask for the runner of this system, which ions answers
-		// with this machine.
-		hostLabels = nil
-	}
+	// The jobs of a copy ask for the runner of this system, which ions
+	// answers with this machine; a workflow it calls from GitHub, which is
+	// not copied, still asks for ubuntu-latest.
 	var hostSuffix string
 	if byOS {
 		if _, err := exec.LookPath("pwsh"); err != nil && name == "fidelity-os.yml" {
