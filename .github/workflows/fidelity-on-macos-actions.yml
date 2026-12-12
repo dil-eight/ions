@@ -1,0 +1,46 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-actions.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Scenarios with actions and reusable workflows that compare ions with GitHub.
+# See fidelity.yml and docs/differences.md.
+name: Fidelity actions on macos
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  composite:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        uses: ./.github/actions/fidelity-composite
+        with:
+          who: ions
+      - uses: ./.github/actions/fidelity-composite
+      - run: |
+          echo "=> outputs said=${{ steps.a.outputs.said }} fromenv=${{ steps.a.outputs.fromenv }} env=$COMPOSITE_ENV"
+          echo "=> action=${{ github.action }}"
+
+  javascript:
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> before"
+      - uses: actions/checkout@v4
+      - id: j
+        uses: ./.github/actions/fidelity-js
+        with:
+          word: custom
+          nope: ignored
+      - run: echo "=> result=${{ steps.j.outputs.result }}"
+
+  call:
+    uses: ./.github/workflows/fidelity-on-macos-callee.yml
+    with:
+      who: ions
+      n: 5
+      flag: true
+
+  after:
+    needs: call
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> after result=${{ needs.call.outputs.result }} call=${{ needs.call.result }}"

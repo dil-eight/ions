@@ -1,0 +1,11 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-input-defaults.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Defaults of the inputs of a reusable workflow that are expressions, that
+# compare ions with GitHub. See docs/differences.md.
+name: Fidelity input defaults on macos
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  call:
+    uses: ./.github/workflows/fidelity-on-macos-called-defaults.yml

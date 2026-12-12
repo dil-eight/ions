@@ -1,0 +1,31 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-callee-failing.yml: the same jobs on
+# macos-latest. Do not change it here.
+# Called by fidelity-actions-failing.yml; it is not recorded on its own.
+name: Fidelity callee that fails on macos
+on:
+  workflow_call:
+    outputs:
+      result:
+        value: ${{ jobs.inner.outputs.result }}
+jobs:
+  inner:
+    runs-on: macos-latest
+    outputs:
+      result: ${{ steps.s.outputs.result }}
+    steps:
+      - id: s
+        run: |
+          echo "result=made-before-failing" >> "$GITHUB_OUTPUT"
+          echo "=> inner fails"
+          exit 1
+  second:
+    needs: inner
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> never"
+  third:
+    needs: inner
+    if: always()
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> third needs=${{ needs.inner.result }}"

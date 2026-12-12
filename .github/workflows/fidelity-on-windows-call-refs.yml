@@ -1,0 +1,43 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-call-refs.yml: the same jobs on
+# windows-latest. Do not change it here.
+# What a called workflow knows about itself and about its caller, a matrix on
+# the job that calls, and a workflow that is named with its repository.
+# Recorded on GitHub and compared with ions, see docs/differences.md.
+name: Fidelity call refs on windows
+on:
+  workflow_dispatch:
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  own:
+    runs-on: windows-latest
+    steps:
+      - run: |
+          echo "=> own job.workflow_ref=${{ job.workflow_ref }} repository=${{ job.workflow_repository }} path=${{ job.workflow_file_path }}"
+          echo "=> own same sha: job ${{ job.workflow_sha == github.sha }} github ${{ github.workflow_sha == github.sha }} env $GITHUB_WORKFLOW_REF"
+
+  local:
+    uses: ./.github/workflows/fidelity-on-windows-called-refs.yml
+    with:
+      who: local
+
+  matrix:
+    strategy:
+      matrix:
+        who: [a, b]
+    uses: ./.github/workflows/fidelity-on-windows-called-refs.yml
+    with:
+      who: ${{ matrix.who }}
+
+  remote:
+    uses: dil-eight/ions/.github/workflows/fidelity-called-refs.yml@main
+    with:
+      who: remote
+
+  after:
+    needs: [local, matrix, remote]
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> after ${{ needs.local.result }} ${{ needs.matrix.result }} ${{ needs.remote.result }}"

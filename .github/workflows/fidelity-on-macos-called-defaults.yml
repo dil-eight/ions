@@ -1,0 +1,22 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-called-defaults.yml: the same jobs on
+# macos-latest. Do not change it here.
+# A reusable workflow whose input defaults are expressions. See
+# fidelity-input-defaults.yml.
+name: Fidelity called defaults on macos
+on:
+  workflow_call:
+    inputs:
+      number_optional:
+        type: number
+        default: ${{ 1 }}
+      string_optional:
+        type: string
+        default: ${{ github.event_name }}-x
+      bool_optional:
+        type: boolean
+        default: ${{ true }}
+jobs:
+  show:
+    runs-on: macos-latest
+    steps:
+      - run: echo "=> ${{ inputs.number_optional }} ${{ inputs.string_optional }} ${{ inputs.bool_optional }}"

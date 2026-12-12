@@ -18,8 +18,8 @@ import (
 	"strings"
 )
 
-// Scenarios are the scenarios that are copied: those that need neither
-// Docker nor a workflow of their own on ubuntu-latest. Those of job
+// Scenarios are the scenarios that are copied: those that need no Docker on
+// ubuntu-latest. The workflows they call are copied with them. Those of job
 // expressions are left out, since they reckon runs-on with expressions.
 var Scenarios = []string{
 	"fidelity.yml",
@@ -41,6 +41,12 @@ var Scenarios = []string{
 	"fidelity-job-expression-types.yml",
 	"fidelity-real-actions.yml",
 	"fidelity-hashfiles-links.yml",
+	"fidelity-actions.yml",
+	"fidelity-actions-failing.yml",
+	"fidelity-call-refs.yml",
+	"fidelity-call-secrets.yml",
+	"fidelity-call-undeclared-secret.yml",
+	"fidelity-input-defaults.yml",
 }
 
 // MacOSOnly are the scenarios copied for macOS alone: the symbolic links of
@@ -49,7 +55,25 @@ var MacOSOnly = map[string]bool{"fidelity-hashfiles-links.yml": true}
 
 func main() {
 	dir := filepath.Join(".github", "workflows")
-	for _, name := range Scenarios {
+	names := append([]string{}, Scenarios...)
+	seen := map[string]bool{}
+	for _, name := range names {
+		seen[name] = true
+	}
+	for i := 0; i < len(names); i++ {
+		data, err := os.ReadFile(filepath.Join(dir, names[i]))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "onsystems:", err)
+			os.Exit(1)
+		}
+		for _, m := range called.FindAllStringSubmatch(string(data), -1) {
+			if !seen[m[1]] {
+				seen[m[1]] = true
+				names = append(names, m[1])
+			}
+		}
+	}
+	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "onsystems:", err)
@@ -77,6 +101,9 @@ func Copy(name, system string) string {
 	return "fidelity-on-" + system + rest + ".yml"
 }
 
+// called is a workflow of this repository that a scenario calls.
+var called = regexp.MustCompile(`uses: \./\.github/workflows/(fidelity-[a-z0-9-]+\.yml)`)
+
 // group is the start of the name of a concurrency group of the scenarios.
 var group = regexp.MustCompile(`\b([Ff]idelity)-`)
 
@@ -89,6 +116,10 @@ func copyFor(name, system, src string) string {
 		line = strings.ReplaceAll(line, "runs-on: ubuntu-latest", "runs-on: "+system+"-latest")
 		// A runs-on of labels reckoned with an expression.
 		line = strings.ReplaceAll(line, `'["ubuntu-latest"]'`, `'["`+system+`-latest"]'`)
+		// A copy calls the copy of the workflow the scenario calls.
+		line = called.ReplaceAllStringFunc(line, func(m string) string {
+			return "uses: ./.github/workflows/" + Copy(called.FindStringSubmatch(m)[1], system)
+		})
 		// A concurrency group is one of the repository: the copies get groups
 		// of their own, so that runs of the copies and of the scenario do not
 		// wait for each other. The case of a name is kept.

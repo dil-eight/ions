@@ -1,0 +1,34 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-callee-failing.yml: the same jobs on
+# windows-latest. Do not change it here.
+# Called by fidelity-actions-failing.yml; it is not recorded on its own.
+name: Fidelity callee that fails on windows
+on:
+  workflow_call:
+    outputs:
+      result:
+        value: ${{ jobs.inner.outputs.result }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  inner:
+    runs-on: windows-latest
+    outputs:
+      result: ${{ steps.s.outputs.result }}
+    steps:
+      - id: s
+        run: |
+          echo "result=made-before-failing" >> "$GITHUB_OUTPUT"
+          echo "=> inner fails"
+          exit 1
+  second:
+    needs: inner
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> never"
+  third:
+    needs: inner
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: echo "=> third needs=${{ needs.inner.result }}"

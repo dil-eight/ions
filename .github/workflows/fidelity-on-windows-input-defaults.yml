@@ -1,0 +1,14 @@
+# Made by go run ./internal/fidelity/onsystems from fidelity-input-defaults.yml: the same jobs on
+# windows-latest. Do not change it here.
+# Defaults of the inputs of a reusable workflow that are expressions, that
+# compare ions with GitHub. See docs/differences.md.
+name: Fidelity input defaults on windows
+on: workflow_dispatch
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  call:
+    uses: ./.github/workflows/fidelity-on-windows-called-defaults.yml
