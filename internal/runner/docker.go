@@ -262,7 +262,7 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 			InterruptGrace: r.o.interruptGrace,
 			TerminateGrace: r.o.terminateGrace,
 		}.Run(ctx)
-	}, "Docker run failed with exit code %d.")
+	}, "")
 }
 
 // passesToContainer says whether a variable of the process of a step reaches

@@ -382,7 +382,7 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 	la := act.loaded
 	runs := la.action.Runs
 
-	inputs, err := s.inputs(la)
+	inputs, err := s.inputs(la, true)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -421,8 +421,9 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 }
 
 // inputs gives the inputs of the action for this step: what the step gives
-// with, and the default of what it does not.
-func (s *stepRun) inputs(la *loaded) (*expr.Object, error) {
+// with, and the default of what it does not. warn says to tell the inputs
+// the action does not have, which the runner does when the step runs.
+func (s *stepRun) inputs(la *loaded, warn bool) (*expr.Object, error) {
 	given := expr.NewObject()
 	if s.step.With != nil {
 		v, err := s.step.With.Eval(s.ctx)
@@ -441,9 +442,15 @@ func (s *stepRun) inputs(la *loaded) (*expr.Object, error) {
 	for _, in := range la.action.Inputs {
 		declared.Set(in.Name, true)
 	}
-	if s.phase == phaseMain {
+	// GitHub checks the inputs of the main of the step and again of its
+	// post. A container action takes entrypoint and args besides its own.
+	if warn && (s.phase == phaseMain || s.phase == phasePost) {
+		docker := la.action.Runs.Using == "docker"
 		var unexpected, valid []string
 		for _, name := range given.Keys() {
+			if docker && (name == "entrypoint" || name == "args") {
+				continue
+			}
 			if _, ok := declared.Get(name); !ok {
 				unexpected = append(unexpected, name)
 			}

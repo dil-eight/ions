@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-docker-args.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47764976064",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993724075",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "entrypoint-with-flag",

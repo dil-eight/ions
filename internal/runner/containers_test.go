@@ -155,7 +155,7 @@ jobs:
 	if strings.Contains(r.lines("image"), "always") {
 		t.Error("a step ran in a container that does not exist")
 	}
-	if !strings.Contains(r.annotations("unhealthy"), "unhealthy") {
+	if !strings.Contains(r.annotations("unhealthy"), "Failed to initialize container alpine:3") {
 		t.Errorf("annotations: %s", r.annotations("unhealthy"))
 	}
 	for _, key := range []string{"image", "unhealthy"} {

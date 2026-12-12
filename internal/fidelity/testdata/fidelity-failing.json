@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-failing.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47714279988",
-  "recorded": "2026-12-06",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993729707",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "after_fail",
@@ -107,6 +108,12 @@
         "always",
         "either",
         "not cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 3."
+        }
       ]
     },
     {
@@ -126,6 +133,12 @@
         {
           "name": "Run test \"2\" != 2",
           "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
         }
       ]
     },
@@ -161,6 +174,16 @@
       "lines": [
         "always cancelled cancelled",
         "cancelled"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The job has exceeded the maximum execution time of 1m0s"
+        },
+        {
+          "level": "error",
+          "message": "The operation was canceled."
+        }
       ]
     },
     {
@@ -180,6 +203,12 @@
         {
           "name": "Run test \"2\" != 2",
           "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
         }
       ]
     },
@@ -260,6 +289,12 @@
       "lines": [
         "failure failure failure",
         "failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The action 'Run sleep 100' has timed out after 1 minutes."
+        }
       ]
     }
   ]

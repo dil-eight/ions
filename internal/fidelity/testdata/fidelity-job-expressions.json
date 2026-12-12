@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-job-expressions.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47964705427",
-  "recorded": "2026-12-08",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993738389",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "after-continue-job",
@@ -41,6 +42,12 @@
       ],
       "lines": [
         "continue job false"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -54,6 +61,12 @@
       ],
       "lines": [
         "continue job true"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -63,6 +76,12 @@
         {
           "name": "Run exit 1",
           "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
         }
       ]
     },
@@ -90,6 +109,16 @@
       "lines": [
         "continue step failure success",
         "continue step hard failure failure failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -111,6 +140,12 @@
       ],
       "lines": [
         "continue from a step failure success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -216,6 +251,12 @@
       ],
       "lines": [
         "strategy a fail-fast=false max-parallel=2 total=3 index=0"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -280,6 +321,12 @@
       ],
       "lines": [
         "timeout step failure failure failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The action 'Run sleep 100' has timed out after 1 minutes."
+        }
       ]
     }
   ]

@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-services.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47721595950",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993757703",
+  "recorded": "2026-12-12",
   "conclusion": "success",
+  "annotations": true,
   "jobs": [
     {
       "name": "cache-lookup",
@@ -28,6 +29,12 @@
       "lines": [
         "lookup hit=[true] restored=no",
         "miss hit=[]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache/restore@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -50,6 +57,12 @@
       "lines": [
         "restore job hit=[true] primary= matched=",
         "built tool other=no"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -67,6 +80,12 @@
       ],
       "lines": [
         "restore keys hit=[false] primary=fidelity-RUN-v2 matched=fidelity-RUN-v1 built"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache/restore@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -88,6 +107,12 @@
       ],
       "lines": [
         "save job hit=[] primary= matched=[]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -109,6 +134,12 @@
       ],
       "lines": [
         "done"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache/save@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -175,6 +206,12 @@
         "file merged/a.txt",
         "file pattern/single/a.txt",
         "content one two"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -213,6 +250,12 @@
       "lines": [
         "outputs id-number=1 digest-len=64 digest-hex=1",
         "url ends with the id: 1 url starts: https://github.com/dil-eight/ions"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     }
   ]

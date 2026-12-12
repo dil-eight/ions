@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-matrix-insert.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47765037825",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993740847",
+  "recorded": "2026-12-12",
   "conclusion": "success",
+  "annotations": true,
   "jobs": [
     {
       "name": "array-from-json (val1)",

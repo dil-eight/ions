@@ -200,6 +200,10 @@ func compare(t *testing.T, rec Recording) {
 	// pull request on GitHub (number 2, from the branch fidelity-pull-request
 	// to main) gave them.
 	eventName, ghValues := "workflow_dispatch", map[string]string{"repository": rec.Repo(), "ref": "refs/heads/main", "sha": "0000000000000000000000000000000000000000", "actor": actor}
+	// The run has the id of the run on GitHub, which some messages hold.
+	if i := strings.LastIndex(rec.Run, "/"); i >= 0 {
+		ghValues["run_id"] = rec.Run[i+1:]
+	}
 	var payload *expr.Object
 	if name == "fidelity-pull-request.yml" {
 		eventName = "pull_request"
@@ -379,6 +383,11 @@ func compare(t *testing.T, rec Recording) {
 					// The runner waits a time of chance before it tries to
 					// log in again.
 					a.Message = backOff.ReplaceAllString(a.Message, "back off N seconds")
+					// The command of the runner holds names of chance and the
+					// folders of its machine.
+					a.Message = processArgs.ReplaceAllString(a.Message, "file name 'docker', arguments '...'.")
+					// So does the folder of the workspace.
+					a.Message = workspaceOf.ReplaceAllString(a.Message, "under '<workspace>/$1")
 					if strings.HasPrefix(a.Message, "Repository path '") {
 						// The folder of a job is elsewhere on every machine.
 						a.Message = workFolder.ReplaceAllString(strings.ReplaceAll(a.Message, `\`, "/"), "'$1'")
@@ -467,7 +476,11 @@ func ownRegistry(t *testing.T, sources ...string) (images []string, user, passwo
 	return images, user, password
 }
 
-var backOff = regexp.MustCompile(`back off [0-9.]+ seconds`)
+var (
+	backOff     = regexp.MustCompile(`back off [0-9.]+ seconds`)
+	processArgs = regexp.MustCompile(`file name '[^']*', arguments '.*'\.$`)
+	workspaceOf = regexp.MustCompile(`under '[^']*?/(\.github/)`)
+)
 
 func linuxContainers() bool {
 	out, err := exec.Command("docker", "version", "--format", "{{.Server.Os}}").Output()

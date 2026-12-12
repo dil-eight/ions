@@ -1,0 +1,311 @@
+{
+  "workflow": "fidelity-on-windows-job-expression-types.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993395568",
+  "recorded": "2026-12-12",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "job-timeout-zero",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e job timeout zero\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "job timeout zero"
+      ]
+    },
+    {
+      "name": "max-parallel-fraction (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel fraction 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel fraction 1"
+      ]
+    },
+    {
+      "name": "max-parallel-fraction (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel fraction 1\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel fraction 1"
+      ]
+    },
+    {
+      "name": "max-parallel-large (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel large 5\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel large 5"
+      ]
+    },
+    {
+      "name": "max-parallel-large (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel large 5\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel large 5"
+      ]
+    },
+    {
+      "name": "max-parallel-zero (1)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel zero 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel zero 2"
+      ]
+    },
+    {
+      "name": "max-parallel-zero (2)",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e max-parallel zero 2\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "max-parallel zero 2"
+      ]
+    },
+    {
+      "name": "runs-on-mapping",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e runs-on mapping ran\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "runs-on mapping ran"
+      ]
+    },
+    {
+      "name": "step-continue-null",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue null runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue null [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue null runs",
+        "step continue null [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 131, Col: 28): Unexpected value ''"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "step-continue-number",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue number runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue number [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue number runs",
+        "step continue number [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 120, Col: 28): Unexpected value '1'"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "step-continue-text",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step continue text runs\"",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e step continue text [failure] [failure] failure\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step continue text runs",
+        "step continue text [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 109, Col: 28): Unexpected value 'true'"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "step-timeout-boolean",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout boolean runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout boolean [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout boolean runs",
+        "step timeout boolean [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 160, Col: 26): Unexpected value 'true'"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
+      ]
+    },
+    {
+      "name": "step-timeout-null",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout null runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout null [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout null runs",
+        "step timeout null [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 151, Col: 26): Unexpected value ''"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
+      ]
+    },
+    {
+      "name": "step-timeout-text",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout text runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout text [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout text runs",
+        "step timeout text [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-on-windows-job-expression-types.yml (Line: 142, Col: 26): Unexpected value '1'"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
+      ]
+    },
+    {
+      "name": "step-timeout-zero",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e step timeout zero runs\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e step timeout zero [success] [success] success\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "step timeout zero runs",
+        "step timeout zero [success] [success] success"
+      ]
+    }
+  ]
+}

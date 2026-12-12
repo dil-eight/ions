@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-input-defaults.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47765137439",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993732655",
+  "recorded": "2026-12-12",
   "conclusion": "success",
+  "annotations": true,
   "jobs": [
     {
       "name": "call / show",

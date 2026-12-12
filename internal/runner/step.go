@@ -221,7 +221,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	if (phase == phasePre || phase == phasePost) && act != nil {
 		// The condition of the pre and the post of an action reads the
 		// inputs of the action.
-		if inputs, ierr := s.inputs(act.loaded); ierr == nil {
+		if inputs, ierr := s.inputs(act.loaded, false); ierr == nil {
 			named := copyObject(s.ctx.Named)
 			named.Set("inputs", inputs)
 			condCtx = &expr.Context{Named: named, Status: s.ctx.Status, Workspace: s.ctx.Workspace}
@@ -248,10 +248,15 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 
 	conclusion := outcome
 	if outcome == event.Failure && step.ContinueOnError != nil {
-		// Only the boolean true lets a step fail: GitHub takes 1 and 'true'
-		// for no.
-		if v, err := step.ContinueOnError.Eval(s.ctx); err == nil && v == true {
+		// Only the boolean true lets a step fail: GitHub takes 1, 'true'
+		// and null for no, and says the value is not valid.
+		v, err := step.ContinueOnError.Eval(s.ctx)
+		if err == nil && v == true {
 			conclusion = event.Success
+		} else if _, ok := v.(bool); err == nil && !ok {
+			in.annotate(s.number, "error", "The step failed and an error occurred when attempting to determine whether to continue on error.")
+			in.annotate(s.number, "error", r.mask(fmt.Sprintf("The template is not valid. %s (Line: %d, Col: %d): Unexpected value '%s'",
+				r.workflowFile(), step.ContinueOnError.Line, step.ContinueOnError.Column, expr.ToString(v))))
 		}
 	}
 	if conclusion == event.Failure {
@@ -538,7 +543,12 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 		if err != nil {
 			return fail("The time limit of the step: %v", err)
 		}
-		if minutes := expr.ToNumber(v); !math.IsNaN(minutes) && minutes > 0 {
+		// A value that is not a number is no limit, and GitHub says so.
+		if _, ok := v.(float64); !ok {
+			in.annotate(s.number, "error", "An error occurred when attempting to determine the step timeout.")
+			in.annotate(s.number, "error", r.mask(fmt.Sprintf("The template is not valid. %s (Line: %d, Col: %d): Unexpected value '%s'",
+				r.workflowFile(), step.TimeoutMinutes.Line, step.TimeoutMinutes.Column, expr.ToString(v))))
+		} else if minutes := expr.ToNumber(v); !math.IsNaN(minutes) && minutes > 0 {
 			timeout = r.o.minutes(minutes)
 			limit = int(math.Floor(minutes))
 		}
@@ -587,8 +597,9 @@ func (s *stepRun) supervise(env *expr.Object, extra [][2]string, start func(ctx 
 			s.mu.Lock()
 			said := s.errored
 			s.mu.Unlock()
-			// An action tells why it failed; a script only that it did.
-			if !said || s.step.Run != nil {
+			// An action tells why it failed; a script only that it did. A
+			// container action that fails says nothing more on GitHub.
+			if exitText != "" && (!said || s.step.Run != nil) {
 				s.annotateError(fmt.Sprintf(exitText, code))
 			}
 		}

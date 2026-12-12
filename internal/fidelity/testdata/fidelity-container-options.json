@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-container-options.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47764022339",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993715888",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "options",
@@ -46,6 +47,12 @@
         {
           "name": "Stop containers",
           "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Exit code 125 returned from process: file name '/usr/bin/docker', arguments 'create --name cee89b68d5d145c89fb3fc7074b0fb7e_node20slim_716546 --label 012bb3 --workdir /__w/ions/ions --network github_network_e6d908cf7dd847b1ae32440aa26d7cdb --network host -e \"HOME=/github/home\" -e GITHUB_ACTIONS=true -e CI=true -v \"/var/run/docker.sock\":\"/var/run/docker.sock\" -v \"/home/runner/work\":\"/__w\" -v \"/home/runner/actions-runner/cached/2.338.2/externals\":\"/__e\":ro -v \"/home/runner/work/_temp\":\"/__w/_temp\" -v \"/home/runner/work/_actions\":\"/__w/_actions\" -v \"/opt/hostedtoolcache\":\"/__t\" -v \"/home/runner/work/_temp/_github_home\":\"/github/home\" -v \"/home/runner/work/_temp/_github_workflow\":\"/github/workflow\" --entrypoint \"tail\" node:20-slim \"-f\" \"/dev/null\"'."
         }
       ]
     },

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -228,9 +229,29 @@ func (r *run) dockerCmd(ctx context.Context, env []string, args ...string) (stri
 		if msg == "" {
 			msg = err.Error()
 		}
-		return strings.TrimSpace(out.String()), fmt.Errorf("docker %s: %s", args[0], msg)
+		code := -1
+		if exit, ok := err.(*exec.ExitError); ok {
+			code = exit.ExitCode()
+		}
+		return strings.TrimSpace(out.String()), &dockerError{program: cmd.Path, args: args, code: code, msg: msg}
 	}
 	return strings.TrimSpace(out.String()), nil
+}
+
+// dockerError is a docker command that failed, with what it wrote.
+type dockerError struct {
+	program string
+	args    []string
+	code    int
+	msg     string
+}
+
+func (e *dockerError) Error() string { return fmt.Sprintf("docker %s: %s", e.args[0], e.msg) }
+
+// asGitHub is the error in the words of the runner, whose output goes to the
+// log and not to the error.
+func (e *dockerError) asGitHub() string {
+	return fmt.Sprintf("Exit code %d returned from process: file name '%s', arguments '%s'.", e.code, e.program, strings.Join(e.args, " "))
 }
 
 // envArgs gives the arguments that hand a container its environment. The
@@ -299,38 +320,57 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 			if try == 3 {
 				return fmt.Errorf("Docker login for '%s' failed with exit code %d", server, code)
 			}
-			backOff := 1 + 9*rand.Float64()
-			in.annotate(s.number, "warning", fmt.Sprintf("Docker login for '%s' failed with exit code %d, back off %s seconds before retry.", server, code, strconv.FormatFloat(math.Round(backOff*1000)/1000, 'f', -1, 64)))
-			select {
-			case <-time.After(time.Duration(backOff / 60 * float64(r.o.minutes(1)))):
-			case <-in.soft.Done():
-				return in.soft.Err()
+			if err := j.backOff(s, fmt.Sprintf("Docker login for '%s' failed with exit code %d", server, code)); err != nil {
+				return err
 			}
 		}
 		defer exec.Command("docker", "logout", server).Run()
 	}
-	s.output("Docker pull " + spec.image)
-	code, err := host.Exec{
-		Program:        "docker",
-		Args:           []string{"pull", spec.image},
-		Dir:            j.workspace,
-		Env:            r.o.Env,
-		Output:         s.output,
-		InterruptGrace: r.o.interruptGrace,
-		TerminateGrace: r.o.terminateGrace,
-	}.Run(in.soft)
-	if err != nil {
-		return err
-	}
-	if code != 0 {
-		if _, inspect := r.dockerCmd(in.soft, nil, "image", "inspect", "--format", "{{.Id}}", spec.image); inspect == nil {
-			c.pulled[spec.image] = true
-			return nil
+	// A pull that fails is tried three times too, unless the image is here.
+	for try := 1; ; try++ {
+		s.output("Docker pull " + spec.image)
+		code, err := host.Exec{
+			Program:        "docker",
+			Args:           []string{"pull", spec.image},
+			Dir:            j.workspace,
+			Env:            r.o.Env,
+			Output:         s.output,
+			InterruptGrace: r.o.interruptGrace,
+			TerminateGrace: r.o.terminateGrace,
+		}.Run(in.soft)
+		if err != nil {
+			return err
 		}
-		return fmt.Errorf("Docker pull failed with exit code %d.", code)
+		if code == 0 {
+			break
+		}
+		if _, inspect := r.dockerCmd(in.soft, nil, "image", "inspect", "--format", "{{.Id}}", spec.image); inspect == nil {
+			break
+		}
+		if try == 3 {
+			return fmt.Errorf("Docker pull failed with exit code %d", code)
+		}
+		if err := j.backOff(s, fmt.Sprintf("Docker pull failed with exit code %d", code)); err != nil {
+			return err
+		}
 	}
 	c.pulled[spec.image] = true
 	return nil
+}
+
+// backOff waits before the runner tries again what failed, one to ten
+// seconds by chance, a minute being the minute of the run, and says so in a
+// warning as GitHub does.
+func (j *jobRun) backOff(s *stepRun, failed string) error {
+	in, r := j.in, j.in.r
+	seconds := 1 + 9*rand.Float64()
+	in.annotate(s.number, "warning", fmt.Sprintf("%s, back off %s seconds before retry.", failed, strconv.FormatFloat(math.Round(seconds*1000)/1000, 'f', -1, 64)))
+	select {
+	case <-time.After(time.Duration(seconds / 60 * float64(r.o.minutes(1)))):
+		return nil
+	case <-in.soft.Done():
+		return in.soft.Err()
+	}
 }
 
 // create makes a container, starts it, and gives its id. extra are the
@@ -354,6 +394,12 @@ func (j *jobRun) create(s *stepRun, spec *containerSpec, name string, args []str
 	full = append(full, spec.image)
 	full = append(full, command...)
 	id, err := r.dockerCmd(in.soft, dockerEnv, full...)
+	if failed, ok := err.(*dockerError); ok {
+		for _, line := range strings.Split(failed.msg, "\n") {
+			s.output(r.mask(line))
+		}
+		return "", errors.New(failed.asGitHub())
+	}
 	if err != nil {
 		return "", err
 	}
@@ -363,6 +409,9 @@ func (j *jobRun) create(s *stepRun, spec *containerSpec, name string, args []str
 	}
 	return id, nil
 }
+
+// errUnhealthy is a container whose health check failed.
+var errUnhealthy = errors.New("unhealthy")
 
 // waitHealthy waits until a container that has a health check passes it.
 func (j *jobRun) waitHealthy(spec *containerSpec, name string) error {
@@ -377,10 +426,10 @@ func (j *jobRun) waitHealthy(spec *containerSpec, name string) error {
 		case "", "healthy":
 			return nil
 		case "unhealthy":
-			return fmt.Errorf("Failed to initialize, %s service is unhealthy.", spec.image)
+			return errUnhealthy
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("Failed to initialize, %s service is not healthy after %s.", spec.image, healthTimeout)
+			return errUnhealthy
 		}
 		select {
 		case <-in.soft.Done():
@@ -464,11 +513,21 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 		up = append(up, started{spec, name, id})
 	}
 	svcs := expr.NewObject()
+	// As on GitHub, every service is waited for, each that is not healthy
+	// is told, and then the step fails.
+	unhealthy := false
 	for _, u := range up {
-		if err := j.waitHealthy(u.spec, u.name); err != nil {
+		if err := j.waitHealthy(u.spec, u.name); err == errUnhealthy {
+			in.annotate(s.number, "error", "Failed to initialize container "+u.spec.image)
+			unhealthy = true
+			continue
+		} else if err != nil {
 			return fail("%v", err)
 		}
 		svcs.Set(u.spec.id, expr.NewObject().Set("id", u.id).Set("network", network).Set("ports", j.portsOf(u.spec, u.name)))
+	}
+	if unhealthy {
+		return fail("One or more containers failed to start.")
 	}
 	j.job.Set("services", svcs)
 

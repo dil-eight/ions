@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-containers-failing.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47743799962",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993718685",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "missing-image",
@@ -23,6 +24,24 @@
         {
           "name": "Stop containers",
           "conclusion": "success"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Value cannot be null. (Parameter 'ContainerId')"
+        },
+        {
+          "level": "error",
+          "message": "Docker pull failed with exit code 1"
+        },
+        {
+          "level": "warning",
+          "message": "Docker pull failed with exit code 1, back off 5.127 seconds before retry."
+        },
+        {
+          "level": "warning",
+          "message": "Docker pull failed with exit code 1, back off 2.71 seconds before retry."
         }
       ]
     },
@@ -55,6 +74,12 @@
         "before",
         "failure()",
         "always"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 3."
+        }
       ]
     },
     {
@@ -80,6 +105,16 @@
       ],
       "lines": [
         "always"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "One or more containers failed to start."
+        },
+        {
+          "level": "error",
+          "message": "Failed to initialize container nginx:alpine"
+        }
       ]
     }
   ]

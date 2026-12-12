@@ -117,7 +117,8 @@ func (s *stepRun) uploadArtifact() string {
 		if !overwrite {
 			return s.failure("Failed to CreateArtifact: Received non-retryable error: Failed request: (409) Conflict: an artifact with this name already exists on the workflow run")
 		}
-		s.warning("An artifact with the name '%s' already exists on the workflow run. Overwriting it.", name)
+		// GitHub deletes the one there was and says so, without a warning.
+		s.info("Artifact '%s' (ID: %d) deleted", name, old.id)
 		os.RemoveAll(filepath.Join(store.dir, name))
 		delete(store.items, name)
 	}
@@ -329,7 +330,7 @@ func (s *stepRun) downloadArtifact() string {
 			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using a compatible version of toolkit/upload-artifact.\n        For more information, visit the GitHub Artifacts FAQ: https://github.com/actions/toolkit/blob/main/packages/artifact/docs/faq.md", in["name"])
 		}
 		if a == nil {
-			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using actions/upload-artifact@v4+.", in["name"])
+			return s.failure("Unable to download artifact(s): Artifact not found for name: %s\n        Please ensure that your artifact is not expired and the artifact was uploaded using a compatible version of toolkit/upload-artifact.\n        For more information, visit the GitHub Artifacts FAQ: https://github.com/actions/toolkit/blob/main/packages/artifact/docs/faq.md", in["name"])
 		}
 		chosen, single = []*artifact{a}, true
 		s.info("Downloading single artifact")

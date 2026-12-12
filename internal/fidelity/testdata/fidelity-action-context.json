@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-action-context.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47767284080",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993698104",
+  "recorded": "2026-12-12",
   "conclusion": "success",
+  "annotations": true,
   "jobs": [
     {
       "name": "context",
@@ -39,6 +40,12 @@
         "js GITHUB_ACTION_REPOSITORY=[] GITHUB_ACTION_REF=[]",
         "composite ctx ref=[] repo=[]",
         "composite env GITHUB_ACTION_REPOSITORY=[] GITHUB_ACTION_REF=[]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: ./.github/actions/fidelity-context, actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {
@@ -60,6 +67,12 @@
       ],
       "lines": [
         "noargs first=[given args] who=[somebody] INPUT_ARGS=[\"given args\"]"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
       ]
     },
     {

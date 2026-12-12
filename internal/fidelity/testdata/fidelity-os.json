@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-os.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47745365744",
-  "recorded": "2026-12-07",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993746960",
+  "recorded": "2026-12-12",
   "conclusion": "success",
+  "annotations": true,
   "jobs": [
     {
       "name": "defaults (macos-latest)",
@@ -29,6 +30,12 @@
         "dir=sub",
         "pwsh dir=sub",
         "override dir=ions"
+      ],
+      "annotations": [
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
       ]
     },
     {
@@ -178,6 +185,24 @@
         "path separator test",
         "file=hi",
         "tool=from-tool"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 7."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
       ]
     },
     {
@@ -273,6 +298,20 @@
         "path separator test",
         "file=hi",
         "tool=from-tool"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 7."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -370,6 +409,24 @@
         "path separator test",
         "file=hi",
         "tool=from-tool"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Process completed with exit code 5."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 7."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     }
   ]

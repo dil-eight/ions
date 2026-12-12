@@ -1,8 +1,9 @@
 {
   "workflow": "fidelity-job-expression-types.yml",
-  "run": "https://github.com/dil-eight/ions/actions/runs/47964624365",
-  "recorded": "2026-12-08",
+  "run": "https://github.com/dil-eight/ions/actions/runs/48993735820",
+  "recorded": "2026-12-12",
   "conclusion": "failure",
+  "annotations": true,
   "jobs": [
     {
       "name": "job-timeout-zero",
@@ -124,6 +125,20 @@
       "lines": [
         "step continue null runs",
         "step continue null [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 126, Col: 28): Unexpected value ''"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -142,6 +157,20 @@
       "lines": [
         "step continue number runs",
         "step continue number [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 115, Col: 28): Unexpected value '1'"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -160,6 +189,20 @@
       "lines": [
         "step continue text runs",
         "step continue text [failure] [failure] failure"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 104, Col: 28): Unexpected value 'true'"
+        },
+        {
+          "level": "error",
+          "message": "The step failed and an error occurred when attempting to determine whether to continue on error."
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
       ]
     },
     {
@@ -178,6 +221,16 @@
       "lines": [
         "step timeout boolean runs",
         "step timeout boolean [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 155, Col: 26): Unexpected value 'true'"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
       ]
     },
     {
@@ -196,6 +249,16 @@
       "lines": [
         "step timeout null runs",
         "step timeout null [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 146, Col: 26): Unexpected value ''"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
       ]
     },
     {
@@ -214,6 +277,16 @@
       "lines": [
         "step timeout text runs",
         "step timeout text [success] [success] success"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "The template is not valid. .github/workflows/fidelity-job-expression-types.yml (Line: 137, Col: 26): Unexpected value '1'"
+        },
+        {
+          "level": "error",
+          "message": "An error occurred when attempting to determine the step timeout."
+        }
       ]
     },
     {
