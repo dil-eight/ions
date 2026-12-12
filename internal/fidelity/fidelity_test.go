@@ -74,7 +74,12 @@ func compare(t *testing.T, rec Recording) {
 			t.Skipf("compared with GitHub's runner of this system in %s", copyName)
 		}
 	}
-	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !linuxContainers() {
+	// The containers on macOS and Windows are refused before docker is asked.
+	elsewhere := name == "fidelity-containers-elsewhere.yml"
+	if elsewhere && runtime.GOOS == "linux" {
+		t.Skip("a scenario for GitHub's runners of macOS and Windows")
+	}
+	if (strings.Contains(rec.Workflow, "docker") || strings.Contains(rec.Workflow, "container") || strings.Contains(rec.Workflow, "services")) && !elsewhere && !linuxContainers() {
 		t.Skip("this machine cannot run Linux containers")
 	}
 	w, err := workflow.Load(filepath.Join(filepath.FromSlash(rec.Dir()), ".github", "workflows", rec.Workflow))
