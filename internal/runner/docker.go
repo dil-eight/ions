@@ -87,10 +87,9 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 	if msg := r.dockerProblem(); msg != "" {
 		return fail("Docker is needed for this step: %s", msg)
 	}
-	for _, label := range in.runsOn {
-		if l := strings.ToLower(label); strings.HasPrefix(l, "windows") || strings.HasPrefix(l, "macos") {
-			return fail("Container action is only supported on Linux.")
-		}
+	// On a runner of macOS or Windows GitHub has no container for it.
+	if runnerSystem(in.runsOn) != "" {
+		return fail("Value cannot be null. (Parameter 'container')")
 	}
 
 	var entrypoint string

@@ -27,7 +27,10 @@ type jobRun struct {
 	named *expr.Object
 	// root is the frame of the steps of the workflow; env and steps are its
 	// env and steps contexts, and job is the job context.
-	root       *frame
+	root *frame
+	// noStop is set when the containers were refused, and so there is no
+	// step that stops them.
+	noStop     bool
 	env, steps *expr.Object
 	job        *expr.Object
 	// paths are the folders steps added to PATH, the latest first.
@@ -197,6 +200,11 @@ func (in *instance) prepare(j *jobRun) string {
 	if err := j.evalSpecs(); err != nil {
 		return fail("The template is not valid. %s", r.mask(err.Error()))
 	}
+	// A job with containers on a runner of macOS fails before its first
+	// step, as on GitHub, where there is no docker.
+	if (j.contSpec != nil || len(j.svcSpecs) > 0) && runnerSystem(in.runsOn) == "macos" {
+		return fail("docker: command not found")
+	}
 	if j.contSpec != nil {
 		// The user of the container is not the user of this machine: the
 		// folders that are mounted into it are open to everybody.
@@ -287,6 +295,22 @@ func addEnv(env *expr.Object, node *workflow.Node, ctx *expr.Context) error {
 // the shell of a step that names none: PowerShell for a Windows runner and
 // bash for another, wherever ions runs. Labels that do not tell, such as
 // self-hosted alone, mean this machine.
+// runnerSystem is the system of the runner of GitHub the labels ask for,
+// "macos" or "windows", or "" for Linux and other runners. GitHub's runners
+// of macOS have no Docker, and those of Windows no Linux containers.
+func runnerSystem(labels []string) string {
+	for _, label := range labels {
+		label = strings.ToLower(label)
+		switch {
+		case strings.HasPrefix(label, "macos"):
+			return "macos"
+		case strings.HasPrefix(label, "windows"):
+			return "windows"
+		}
+	}
+	return ""
+}
+
 func shellFamily(labels []string, goos string) string {
 	for _, label := range labels {
 		label = strings.ToLower(label)

@@ -269,6 +269,10 @@ func (j *jobRun) preSteps(f *frame, outer *stepRun, steps []*workflow.Step) {
 		// the step that uses it, since the repository is not there yet.
 		builds := runs.Using == workflow.UsingDocker && !pulls && la.ref.Kind == action.Remote
 		hasPre := runs.IsNode() && runs.Pre != "" || runs.Using == workflow.UsingDocker && runs.PreEntrypoint != "" || j.nestedPre(runs, 0)
+		// GitHub pulls and builds nothing on a runner of macOS or Windows.
+		if runnerSystem(j.in.runsOn) != "" {
+			pulls, builds = false, false
+		}
 		if !pulls && !builds && !hasPre {
 			continue
 		}

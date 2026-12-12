@@ -1,0 +1,152 @@
+{
+  "workflow": "fidelity-containers-elsewhere.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/49001125736",
+  "recorded": "2026-12-12",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "container (macos-latest)",
+      "conclusion": "failure",
+      "annotations": [
+        {
+          "level": "error",
+          "message": "docker: command not found"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "container (windows-latest)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "failure"
+        }
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Value cannot be null. (Parameter 'ContainerId')"
+        },
+        {
+          "level": "error",
+          "message": "Container operations are only supported on Linux runners"
+        }
+      ]
+    },
+    {
+      "name": "docker-action (macos-latest)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "always"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Value cannot be null. (Parameter 'container')"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "docker-action (windows-latest)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run echo \"=\u003e before\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run alpine:3",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "before",
+        "always"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Value cannot be null. (Parameter 'container')"
+        }
+      ]
+    },
+    {
+      "name": "service (macos-latest)",
+      "conclusion": "failure",
+      "annotations": [
+        {
+          "level": "error",
+          "message": "docker: command not found"
+        },
+        {
+          "level": "notice",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    {
+      "name": "service (windows-latest)",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Initialize containers",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Run echo \"=\u003e never\"",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e always\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "always"
+      ],
+      "annotations": [
+        {
+          "level": "error",
+          "message": "Container operations are only supported on Linux runners"
+        }
+      ]
+    }
+  ]
+}

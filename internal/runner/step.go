@@ -111,7 +111,7 @@ func (j *jobRun) runSteps() {
 		j.runStep(j.root, step, nil, phaseMain, nil)
 	}
 	j.post()
-	if containers {
+	if containers && !j.noStop {
 		j.runStep(j.root, containerStep(), nil, phaseStop, nil)
 	}
 }

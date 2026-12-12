@@ -478,6 +478,12 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
 	}
+	// GitHub's runners of Windows refuse the containers, and then have no
+	// step that stops them.
+	if runnerSystem(in.runsOn) == "windows" {
+		j.noStop = true
+		return fail("Container operations are only supported on Linux runners")
+	}
 	if msg := r.dockerProblem(); msg != "" {
 		return fail("Docker is needed for the containers of this job: %s", msg)
 	}

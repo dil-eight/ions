@@ -83,7 +83,7 @@ func compare(t *testing.T, rec Recording) {
 	}
 	// The scenario of the operating systems runs on all three on GitHub, and
 	// here only the job of the system this test runs on is compared.
-	byOS := name == "fidelity-os.yml" || name == "fidelity-hashfiles-case.yml"
+	byOS := name == "fidelity-os.yml" || name == "fidelity-hashfiles-case.yml" || name == "fidelity-containers-elsewhere.yml"
 	// Real actions are downloaded from GitHub, which allows few requests
 	// without a token.
 	token := os.Getenv("GITHUB_TOKEN")
