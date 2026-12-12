@@ -98,7 +98,9 @@ func (j *jobRun) setUp() string {
 	in := j.in
 	r := in.r
 
-	if j.wantsContainers() {
+	// On a runner of macOS or Windows the containers fail as on GitHub,
+	// without docker.
+	if j.wantsContainers() && runnerSystem(in.runsOn) == "" {
 		if msg := r.dockerProblem(); msg != "" {
 			in.annotate(0, "error", "The job needs containers: "+msg)
 			return event.NotSupported
@@ -134,7 +136,7 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 		case err != nil:
 			return failure("Step %d: %v", step.Index+1, err)
 		case ref.Kind == action.Docker:
-			if msg := r.dockerProblem(); msg != "" {
+			if msg := r.dockerProblem(); msg != "" && runnerSystem(in.runsOn) == "" {
 				return event.NotSupported, "The step runs the image " + ref.Image + ": " + msg
 			}
 			continue
@@ -156,7 +158,7 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 		if note != "" {
 			in.annotate(0, "notice", note)
 		}
-		if la.action.Runs.Using == workflow.UsingDocker {
+		if la.action.Runs.Using == workflow.UsingDocker && runnerSystem(in.runsOn) == "" {
 			if msg := r.dockerProblem(); msg != "" {
 				return event.NotSupported, "The action " + ref.Raw + " runs in Docker: " + msg
 			}

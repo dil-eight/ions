@@ -84,12 +84,12 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 		s.annotateError(r.mask(fmt.Sprintf(format, args...)))
 		return event.Failure, nil
 	}
-	if msg := r.dockerProblem(); msg != "" {
-		return fail("Docker is needed for this step: %s", msg)
-	}
 	// On a runner of macOS or Windows GitHub has no container for it.
 	if runnerSystem(in.runsOn) != "" {
 		return fail("Value cannot be null. (Parameter 'container')")
+	}
+	if msg := r.dockerProblem(); msg != "" {
+		return fail("Docker is needed for this step: %s", msg)
 	}
 
 	var entrypoint string
