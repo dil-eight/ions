@@ -1,0 +1,69 @@
+# More real actions from other repositories, that compare ions with GitHub:
+# popular ones that change nothing outside the job. The test needs a token to
+# download them, and skips them without one. See fidelity-real-actions.yml
+# and docs/differences.md.
+name: Fidelity more actions
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  github-script:
+    runs-on: ubuntu-latest
+    steps:
+      - id: script
+        uses: actions/github-script@v7
+        with:
+          result-encoding: string
+          script: |
+            core.setOutput('repo', context.repo.repo)
+            core.exportVariable('FROM_SCRIPT', 'exported')
+            core.info('=> event ' + context.eventName)
+            return String(1 + 2)
+      - run: |
+          echo "=> result=${{ steps.script.outputs.result }}"
+          echo "=> repo=${{ steps.script.outputs.repo }}"
+          echo "=> env=$FROM_SCRIPT"
+
+  setup-java:
+    runs-on: ubuntu-latest
+    steps:
+      - id: java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          echo "=> java=$(java -version 2>&1 | head -1 | cut -d'"' -f2 | cut -d. -f1)"
+          echo "=> output=$(echo '${{ steps.java.outputs.version }}' | cut -d. -f1)"
+          echo "=> home=$([ -n "$JAVA_HOME" ] && echo set)"
+
+  pnpm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - run: echo "=> pnpm=$(pnpm --version | cut -d. -f1)"
+
+  setup-uv:
+    runs-on: ubuntu-latest
+    steps:
+      - id: uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.5.11'
+          enable-cache: false
+      - run: |
+          echo "=> uv=$(uv --version | cut -d' ' -f2)"
+          echo "=> output=${{ steps.uv.outputs.uv-version }}"
+
+  setup-bun:
+    runs-on: ubuntu-latest
+    steps:
+      - id: bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.1.38'
+      - run: |
+          echo "=> bun=$(bun --version)"
+          echo "=> output=${{ steps.bun.outputs.bun-version }}"
