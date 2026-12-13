@@ -243,6 +243,24 @@ func compare(t *testing.T, rec Recording) {
 		secrets = map[string]string{"GITHUB_TOKEN": token}
 		ghValues["run_id"] = "2"
 	}
+	// The credentials of Docker Hub are an account of yours: the job that
+	// logs in with them runs where DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are
+	// set, and is left out elsewhere.
+	if name == "fidelity-dockerhub-credentials.yml" {
+		if user, password := os.Getenv("DOCKERHUB_USERNAME"), os.Getenv("DOCKERHUB_TOKEN"); user != "" && password != "" {
+			vars = map[string]string{"DOCKERHUB_USERNAME": user}
+			secrets = map[string]string{"DOCKERHUB_TOKEN": password}
+		} else {
+			var rest []Job
+			for _, job := range rec.Jobs {
+				if job.Name != "good" {
+					rest = append(rest, job)
+					only = append(only, job.Name)
+				}
+			}
+			rec.Jobs = rest
+		}
+	}
 	// GitHub gives every run a token, which actions/github-script asks for
 	// even when its script does not call the API.
 	if name == "fidelity-more-actions.yml" {

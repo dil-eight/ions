@@ -22,6 +22,10 @@ jobs:
       CGO_ENABLED: "0"
       # The scenarios with real actions download them from GitHub.
       GITHUB_TOKEN: ${{ github.token }}
+      # The scenario of Docker Hub logs in with an account there, when the
+      # repository has one.
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
