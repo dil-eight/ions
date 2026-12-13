@@ -1,0 +1,149 @@
+{
+  "workflow": "fidelity-more-actions.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/49150550685",
+  "recorded": "2026-12-13",
+  "conclusion": "success",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "github-script",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/github-script@v7",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e result=3\"",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "event workflow_dispatch",
+        "result=3",
+        "repo=ions",
+        "env=exported"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/github-script@v7. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
+      ]
+    },
+    {
+      "name": "pnpm",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run pnpm/action-setup@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e pnpm=$(pnpm --version | cut -d. -f1)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run pnpm/action-setup@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "pnpm=9"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
+      ]
+    },
+    {
+      "name": "setup-bun",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run oven-sh/setup-bun@v2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e bun=$(bun --version)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run oven-sh/setup-bun@v2",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "bun=1.1.38",
+        "output=1.1.38"
+      ]
+    },
+    {
+      "name": "setup-java",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/setup-java@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e java=$(java -version 2\u003e\u00261 | head -1 | cut -d'\"' -f2 | cut -d. -f1)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "java=21",
+        "output=21",
+        "home=set"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/setup-java@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "warning",
+          "message": "setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5."
+        }
+      ]
+    },
+    {
+      "name": "setup-uv",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e uv=$(uv --version | cut -d' ' -f2)\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run astral-sh/setup-uv@v6",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "uv=0.5.11",
+        "output=0.5.11"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: astral-sh/setup-uv@v6. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "warning",
+          "message": "Empty workdir detected. This may cause unexpected behavior. You can enable ignore-empty-workdir to mute this warning."
+        }
+      ]
+    }
+  ]
+}

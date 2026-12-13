@@ -95,7 +95,7 @@ func compare(t *testing.T, rec Recording) {
 	if token == "" {
 		token = os.Getenv("GH_TOKEN")
 	}
-	if name == "fidelity-real-actions.yml" && token == "" {
+	if (name == "fidelity-real-actions.yml" || name == "fidelity-more-actions.yml") && token == "" {
 		t.Skip("GITHUB_TOKEN or GH_TOKEN is needed to download the actions")
 	}
 	// The credentials of a container: the token of a run on GitHub is given
@@ -242,6 +242,11 @@ func compare(t *testing.T, rec Recording) {
 		}
 		secrets = map[string]string{"GITHUB_TOKEN": token}
 		ghValues["run_id"] = "2"
+	}
+	// GitHub gives every run a token, which actions/github-script asks for
+	// even when its script does not call the API.
+	if name == "fidelity-more-actions.yml" {
+		secrets = map[string]string{"GITHUB_TOKEN": "a-token-of-the-test"}
 	}
 	// GitHub gives every run a token; a scenario of another repository says
 	// whether it has one.
