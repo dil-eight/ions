@@ -35,6 +35,7 @@ jobs:
           echo "/opt/extra" >> "$GITHUB_PATH"
           echo "written" > written.txt
           mkdir sub
+          touch /__w/_actions/planted 2>/dev/null && echo "actions=writable" || echo "actions=read-only"
       - run: |
           echo "output=${{ steps.one.outputs.made }} env=$FROM_FILE path=$(echo "$PATH" | cut -d: -f1)"
           echo "file=$(cat written.txt) pwd=$(pwd)"
@@ -56,6 +57,7 @@ jobs:
 		"workspace=/__w/demo/demo temp=/__w/_temp",
 		"env=box wf job runner=Linux",
 		"host-only=unset",
+		"actions=read-only",
 		"output=yes env=file path=/opt/extra",
 		"file=written pwd=/__w/demo/demo",
 		"ctx=true true Linux",

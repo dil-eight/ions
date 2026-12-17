@@ -584,7 +584,9 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 		{host: j.temp, box: boxTemp},
 		{host: j.files, box: boxFiles},
 		{host: toolCache, box: boxToolCache},
-		{host: actions, box: boxActions},
+		// The actions are kept between runs: a job may read them, but not
+		// change what a later run executes.
+		{host: actions, box: boxActions, readOnly: true},
 		{host: nodes, box: boxNode, readOnly: true},
 		{host: home, box: boxHome},
 	}
