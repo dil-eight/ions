@@ -352,6 +352,9 @@ func (r *run) plan(js *jobState) {
 			if len(foreign) > 0 {
 				in.conclusion, in.reason = event.NotSupported, event.ReasonRunner
 				in.detail = fmt.Sprintf("runs-on asks for %s, and this machine is %s", strings.Join(foreign, ", "), r.machine())
+				if r.o.NoHost {
+					in.detail = fmt.Sprintf("runs-on asks for %s, and jobs run here only in containers", strings.Join(foreign, ", "))
+				}
 			}
 		}
 

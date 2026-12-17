@@ -67,6 +67,9 @@ Flags:
   --github KEY=VALUE     a value of the github context, such as repository, ref, sha,
                          actor, head_ref, base_ref; may be repeated
   --host-labels A,B      runner labels this machine answers to besides its own
+  --no-host              run no job on this machine itself: it answers to no label of
+                         its own, only to those of --host-labels, and the other jobs
+                         run only in a container, their own or one of --platform
   --platform LABEL=IMAGE run the jobs whose runs-on has this label in a Linux
                          container of this image, as if the job had it as its
                          container; may be repeated
@@ -192,6 +195,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		cpus             = fs.String("container-cpus", "", "")
 		memory           = fs.String("container-memory", "", "")
 		noDockerSocket   = fs.Bool("no-docker-socket", false, "")
+		noHost           = fs.Bool("no-host", false, "")
 		strict           = fs.Bool("strict-containers", false, "")
 
 		jobs, inputs, secrets, vars, github, changed, platforms, labels list
@@ -267,6 +271,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 			return fail("--container-label must be KEY=VALUE or KEY, and it is '%s'", label)
 		}
 	}
+	o.NoHost = *noHost
 	o.Containers = runner.ContainerSettings{Labels: labels, CPUs: *cpus, Memory: *memory, NoDockerSocket: *noDockerSocket, Strict: *strict}
 	switch *events {
 	case "text":

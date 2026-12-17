@@ -551,6 +551,42 @@ jobs:
 	check(t, "jobs", r.jobs(), "mac=success")
 }
 
+// With NoHost this machine answers only to the labels it is given: a job
+// for one of its own labels is not run on it.
+func TestNoHost(t *testing.T) {
+	h := prepare(t, `
+on: push
+jobs:
+  own:
+    runs-on: self-hosted
+    steps:
+      - run: echo never
+  given:
+    runs-on: [self-hosted, gpu]
+    steps:
+      - run: echo runs
+`)
+	h.o.NoHost = true
+	h.o.HostLabels = []string{"self-hosted", "GPU"}
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "own=success given=success")
+
+	h = prepare(t, `
+on: push
+jobs:
+  own:
+    runs-on: self-hosted
+    steps:
+      - run: echo never
+`)
+	h.o.NoHost = true
+	r = h.run(context.Background())
+	check(t, "jobs", r.jobs(), "own=not_supported")
+	for _, e := range r.find(event.JobFinished, "own") {
+		check(t, "detail", e.Detail, "runs-on asks for self-hosted, and jobs run here only in containers")
+	}
+}
+
 func TestSecretsAreMasked(t *testing.T) {
 	h := prepare(t, `
 on: push

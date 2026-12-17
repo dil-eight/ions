@@ -73,6 +73,10 @@ type Options struct {
 	Parallel int
 	// HostLabels are runner labels this machine answers to besides its own.
 	HostLabels []string
+	// NoHost keeps the jobs off this machine itself: it answers to no label
+	// of its own, only to HostLabels, and the other jobs run only in a
+	// container, their own or one of Platforms.
+	NoHost bool
 	// Platforms run a job whose runs-on has one of these labels, by the
 	// label in lower case, in a Linux container of the image given for it,
 	// as if it had that container: key. A job with a container of its own
@@ -330,6 +334,14 @@ func newRun(o Options) (*run, error) {
 
 	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}, loadedActions: map[string]*loaded{}}
 	r.labels = hostLabels(o.goos, o.goarch, o.HostLabels)
+	if o.NoHost {
+		r.labels = map[string]bool{}
+		for _, label := range o.HostLabels {
+			if label = strings.ToLower(strings.TrimSpace(label)); label != "" {
+				r.labels[label] = true
+			}
+		}
+	}
 	r.artifacts = o.artifacts
 
 	var secretValues []string
