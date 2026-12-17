@@ -244,3 +244,62 @@ func TestContainerSettingsArgs(t *testing.T) {
 		t.Error("the socket is mounted although NoDockerSocket is set")
 	}
 }
+
+func TestStrictContainers(t *testing.T) {
+	strict := ContainerSettings{Strict: true}
+	for options, want := range map[string]string{
+		"":                                       "",
+		"--cpus 1 --health-cmd 'true'":           "",
+		"--privileged":                           "--privileged",
+		"--privileged=false":                     "",
+		"--cap-add SYS_ADMIN":                    "--cap-add",
+		"--cap-add=NET_ADMIN":                    "--cap-add",
+		"--device /dev/kvm":                      "--device",
+		"--security-opt seccomp=unconfined":      "--security-opt",
+		"--pid host":                             "--pid host",
+		"--network=host":                         "--network host",
+		"--net bridge":                           "",
+		"--ipc container:other":                  "--ipc container:other",
+		"-v /etc:/host-etc":                      "the volume /etc:/host-etc, a folder of this machine",
+		"-v/etc:/x":                              "the volume /etc:/x, a folder of this machine",
+		"--volume named:/data":                   "",
+		"--mount type=bind,source=/,target=/h":   "--mount type=bind,source=/,target=/h",
+		"--mount type=volume,source=v,target=/v": "",
+	} {
+		if got := strict.refused(&containerSpec{options: options}); got != want {
+			t.Errorf("%q: refused %q, want %q", options, got, want)
+		}
+	}
+	if got := strict.refused(&containerSpec{volumes: []string{"/var/run/docker.sock:/var/run/docker.sock"}}); got == "" {
+		t.Error("a folder of this machine in volumes is not refused")
+	}
+	if got := strict.refused(&containerSpec{volumes: []string{"cache:/cache"}}); got != "" {
+		t.Errorf("a volume of Docker is refused: %s", got)
+	}
+	if got := (ContainerSettings{}).refused(&containerSpec{options: "--privileged"}); got != "" {
+		t.Errorf("refused without Strict: %s", got)
+	}
+}
+
+func TestStrictContainersFailTheJob(t *testing.T) {
+	needDocker(t)
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3
+      options: --privileged
+    steps:
+      - run: echo never
+`)
+	h.o.Containers.Strict = true
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	if got := r.jobs(); got != "a=failure" {
+		t.Fatalf("%s\n%s", got, r.lines("a"))
+	}
+	if got := r.annotations("a"); !strings.Contains(got, "The container of the job asks for --privileged, which is refused here") {
+		t.Errorf("annotations: %s", got)
+	}
+}

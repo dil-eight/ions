@@ -78,6 +78,9 @@ Flags:
                          at most this much memory for each container, as
                          docker's --memory takes it
   --no-docker-socket     do not mount the socket of Docker into containers
+  --strict-containers    refuse a container: or service that asks for --privileged,
+                         added capabilities, devices, security options, the
+                         namespaces of this machine or its folders as volumes
   --parallel N           how many jobs may run at the same time (default 1)
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
@@ -189,6 +192,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		cpus             = fs.String("container-cpus", "", "")
 		memory           = fs.String("container-memory", "", "")
 		noDockerSocket   = fs.Bool("no-docker-socket", false, "")
+		strict           = fs.Bool("strict-containers", false, "")
 
 		jobs, inputs, secrets, vars, github, changed, platforms, labels list
 	)
@@ -263,7 +267,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 			return fail("--container-label must be KEY=VALUE or KEY, and it is '%s'", label)
 		}
 	}
-	o.Containers = runner.ContainerSettings{Labels: labels, CPUs: *cpus, Memory: *memory, NoDockerSocket: *noDockerSocket}
+	o.Containers = runner.ContainerSettings{Labels: labels, CPUs: *cpus, Memory: *memory, NoDockerSocket: *noDockerSocket, Strict: *strict}
 	switch *events {
 	case "text":
 		o.Emit = event.Text(stdout)

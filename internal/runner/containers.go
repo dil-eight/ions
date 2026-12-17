@@ -488,6 +488,18 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 	if msg := r.dockerProblem(); msg != "" {
 		return fail("Docker is needed for the containers of this job: %s", msg)
 	}
+	for _, spec := range append(append([]*containerSpec{}, j.svcSpecs...), j.contSpec) {
+		if spec == nil {
+			continue
+		}
+		if what := r.o.Containers.refused(spec); what != "" {
+			which := "The container of the job"
+			if spec.id != "" {
+				which = "The service " + spec.id
+			}
+			return fail("%s asks for %s, which is refused here: it would weaken the isolation of the container from this machine.", which, what)
+		}
+	}
 
 	j.cont = &containers{pulled: map[string]bool{}}
 	jobSpec, services := j.contSpec, j.svcSpecs

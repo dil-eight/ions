@@ -131,6 +131,74 @@ type ContainerSettings struct {
 	// NoDockerSocket keeps the socket of Docker out of the containers. By
 	// default it is mounted, as a step on GitHub's runner can use Docker.
 	NoDockerSocket bool
+	// Strict refuses what the container: or services: of a job ask for
+	// that would weaken the isolation of a container from this machine:
+	// --privileged, added capabilities, devices, security options, the
+	// namespaces of this machine, and folders of this machine as volumes.
+	Strict bool
+}
+
+// refused says what a container asks for that Strict refuses, or "".
+func (c ContainerSettings) refused(spec *containerSpec) string {
+	if !c.Strict {
+		return ""
+	}
+	for _, v := range spec.volumes {
+		if hostVolume(v) {
+			return "the volume " + v + ", a folder of this machine"
+		}
+	}
+	args := splitArgs(spec.options)
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		name, value, hasValue := strings.Cut(arg, "=")
+		next := func() string {
+			if hasValue {
+				return value
+			}
+			if i+1 < len(args) {
+				i++
+				return args[i]
+			}
+			return ""
+		}
+		switch name {
+		case "--privileged":
+			if !hasValue || value != "false" {
+				return "--privileged"
+			}
+		case "--cap-add", "--device", "--device-cgroup-rule", "--security-opt", "--volumes-from":
+			return name
+		case "--pid", "--network", "--net", "--ipc", "--uts", "--userns", "--cgroupns":
+			if v := next(); v == "host" || strings.HasPrefix(v, "container:") {
+				return name + " " + v
+			}
+		case "-v", "--volume":
+			if v := next(); hostVolume(v) {
+				return "the volume " + v + ", a folder of this machine"
+			}
+		case "--mount":
+			if v := next(); strings.Contains(v, "type=bind") || !strings.Contains(v, "type=") {
+				return "--mount " + v
+			}
+		default:
+			if v, ok := strings.CutPrefix(arg, "-v"); ok && v != "" && hostVolume(v) {
+				return "the volume " + v + ", a folder of this machine"
+			}
+		}
+	}
+	return ""
+}
+
+// hostVolume says whether a volume of docker's -v names a folder of this
+// machine rather than a volume of Docker.
+func hostVolume(v string) bool {
+	source, _, ok := strings.Cut(v, ":")
+	if !ok {
+		return false
+	}
+	return strings.HasPrefix(source, "/") || strings.HasPrefix(source, "~") || strings.HasPrefix(source, ".") ||
+		strings.Contains(source, `\`) || (len(source) == 1 && ((source[0] >= 'a' && source[0] <= 'z') || (source[0] >= 'A' && source[0] <= 'Z')))
 }
 
 // args are the options of docker create and docker run for these settings.
