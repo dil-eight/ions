@@ -73,6 +73,14 @@ type Options struct {
 	Parallel int
 	// HostLabels are runner labels this machine answers to besides its own.
 	HostLabels []string
+	// Platforms run a job whose runs-on has one of these labels, by the
+	// label in lower case, in a Linux container of the image given for it,
+	// as if it had that container: key. A job with a container of its own
+	// runs in that one.
+	Platforms map[string]string
+	// Containers are settings for every container ions starts: those of
+	// jobs, services and Docker actions.
+	Containers ContainerSettings
 	// TempDir is where the files of the run are kept. Empty means a new
 	// folder, removed at the end.
 	TempDir string
@@ -110,6 +118,54 @@ type Options struct {
 	goos, goarch                   string
 	now                            func() time.Time
 	interruptGrace, terminateGrace time.Duration
+}
+
+// ContainerSettings apply to every container ions starts.
+type ContainerSettings struct {
+	// Labels are put on the containers and their networks, as KEY=VALUE or
+	// KEY, so that what a run leaves can be found.
+	Labels []string
+	// CPUs and Memory limit each container, in the notation of docker's
+	// --cpus and --memory; "" is no limit.
+	CPUs, Memory string
+	// NoDockerSocket keeps the socket of Docker out of the containers. By
+	// default it is mounted, as a step on GitHub's runner can use Docker.
+	NoDockerSocket bool
+}
+
+// args are the options of docker create and docker run for these settings.
+func (c ContainerSettings) args() []string {
+	var out []string
+	for _, label := range c.Labels {
+		out = append(out, "--label", label)
+	}
+	if c.CPUs != "" {
+		out = append(out, "--cpus", c.CPUs)
+	}
+	if c.Memory != "" {
+		out = append(out, "--memory", c.Memory)
+	}
+	return out
+}
+
+// labelArgs are the labels alone, for a network.
+func (c ContainerSettings) labelArgs() []string {
+	var out []string
+	for _, label := range c.Labels {
+		out = append(out, "--label", label)
+	}
+	return out
+}
+
+// dockerSocket is the socket of Docker to mount into a container, or "".
+func (c ContainerSettings) dockerSocket() string {
+	if c.NoDockerSocket {
+		return ""
+	}
+	if _, err := os.Stat("/var/run/docker.sock"); err != nil {
+		return ""
+	}
+	return "/var/run/docker.sock"
 }
 
 // Environment is what an environment of the repository holds for the jobs

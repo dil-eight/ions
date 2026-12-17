@@ -97,8 +97,11 @@ type Event struct {
 	Name string `json:"name,omitempty"`
 
 	// job.planned
-	Matrix      any           `json:"matrix,omitempty"`
-	RunsOn      []string      `json:"runs_on,omitempty"`
+	Matrix any      `json:"matrix,omitempty"`
+	RunsOn []string `json:"runs_on,omitempty"`
+	// Image is the image a job without a container of its own runs in,
+	// from --platform.
+	Image       string        `json:"image,omitempty"`
 	Needs       []string      `json:"needs,omitempty"`
 	Skipped     bool          `json:"skipped,omitempty"`
 	Reason      string        `json:"reason,omitempty"`

@@ -200,6 +200,10 @@ func (in *instance) prepare(j *jobRun) string {
 	if err := j.evalSpecs(); err != nil {
 		return fail("The template is not valid. %s", r.mask(err.Error()))
 	}
+	if j.contSpec == nil && in.platform != "" {
+		// The image given for a label of runs-on stands in for the runner.
+		j.contSpec = &containerSpec{image: in.platform}
+	}
 	// A job with containers on a runner of macOS fails before its first
 	// step, as on GitHub, where there is no docker.
 	if (j.contSpec != nil || len(j.svcSpecs) > 0) && runnerSystem(in.runsOn) == "macos" {

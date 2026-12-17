@@ -32,7 +32,7 @@ Run Demo on push
 Run finished: incomplete in 3ms
 ```
 
-A job runs when its `runs-on` fits this machine: its operating system and architecture, `self-hosted`, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels ubuntu-latest` makes a Mac answer to `ubuntu-latest` too. A job with a `container:` runs its steps in a Linux container, so it fits a Mac, a Linux or a Windows machine that has Docker, whatever else it needs. `ions help` lists the other flags: inputs, secrets, variables, the event and its payload, `github` values, and `--job` to run one job with the jobs it needs.
+A job runs when its `runs-on` fits this machine: its operating system and architecture, `self-hosted`, and the `ubuntu-*`, `macos-*` or `windows-*` labels of the same family. `--host-labels ubuntu-latest` makes a Mac answer to `ubuntu-latest` too. `--platform ubuntu-latest=IMAGE` runs such jobs in a Linux container of that image instead, wherever Docker is. A job with a `container:` runs its steps in a Linux container, so it fits a Mac, a Linux or a Windows machine that has Docker, whatever else it needs. `ions help` lists the other flags: inputs, secrets, variables, the event and its payload, `github` values, and `--job` to run one job with the jobs it needs.
 
 ## For programs and agents
 

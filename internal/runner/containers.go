@@ -382,6 +382,7 @@ func (j *jobRun) create(s *stepRun, spec *containerSpec, name string, args []str
 		return "", err
 	}
 	full := []string{"create", "--name", name, "--label", "ions", "--network", j.cont.network}
+	full = append(full, r.o.Containers.args()...)
 	full = append(full, args...)
 	full = append(full, envArgs...)
 	for _, p := range spec.ports {
@@ -493,7 +494,7 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 
 	network := "ions_network_" + randomHex(8)
 	s.output("Create local container network")
-	if _, err := r.dockerCmd(in.soft, nil, "network", "create", "--label", "ions", network); err != nil {
+	if _, err := r.dockerCmd(in.soft, nil, append(append([]string{"network", "create", "--label", "ions"}, r.o.Containers.labelArgs()...), network)...); err != nil {
 		return fail("%v", err)
 	}
 	j.cont.network = network
@@ -586,8 +587,8 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 	if event := j.eventFile(); event != "" {
 		args = append(args, "--volume", event+":"+boxEvent+":ro")
 	}
-	if _, err := os.Stat("/var/run/docker.sock"); err == nil {
-		args = append(args, "--volume", "/var/run/docker.sock:/var/run/docker.sock")
+	if socket := r.o.Containers.dockerSocket(); socket != "" {
+		args = append(args, "--volume", socket+":/var/run/docker.sock")
 	}
 	s.output("Starting job container")
 	name := "ions_" + randomHex(8)

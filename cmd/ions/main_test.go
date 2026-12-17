@@ -135,6 +135,18 @@ func TestPlanCommand(t *testing.T) {
 	}
 }
 
+func TestPlanWithPlatform(t *testing.T) {
+	dir := write(t, map[string]string{"ci.yml": demo})
+	code, out, errOut := ions(t, "plan", filepath.Join(dir, "ci.yml"), "--dir", dir, "--platform", "GPU=ubuntu:24.04")
+	if code != exitSuccess {
+		t.Fatalf("exit code %d: %s", code, errOut)
+	}
+	want := "Run Demo on push\n[hello] would run on self-hosted\n[action] would run on self-hosted, gpu in ubuntu:24.04\n"
+	if out != want {
+		t.Errorf("plan:\n%s\nwant:\n%s", out, want)
+	}
+}
+
 func TestUsageErrors(t *testing.T) {
 	dir := write(t, map[string]string{
 		"ci.yml":    demo,
@@ -153,6 +165,9 @@ func TestUsageErrors(t *testing.T) {
 		{[]string{"run", ci, "--nope"}, "flag provided but not defined"},
 		{[]string{"run", ci, "--events", "xml"}, "--events must be text or json"},
 		{[]string{"run", ci, "--input", "novalue"}, "--input must be NAME=VALUE"},
+		{[]string{"run", ci, "--platform", "ubuntu-latest"}, "--platform must be LABEL=IMAGE"},
+		{[]string{"run", ci, "--platform", "=img"}, "--platform must be LABEL=IMAGE"},
+		{[]string{"run", ci, "--container-label", "=v"}, "--container-label must be KEY=VALUE or KEY"},
 		{[]string{"run", ci, "--secret", "IONS_TEST_NOT_SET"}, "no environment variable"},
 		{[]string{"run", ci, "--event-file", filepath.Join(dir, "list.json")}, "a JSON object was expected"},
 		{[]string{"run", ci, "--secrets-file", filepath.Join(dir, "missing.json")}, "missing.json"},

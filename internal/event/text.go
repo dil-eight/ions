@@ -43,6 +43,9 @@ func PlanText(w io.Writer) Sink {
 		if len(e.RunsOn) > 0 {
 			line += " on " + strings.Join(e.RunsOn, ", ")
 		}
+		if e.Image != "" {
+			line += " in " + e.Image
+		}
 		if len(e.Needs) > 0 {
 			line += " after " + strings.Join(e.Needs, ", ")
 		}

@@ -62,6 +62,7 @@ A job that calls a reusable workflow (`uses:` on the job) has events of its own,
 | `job`, `key`, `name` | See above. |
 | `matrix` | The matrix context of this job, for a job with a matrix. |
 | `runs_on` | The labels of `runs-on`. |
+| `image` | For a job without a container of its own whose `runs-on` has a label given with `--platform`: the image it runs in. |
 | `needs` | The ids of the jobs it waits for. |
 | `skipped` | `true` when the job will not run. Then `reason` says why. |
 | `reason` | `condition`: its `if` is false. `needs`: a job it needs did not succeed or was not run. `not_supported`: it asks for something ions does not do. `runner`: `runs-on` asks for another machine. `invalid`: the job could not be worked out, for example its matrix is wrong. `concurrency`: the job is in the concurrency group of its own workflow. `deferred`: in a plan only, the job depends on results a plan does not have. |

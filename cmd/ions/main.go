@@ -67,6 +67,17 @@ Flags:
   --github KEY=VALUE     a value of the github context, such as repository, ref, sha,
                          actor, head_ref, base_ref; may be repeated
   --host-labels A,B      runner labels this machine answers to besides its own
+  --platform LABEL=IMAGE run the jobs whose runs-on has this label in a Linux
+                         container of this image, as if the job had it as its
+                         container; may be repeated
+  --container-label KEY=VALUE
+                         put this label on every container and network ions
+                         starts; may be repeated
+  --container-cpus N     at most this many CPUs for each container
+  --container-memory SIZE
+                         at most this much memory for each container, as
+                         docker's --memory takes it
+  --no-docker-socket     do not mount the socket of Docker into containers
   --parallel N           how many jobs may run at the same time (default 1)
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
@@ -79,10 +90,13 @@ Flags:
   --cache DIR            where downloaded actions and Node are kept between runs
                          (default: the user cache folder, in ions)
   --offline              use only what the cache has: download no action and no Node
+  --api-url URL          the API of GitHub that actions are downloaded from, for
+                         GitHub Enterprise Server: https://HOST/api/v3
   --node PATH            run JavaScript actions with this Node, whatever version they ask for
 
 Actions from GitHub are downloaded with the token in GITHUB_TOKEN or GH_TOKEN, if
-there is one; it is sent to api.github.com and nowhere else.
+there is one; it is sent to api.github.com, or the address of --api-url, and
+nowhere else.
 
 Exit codes:
   0  success       1  failure       2  wrong usage or an invalid workflow file
@@ -171,9 +185,15 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		always           = fs.Bool("always", false, "")
 		artifacts        = fs.String("artifacts", "", "")
 		node             = fs.String("node", "", "")
+		apiURL           = fs.String("api-url", "", "")
+		cpus             = fs.String("container-cpus", "", "")
+		memory           = fs.String("container-memory", "", "")
+		noDockerSocket   = fs.Bool("no-docker-socket", false, "")
 
-		jobs, inputs, secrets, vars, github, changed list
+		jobs, inputs, secrets, vars, github, changed, platforms, labels list
 	)
+	fs.Var(&platforms, "platform", "")
+	fs.Var(&labels, "container-label", "")
 	fs.Var(&jobs, "job", "")
 	fs.Var(&inputs, "input", "")
 	fs.Var(&changed, "changed", "")
@@ -215,8 +235,8 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		Vars:      map[string]string{},
 		GitHub:    map[string]string{},
 	}
-	if *cache != "" || *offline || *node != "" || tokenFromEnv() != "" {
-		store := &action.Store{Dir: *cache, Offline: *offline, NodeBinary: *node, Token: tokenFromEnv()}
+	if *cache != "" || *offline || *node != "" || *apiURL != "" || tokenFromEnv() != "" {
+		store := &action.Store{Dir: *cache, Offline: *offline, NodeBinary: *node, APIURL: *apiURL, Token: tokenFromEnv()}
 		if store.Dir == "" {
 			store.Dir = defaultCache()
 		}
@@ -227,6 +247,23 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 			o.HostLabels = append(o.HostLabels, label)
 		}
 	}
+	for _, pair := range platforms {
+		label, image, ok := strings.Cut(pair, "=")
+		label, image = strings.ToLower(strings.TrimSpace(label)), strings.TrimSpace(image)
+		if !ok || label == "" || image == "" {
+			return fail("--platform must be LABEL=IMAGE, and it is '%s'", pair)
+		}
+		if o.Platforms == nil {
+			o.Platforms = map[string]string{}
+		}
+		o.Platforms[label] = image
+	}
+	for _, label := range labels {
+		if strings.TrimSpace(label) == "" || strings.HasPrefix(label, "=") {
+			return fail("--container-label must be KEY=VALUE or KEY, and it is '%s'", label)
+		}
+	}
+	o.Containers = runner.ContainerSettings{Labels: labels, CPUs: *cpus, Memory: *memory, NoDockerSocket: *noDockerSocket}
 	switch *events {
 	case "text":
 		o.Emit = event.Text(stdout)

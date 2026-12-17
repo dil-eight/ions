@@ -193,3 +193,54 @@ jobs:
 		t.Errorf("annotations: %s", r.annotations("a"))
 	}
 }
+
+func TestPlatformImage(t *testing.T) {
+	needDocker(t)
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: [self-hosted, linux, big]
+    steps:
+      - run: |
+          echo "os=$(. /etc/os-release; echo $ID) runner=$RUNNER_OS ctx=${{ runner.os }}"
+          echo "socket=$(test -e /var/run/docker.sock && echo yes || echo no)"
+          echo "id=${{ job.container.id != '' }}"
+          echo "cpu=$(cat /sys/fs/cgroup/cpu.max) memory=$(cat /sys/fs/cgroup/memory.max)"
+  b:
+    runs-on: other-machine
+    steps:
+      - run: echo never
+`)
+	h.o.Platforms = map[string]string{"linux": "alpine:3", "big": "busybox"}
+	h.o.Containers = ContainerSettings{Labels: []string{"ions.test=platform"}, CPUs: "1", Memory: "256m", NoDockerSocket: true}
+	withActions(t, h, nil)
+	h.o.InPlace = false
+	r := h.run(context.Background())
+	if got := r.jobs(); got != "b=not_supported a=success" {
+		t.Fatalf("%s\n%s", got, r.lines("a"))
+	}
+	for _, e := range r.find("job.planned", "a") {
+		if e.Image != "alpine:3" {
+			t.Errorf("planned image = %q", e.Image)
+		}
+	}
+	out := r.lines("a")
+	for _, want := range []string{"os=alpine runner=Linux ctx=Linux", "socket=no", "id=true", "cpu=100000 100000 memory=268435456"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestContainerSettingsArgs(t *testing.T) {
+	c := ContainerSettings{Labels: []string{"a=1", "b"}, CPUs: "2", Memory: "1g"}
+	if got := strings.Join(c.args(), " "); got != "--label a=1 --label b --cpus 2 --memory 1g" {
+		t.Errorf("args = %s", got)
+	}
+	if got := strings.Join(c.labelArgs(), " "); got != "--label a=1 --label b" {
+		t.Errorf("labelArgs = %s", got)
+	}
+	if (ContainerSettings{NoDockerSocket: true}).dockerSocket() != "" {
+		t.Error("the socket is mounted although NoDockerSocket is set")
+	}
+}

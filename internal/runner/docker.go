@@ -234,9 +234,10 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 		if eventPath != "" {
 			cmdArgs = append(cmdArgs, "--volume", eventPath+":/github/workflow/event.json")
 		}
-		if _, err := os.Stat("/var/run/docker.sock"); err == nil {
-			cmdArgs = append(cmdArgs, "--volume", "/var/run/docker.sock:/var/run/docker.sock")
+		if socket := r.o.Containers.dockerSocket(); socket != "" {
+			cmdArgs = append(cmdArgs, "--volume", socket+":/var/run/docker.sock")
 		}
+		cmdArgs = append(cmdArgs, r.o.Containers.args()...)
 		if j.cont != nil && j.cont.network != "" {
 			// As the runner does, so that the action reaches the services by
 			// their names.

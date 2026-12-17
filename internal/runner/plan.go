@@ -47,6 +47,9 @@ type instance struct {
 	matrix *expr.Object
 	label  string
 	runsOn []string
+	// platform is the image of Options.Platforms the job runs in when it
+	// has no container of its own, "" when it runs on this machine.
+	platform string
 
 	started, finished bool
 	// conclusion is failure also for a job that may fail; allowedFailure
@@ -316,13 +319,24 @@ func (r *run) plan(js *jobState) {
 			in.conclusion, in.reason, in.detail = event.Failure, event.ReasonInvalid, "runs-on names no runner"
 		} else {
 			planned.RunsOn = in.runsOn
+			// A label given an image runs the job in a container of it,
+			// also where this machine answers to the label itself.
+			for _, label := range in.runsOn {
+				if image := r.o.Platforms[strings.ToLower(label)]; image != "" {
+					in.platform = image
+					break
+				}
+			}
 			var foreign []string
 			for _, label := range in.runsOn {
+				if in.platform != "" && r.o.Platforms[strings.ToLower(label)] != "" {
+					continue
+				}
 				if !r.answersTo(label) {
 					foreign = append(foreign, label)
 				}
 			}
-			if job.Container != nil {
+			if job.Container != nil || in.platform != "" {
 				// The steps run in a Linux container, wherever this machine is.
 				var rest []string
 				for _, label := range foreign {
@@ -331,6 +345,9 @@ func (r *run) plan(js *jobState) {
 					}
 				}
 				foreign = rest
+			}
+			if job.Container == nil {
+				planned.Image = in.platform
 			}
 			if len(foreign) > 0 {
 				in.conclusion, in.reason = event.NotSupported, event.ReasonRunner
