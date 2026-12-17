@@ -893,10 +893,10 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 	set("RUNNER_ARCH", runnerArch(r.o.goarch))
 	set("RUNNER_ENVIRONMENT", "self-hosted")
 	set("RUNNER_TEMP", j.temp)
-	set("RUNNER_TOOL_CACHE", filepath.Join(r.cacheDir(), "tool-cache"))
+	set("RUNNER_TOOL_CACHE", j.toolCache)
 	// The same folder, under the name that older tools and the setup scripts
 	// of the tool cache look for.
-	set("AGENT_TOOLSDIRECTORY", filepath.Join(r.cacheDir(), "tool-cache"))
+	set("AGENT_TOOLSDIRECTORY", j.toolCache)
 	// The folder that holds the workspace of the job.
 	set("RUNNER_WORKSPACE", filepath.Dir(j.workspace))
 	set("GITHUB_WORKFLOW_REF", github("workflow_ref"))

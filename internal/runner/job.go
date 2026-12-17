@@ -56,6 +56,10 @@ type jobRun struct {
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
 	// GITHUB_ENV and the like are written.
 	temp, files string
+	// toolCache is where setup actions install tools: a folder of the
+	// job's own for a job in a container, as a GitHub-hosted runner starts
+	// with none, else the cache folder's, shared as on a self-hosted runner.
+	toolCache string
 	// cont are the containers of the job, nil before they are started and
 	// for a job that has none.
 	cont *containers
@@ -185,12 +189,13 @@ func (in *instance) prepare(j *jobRun) string {
 	base := filepath.Join(r.temp, unsafeInPath.ReplaceAllString(in.key, "_"))
 	j.temp, j.files = filepath.Join(base, "temp"), filepath.Join(base, "files")
 	j.workspace = r.o.Dir
+	j.toolCache = filepath.Join(r.cacheDir(), "tool-cache")
 	if !r.o.InPlace {
 		// As on GitHub, where it is work/<name>/<name>: tools take the name
 		// of the folder for the name of the project.
 		j.workspace = filepath.Join(base, "work", r.repositoryName())
 	}
-	for _, dir := range []string{j.workspace, j.temp, j.files, filepath.Join(r.cacheDir(), "tool-cache")} {
+	for _, dir := range []string{j.workspace, j.temp, j.files, j.toolCache} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fail("%v", err)
 		}
@@ -204,6 +209,14 @@ func (in *instance) prepare(j *jobRun) string {
 		// The image given for a label of runs-on stands in for the runner.
 		j.contSpec = &containerSpec{image: in.platform}
 	}
+	if j.contSpec != nil {
+		// Parallel jobs in containers would install the same tool into one
+		// folder at once and break each other's copy.
+		j.toolCache = filepath.Join(base, "tool-cache")
+		if err := os.MkdirAll(j.toolCache, 0o700); err != nil {
+			return fail("%v", err)
+		}
+	}
 	// A job with containers on a runner of macOS fails before its first
 	// step, as on GitHub, where there is no docker.
 	if (j.contSpec != nil || len(j.svcSpecs) > 0) && runnerSystem(in.runsOn) == "macos" {
@@ -212,7 +225,7 @@ func (in *instance) prepare(j *jobRun) string {
 	if j.contSpec != nil {
 		// The user of the container is not the user of this machine: the
 		// folders that are mounted into it are open to everybody.
-		dirs := []string{j.temp, j.files, filepath.Join(r.cacheDir(), "tool-cache")}
+		dirs := []string{j.temp, j.files, j.toolCache}
 		if !r.o.InPlace {
 			dirs = append(dirs, j.workspace)
 		}
@@ -229,7 +242,7 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("os", osName).
 		Set("arch", archName).
 		Set("temp", j.temp).
-		Set("tool_cache", filepath.Join(r.cacheDir(), "tool-cache")).
+		Set("tool_cache", j.toolCache).
 		Set("environment", "self-hosted"))
 	github := expr.NewObject()
 	if g, ok := j.named.Get("github"); ok {

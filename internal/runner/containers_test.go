@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"os/exec"
 	"strings"
 	"testing"
@@ -74,6 +75,44 @@ jobs:
 	}
 	if got := strings.Join(names, "|"); !strings.HasPrefix(got, "Initialize containers|") || !strings.HasSuffix(got, "|Stop containers") {
 		t.Errorf("steps = %s", got)
+	}
+}
+
+// Every job in a container gets a tool cache of its own, as a job on a
+// GitHub-hosted runner does: parallel jobs that install the same tool do not
+// write into one folder.
+func TestToolCacheOfAContainerJob(t *testing.T) {
+	needDocker(t)
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container: alpine:3
+    steps:
+      - run: |
+          echo "cache=$RUNNER_TOOL_CACHE before=$(ls "$RUNNER_TOOL_CACHE" | wc -l)"
+          touch "$RUNNER_TOOL_CACHE/from-a"
+  b:
+    needs: a
+    runs-on: ubuntu-latest
+    container: alpine:3
+    steps:
+      - run: test -e "$RUNNER_TOOL_CACHE/from-a" && echo "b=shared" || echo "b=own"
+`)
+	withActions(t, h, nil)
+	h.o.InPlace = false
+	r := h.run(context.Background())
+	if got := r.jobs(); got != "a=success b=success" {
+		t.Fatalf("%s\n%s\n%s", got, r.lines("a"), r.lines("b"))
+	}
+	if out := r.lines("a"); !strings.Contains(out, "cache=/__t before=0") {
+		t.Errorf("a:\n%s", out)
+	}
+	if out := r.lines("b"); !strings.Contains(out, "b=own") {
+		t.Errorf("b:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(h.o.Actions.Dir, "tool-cache", "from-a")); err == nil {
+		t.Error("the job wrote into the shared tool cache")
 	}
 }
 

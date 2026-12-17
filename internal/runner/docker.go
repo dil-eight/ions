@@ -166,7 +166,7 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 		if err := os.MkdirAll(home, 0o700); err != nil {
 			return -1, err
 		}
-		toolCache := filepath.Join(r.cacheDir(), "tool-cache")
+		toolCache := j.toolCache
 
 		var eventPath string
 		for _, kv := range penv {
