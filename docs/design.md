@@ -4,7 +4,7 @@ Status: agreed, 2026-12-06. The first three milestones are implemented; [differe
 
 ## Why
 
-Local runs in Runnir use [act](https://github.com/nektos/act). It is a good tool, but Runnir does not control its release pace, its internals or its log format, and it differs from GitHub in places that matter: a matrix whose `runs-on` is an expression, repositories with `extensions.worktreeConfig`, `github.*` values in pull request runs. ions is a runner whose model and events are designed for the two readers that matter here: a developer who wants the same result as on GitHub, and an agent that needs the result as data.
+Local runs in Runnir used [act](https://github.com/nektos/act). It is a good tool, but Runnir does not control its release pace, its internals or its log format, and it differs from GitHub in places that matter: a matrix whose `runs-on` is an expression, repositories with `extensions.worktreeConfig`, `github.*` values in pull request runs. ions is a runner whose model and events are designed for the two readers that matter here: a developer who wants the same result as on GitHub, and an agent that needs the result as data.
 
 ## Principles
 
@@ -84,16 +84,19 @@ A set of scenarios: a workflow and the result recorded from a real GitHub run of
 
 ## Use from Runnir
 
-- Runnir's Settings get a **Use act** switch, on by default. Off means ions runs the workflow.
-- What ions cannot run is shown in Runnir as not supported locally, with the reason, as it is today for a matrix whose `runs-on` is an expression.
-- Runnir builds ions from a pinned module, as it does act (an ADR will record this next to ADR 0006), and its Core turns ions events into its existing local run model.
-- The switch is added to Runnir when ions can run something useful, not before: until then Runnir does not show a setting whose off state has no engine.
+Runnir's local runs use ions since 2026-12-17, as its [ADR 0010](https://github.com/dil-eight/runnir/blob/main/docs/decisions/0010-ions-for-local-runs.md) records. ions replaces act outright: there is no switch between the two, and no installed version to choose.
+
+- Runnir builds ions from the module pinned in its `third_party/ions` and bundles it with the app and in its command-line archives. Moving the pin is a change in Runnir of its own, with Runnir's local-run tests run against a real engine.
+- Every run has a fixed command line: `run --always --events=json` with the lane's copy of the workflow, secrets and variables through `--secrets-file` and `--vars-file` from pipes ions inherits, `--container-label`, `--container-cpus` and `--container-memory`, `--no-docker-socket`, `--strict-containers`, `--no-host` with `--host-labels` for the jobs ticked to run on the Mac, and `--platform` for each runner label Runnir stands in for. No token reaches ions.
+- Runnir's Core reads the [events](events.md) into its local run model and the exit code into how the run ended. What ions cannot run is shown as not supported locally, with the reason.
+- With `--no-host` and `--platform`, a job that runs on the runner itself on GitHub runs in Runnir in a container of the image, as a job with a `container:` does on GitHub. [differences.md](differences.md) says what that changes.
+- These flags, the event schema and the exit codes are what Runnir depends on: a change to one of them is a change for Runnir too.
 
 ## Order of work
 
 1. This repository: README, license and this document.
 2. The first milestone in this repository.
-3. The switch and the choice of engine in Runnir, as its own change.
+3. Runnir's local runs on ions, as its own change: done in Runnir's ADR 0010, without the switch first planned here.
 
 ## Open
 

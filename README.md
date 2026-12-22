@@ -6,7 +6,7 @@ A local runner for GitHub Actions workflows, written in Go.
 
 ions runs a workflow file on your own machine and tells you, as structured events, what it started, what it skipped and why, and how each step ended. It is built to repeat what GitHub does rather than approximate it, and to be read by people and by AI agents alike.
 
-It is meant to become the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and to be useful without it: a single static binary. Docker is needed only for what runs in a container: Docker actions, `docker://` steps, and the `container:` and `services:` of a job.
+It is the engine behind the local runs of [Runnir](https://github.com/dil-eight/runnir), a macOS app for GitHub Actions, and is useful without it: a single static binary. Docker is needed only for what runs in a container: Docker actions, `docker://` steps, and the `container:` and `services:` of a job.
 
 ## Try it
 
