@@ -38,7 +38,16 @@ type actionRun struct {
 	state map[string]string
 	// contextName is the github.action of the steps of the action.
 	contextName string
-	registered  bool
+	// registered is set once the action has a post to run: see keepPost.
+	registered bool
+	// posts, for a step that uses a composite action, list the steps whose
+	// post its own post runs, the last first, as GitHub lists them: when
+	// the composite action starts, those of its steps that use a local
+	// action, which GitHub has not read yet and takes to have a post, or an
+	// action from GitHub that has one. A local composite action adds its
+	// steps to the list of the step of the workflow it is in, not to its
+	// own, as GitHub does, so their posts come first there.
+	posts []actKey
 	// image is the image built from the Dockerfile of the action.
 	image string
 	// shortcut is set for a step of an action that ions does itself;
@@ -483,6 +492,60 @@ func (j *jobRun) nestedPre(runs workflow.ActionRuns, depth int) bool {
 	return false
 }
 
+// keepPost gives the action of the step a post, once. A step of the workflow
+// gets a step of its own after the steps; the post of a step of a composite
+// action runs in that of the composite action, which has it in its list.
+func (s *stepRun) keepPost(act *actionRun) {
+	if act.registered {
+		return
+	}
+	act.registered = true
+	if s.outer == nil {
+		s.j.posts = append(s.j.posts, act)
+	}
+}
+
+// mayPost reports whether GitHub puts a step of a composite action in the
+// list of posts: one that uses a local action, which is not there when the
+// job is set up and is taken to have a post, or an action from GitHub that
+// has one, a composite one through its steps.
+func (j *jobRun) mayPost(step *workflow.Step, depth int) bool {
+	if step.Uses == "" || depth > maxCallDepth {
+		return false
+	}
+	ref, err := action.ParseRef(step.Uses)
+	if err != nil {
+		return false
+	}
+	switch ref.Kind {
+	case action.Local:
+		return true
+	case action.Docker:
+		return false
+	}
+	la := j.in.r.remote(step.Uses)
+	if la == nil {
+		// The actions ions does itself, which it may not have read: those
+		// of them with a post.
+		kind := builtinKind(step.Uses)
+		return kind == "checkout" || kind == "cache"
+	}
+	runs := la.action.Runs
+	switch {
+	case runs.IsNode():
+		return runs.Post != ""
+	case runs.Using == workflow.UsingDocker:
+		return runs.PostEntrypoint != ""
+	case runs.Using == workflow.UsingComposite:
+		for _, inner := range runs.Steps {
+			if j.mayPost(inner, depth+1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // post runs the post of the actions whose steps have run, the last first.
 func (j *jobRun) post() {
 	for i := len(j.posts) - 1; i >= 0; i-- {
@@ -566,18 +629,16 @@ func (s *stepRun) executeUses(env *expr.Object) (string, *int) {
 		case phasePost:
 			file = runs.Post
 		default:
-			if runs.Post != "" && !act.registered {
-				act.registered = true
-				j.posts = append(j.posts, act)
+			if runs.Post != "" {
+				s.keepPost(act)
 			}
 		}
 		return s.executeNode(la, file, inputs, env)
 	case runs.Using == workflow.UsingComposite:
 		return s.executeComposite(la, inputs, env)
 	case runs.Using == workflow.UsingDocker:
-		if s.phase == phaseMain && runs.PostEntrypoint != "" && !act.registered {
-			act.registered = true
-			j.posts = append(j.posts, act)
+		if s.phase == phaseMain && runs.PostEntrypoint != "" {
+			s.keepPost(act)
 		}
 		return s.executeDocker(la, inputs, env)
 	}
@@ -747,6 +808,26 @@ func (s *stepRun) executeNodeInBox(la *loaded, script string, inputs, env *expr.
 // of their own: the inputs it was given, and its own steps.
 func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string, *int) {
 	j := s.j
+	if s.phase == phasePost {
+		// What the composite action does after the steps of the job: the
+		// post of the actions in its list whose main ran, the last first.
+		result := event.Success
+		for i := len(s.act.posts) - 1; i >= 0; i-- {
+			act := j.acts[s.act.posts[i]]
+			if act == nil || !act.registered {
+				continue
+			}
+			switch j.runStep(act.f, act.step, s, phasePost, act) {
+			case event.Failure:
+				result = event.Failure
+			case event.Cancelled:
+				if result == event.Success {
+					result = event.Cancelled
+				}
+			}
+		}
+		return result, nil
+	}
 	named := copyObject(s.ctx.Named)
 	named.Set("inputs", inputs)
 	f := newFrame(s.f, named)
@@ -771,6 +852,27 @@ func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string
 			return event.Cancelled, nil
 		}
 		return event.Success, nil
+	}
+
+	// The list of posts, made as the action starts. A step of the workflow
+	// and a composite action from GitHub have one of their own, and a post
+	// when it has any; a local composite action adds to the list of the
+	// step of the workflow it is in and has no post of its own.
+	owner := s.act
+	if la.ref.Kind != action.Remote {
+		top := s
+		for top.outer != nil {
+			top = top.outer
+		}
+		owner = top.act
+	}
+	for _, inner := range la.action.Runs.Steps {
+		if j.mayPost(inner, 0) {
+			owner.posts = append(owner.posts, j.keyOf(f, inner))
+		}
+	}
+	if (s.outer == nil || la.ref.Kind == action.Remote) && len(s.act.posts) > 0 {
+		s.keepPost(s.act)
 	}
 
 	for _, inner := range la.action.Runs.Steps {

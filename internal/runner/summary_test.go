@@ -81,10 +81,13 @@ runs:
       run: echo "inner" >> "$GITHUB_STEP_SUMMARY"
 `)
 	r := h.run(context.Background())
-	check(t, "steps", r.steps("a"), "success success success")
+	// The action uses a local action, which GitHub takes to have a post, so
+	// it has a post step, which runs nothing (fidelity-composite-post.yml).
+	check(t, "steps", r.steps("a"), "success success success success")
 	check(t, "log", r.lines("a"), "=> second sees 0\n=> after sees 0")
 	steps := r.find(event.StepFinished, "a")
 	check(t, "summary before", steps[0].StepSummary, "before\n")
 	check(t, "summary of the action", steps[1].StepSummary, "first\nsecond\ninner\n")
 	check(t, "summary after", steps[2].StepSummary, "after\n")
+	check(t, "post", steps[3].Name+" "+steps[3].StepSummary, "Post Run ./sum ")
 }

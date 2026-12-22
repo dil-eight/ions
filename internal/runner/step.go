@@ -121,9 +121,9 @@ func (j *jobRun) runSteps() {
 	}
 }
 
-// runStep runs a step, or skips it, and records its result in the steps
-// context of its frame.
-func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase string, act *actionRun) {
+// runStep runs a step, or skips it, records its result in the steps context
+// of its frame, and gives its conclusion.
+func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase string, act *actionRun) string {
 	in, r := j.in, j.in.r
 	start := r.o.now()
 	// The pre and post of an action answer to the state of the job.
@@ -293,6 +293,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 			Set("outcome", outcome).
 			Set("conclusion", conclusion))
 	}
+	return conclusion
 }
 
 // begin tells that the step starts.

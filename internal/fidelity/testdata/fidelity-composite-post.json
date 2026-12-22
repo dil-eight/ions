@@ -1,0 +1,188 @@
+{
+  "workflow": "fidelity-composite-post.yml",
+  "run": "https://github.com/dil-eight/ions/actions/runs/51036768152",
+  "recorded": "2026-12-22",
+  "conclusion": "failure",
+  "annotations": true,
+  "jobs": [
+    {
+      "name": "failing-main",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Main fails",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Post Main fails",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "main six-first action=__self",
+        "main six-inner action=__self",
+        "main six-second action=__self",
+        "composite six done",
+        "post six-inner state=six-inner action=__self",
+        "post six-second state=six-second action=__self",
+        "post six-first state=six-first action=__self"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "error",
+          "message": "Process completed with exit code 1."
+        }
+      ]
+    },
+    {
+      "name": "failing-post",
+      "conclusion": "failure",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post fails",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run echo \"=\u003e after the use\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Post fails",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "main five-first action=__self",
+        "main five-inner action=__self",
+        "main five-second action=__self",
+        "composite five done",
+        "after the use",
+        "post five-inner state=five-inner action=__self",
+        "post five-second state=five-second action=__self",
+        "post five-first state=five-first action=__self"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        },
+        {
+          "level": "error",
+          "message": "the post of five-first failed"
+        }
+      ]
+    },
+    {
+      "name": "from-github",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Used from GitHub",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Used from GitHub",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "main seven-first action=__dil-eight_ions",
+        "main seven-inner action=__dil-eight_ions",
+        "main seven-second action=__dil-eight_ions",
+        "post seven-second state=seven-second action=__dil-eight_ions",
+        "post seven-inner state=seven-inner action=__dil-eight_ions",
+        "post seven-first state=seven-first action=__dil-eight_ions"
+      ]
+    },
+    {
+      "name": "nested-post",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Named use",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run ./.github/actions/fidelity-composite-post",
+          "conclusion": "success"
+        },
+        {
+          "name": "Skipped inside",
+          "conclusion": "success"
+        },
+        {
+          "name": "Not run",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run echo \"=\u003e steps done\"",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Skipped inside",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run ./.github/actions/fidelity-composite-post",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Named use",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        }
+      ],
+      "lines": [
+        "main one-first action=__self",
+        "main one-inner action=__self",
+        "main one-second action=__self",
+        "composite one done",
+        "main two-first action=second-use",
+        "main two-inner action=second-use",
+        "main two-second action=second-use",
+        "composite two done",
+        "composite three done",
+        "steps done",
+        "post two-inner state=two-inner action=second-use",
+        "post two-second state=two-second action=second-use",
+        "post two-first state=two-first action=second-use",
+        "post one-inner state=one-inner action=__self",
+        "post one-second state=one-second action=__self",
+        "post one-first state=one-first action=__self"
+      ],
+      "annotations": [
+        {
+          "level": "warning",
+          "message": "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+        }
+      ]
+    }
+  ]
+}

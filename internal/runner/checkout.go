@@ -244,11 +244,11 @@ func (s *stepRun) registerPost(cond string, fn func(s *stepRun) (string, *int)) 
 	when, _ := expr.ParseCondition(cond)
 	ref, _ := action.ParseRef(s.step.Uses)
 	act := &actionRun{
-		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, registered: true, shortcut: true, postFn: fn,
+		step: s.step, f: s.f, state: map[string]string{}, contextName: s.action, shortcut: true, postFn: fn,
 		loaded: &loaded{ref: ref, action: &workflow.Action{Runs: workflow.ActionRuns{Using: "node20", Post: "post", PreIf: always, PostIf: when}}},
 	}
 	s.j.acts[s.j.keyOf(s.f, s.step)] = act
-	s.j.posts = append(s.j.posts, act)
+	s.keepPost(act)
 	return act
 }
 
