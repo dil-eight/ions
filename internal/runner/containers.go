@@ -56,6 +56,9 @@ type containers struct {
 	// for the job only through them (see shared.go).
 	shares  []*share
 	started []string
+	// volumes are the named volumes the job made, which go with its
+	// containers.
+	volumes []string
 	// pulled are the images already pulled.
 	pulled map[string]bool
 	// musl says whether the container of the job is Alpine, whose C library
@@ -152,6 +155,9 @@ type containerSpec struct {
 	env            [][2]string
 	ports, volumes []string
 	options        string
+	// args are the options split as docker gets them, once the named
+	// volumes in them are given the names of the job's own; nil before.
+	args []string
 }
 
 // evalSpec works out the expressions of a container: key or of a service.
@@ -437,7 +443,11 @@ func (j *jobRun) create(s *stepRun, spec *containerSpec, name string, args []str
 	for _, v := range spec.volumes {
 		full = append(full, "--volume", v)
 	}
-	full = append(full, splitArgs(spec.options)...)
+	if spec.args != nil {
+		full = append(full, spec.args...)
+	} else {
+		full = append(full, splitArgs(spec.options)...)
+	}
 	full = append(full, spec.image)
 	full = append(full, command...)
 	id, err := r.dockerCmd(in.soft, dockerEnv, full...)
@@ -549,6 +559,12 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 
 	j.cont = &containers{pulled: map[string]bool{}}
 	jobSpec, services := j.contSpec, j.svcSpecs
+
+	if r.o.Containers.Strict {
+		if err := j.ownVolumes(); err != nil {
+			return fail("%v", err)
+		}
+	}
 
 	network := "ions_network_" + randomHex(8)
 	s.output("Create local container network")
@@ -685,6 +701,88 @@ func (j *jobRun) eventFile() string {
 	return ""
 }
 
+// ownVolumes gives the containers of the job named volumes of their own, as
+// a GitHub-hosted runner starts with none: a volume the job names is made
+// under a name of the job's, which the containers of the job share, and is
+// removed with them. So the job reaches no volume this machine has already,
+// which a project here may keep its data in.
+func (j *jobRun) ownVolumes() error {
+	in, r := j.in, j.in.r
+	prefix := "ions_" + randomHex(6) + "_"
+	renamed := map[string]string{}
+	rename := func(name string) (string, error) {
+		if own, ok := renamed[name]; ok {
+			return own, nil
+		}
+		own := prefix + name
+		args := append([]string{"volume", "create", "--label", "ions"}, r.o.Containers.labelArgs()...)
+		if _, err := r.dockerCmd(in.soft, nil, append(args, own)...); err != nil {
+			return "", err
+		}
+		j.cont.volumes = append(j.cont.volumes, own)
+		renamed[name] = own
+		return own, nil
+	}
+	volume := func(v string) (string, error) {
+		source, rest, ok := strings.Cut(v, ":")
+		if !ok || source == "" || hostVolume(v) {
+			return v, nil
+		}
+		own, err := rename(source)
+		return own + ":" + rest, err
+	}
+	for _, spec := range append(append([]*containerSpec{}, j.svcSpecs...), j.contSpec) {
+		if spec == nil {
+			continue
+		}
+		for i, v := range spec.volumes {
+			own, err := volume(v)
+			if err != nil {
+				return err
+			}
+			spec.volumes[i] = own
+		}
+		args := splitArgs(spec.options)
+		for i := 0; i < len(args); i++ {
+			name, value, hasValue := strings.Cut(args[i], "=")
+			at := i
+			if !hasValue && i+1 < len(args) && (name == "-v" || name == "--volume" || name == "--mount") {
+				i++
+				at, value = i, args[i]
+			}
+			var err error
+			switch {
+			case name == "-v" || name == "--volume":
+				value, err = volume(value)
+			case name == "--mount" && mountKind(value) == "volume":
+				fields := strings.Split(value, ",")
+				for k, field := range fields {
+					if key, source, _ := strings.Cut(field, "="); (key == "source" || key == "src") && source != "" {
+						var own string
+						own, err = rename(source)
+						fields[k] = key + "=" + own
+					}
+				}
+				value = strings.Join(fields, ",")
+			case strings.HasPrefix(args[i], "-v") && len(args[i]) > 2 && !strings.HasPrefix(args[i], "--"):
+				value, err = volume(args[i][2:])
+				value = "-v" + value
+			default:
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if at == i && hasValue {
+				value = name + "=" + value
+			}
+			args[at] = value
+		}
+		spec.args = args
+	}
+	return nil
+}
+
 // stopContainers is the step "Stop containers": it removes what the job
 // started, which it does whatever happened to the job.
 func (j *jobRun) stopContainers(s *stepRun) (string, *int) {
@@ -701,6 +799,13 @@ func (j *jobRun) stopContainers(s *stepRun) (string, *int) {
 			failed = append(failed, err.Error())
 		}
 	}
+	for _, v := range c.volumes {
+		s.output("Remove volume: " + v)
+		if _, err := r.dockerCmd(ctx, nil, "volume", "rm", "--force", v); err != nil {
+			failed = append(failed, err.Error())
+		}
+	}
+	c.volumes = nil
 	if c.network != "" {
 		s.output("Remove container network: " + c.network)
 		if _, err := r.dockerCmd(ctx, nil, "network", "rm", c.network); err != nil {

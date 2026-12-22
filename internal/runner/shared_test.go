@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -235,6 +236,51 @@ jobs:
 	}
 	if out := r.lines("b") + r.annotations("b"); strings.Contains(out, "FROM-MAC") || !strings.Contains(out, "Can't find the Dockerfile") {
 		t.Errorf("b:\n%s", out)
+	}
+}
+
+// TestTheVolumesOfAJobAreItsOwn is a job that names a volume of Docker that
+// this machine has: with Strict it gets a new one, which goes with it.
+func TestTheVolumesOfAJobAreItsOwn(t *testing.T) {
+	needDocker(t)
+	const volume = "ions-test-volume-of-the-user"
+	exec.Command("docker", "volume", "rm", "--force", volume).Run()
+	if out, err := exec.Command("docker", "run", "--rm", "--volume", volume+":/d", "alpine:3", "sh", "-c", "echo user-data > /d/f").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	t.Cleanup(func() { exec.Command("docker", "volume", "rm", "--force", volume).Run() })
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3
+      volumes:
+        - `+volume+`:/d
+      options: --mount type=volume,src=`+volume+`,dst=/m -v `+volume+`:/v
+    steps:
+      - run: |
+          echo "d=[$(cat /d/f 2>/dev/null)] m=[$(cat /m/f 2>/dev/null)] v=[$(cat /v/f 2>/dev/null)]"
+          echo job > /d/g
+          echo "shared=$(cat /m/g)"
+`)
+	h.o.InPlace = false
+	h.o.Containers = ContainerSettings{Labels: []string{"ions.test=volumes"}, NoDockerSocket: true, Strict: true, PullMissing: true}
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	if got := r.jobs(); got != "a=success" {
+		t.Fatalf("%s\n%s\n%s", got, r.lines("a"), r.annotations("a"))
+	}
+	if out := r.lines("a"); !strings.Contains(out, "d=[] m=[] v=[]") || !strings.Contains(out, "shared=job") {
+		t.Errorf("the log:\n%s", out)
+	}
+	out, err := exec.Command("docker", "run", "--rm", "--volume", volume+":/d", "alpine:3", "ls", "/d").Output()
+	if err != nil || strings.TrimSpace(string(out)) != "f" {
+		t.Errorf("the volume of the user holds %q (%v)", out, err)
+	}
+	left, _ := exec.Command("docker", "volume", "ls", "--quiet", "--filter", "label=ions.test=volumes").Output()
+	if strings.TrimSpace(string(left)) != "" {
+		t.Errorf("volumes left: %s", left)
 	}
 }
 

@@ -138,7 +138,10 @@ type ContainerSettings struct {
 	// Strict refuses what the container: or services: of a job ask for
 	// that would weaken the isolation of a container from this machine:
 	// --privileged, added capabilities, devices, security options, the
-	// namespaces of this machine, and folders of this machine as volumes.
+	// namespaces of this machine, folders of this machine as volumes, and
+	// files of this machine that docker would read or write (--env-file and
+	// the like). A named volume is one of the job's own, made for it and
+	// removed with its containers, never one this machine has already.
 	Strict bool
 	// PullMissing pulls an image only when this machine does not have it.
 	// By default every image is pulled before it is used, as GitHub's
@@ -175,18 +178,28 @@ func (c ContainerSettings) refused(spec *containerSpec) string {
 			if !hasValue || value != "false" {
 				return "--privileged"
 			}
-		case "--cap-add", "--device", "--device-cgroup-rule", "--security-opt", "--volumes-from":
+		case "--cap-add", "--device", "--device-cgroup-rule", "--security-opt", "--volumes-from", "--volume-driver", "--link",
+			// Files of this machine that docker reads, or writes.
+			"--env-file", "--label-file", "--cidfile":
 			return name
 		case "--pid", "--network", "--net", "--ipc", "--uts", "--userns", "--cgroupns":
-			if v := next(); v == "host" || strings.HasPrefix(v, "container:") {
+			v := next()
+			if v == "host" || strings.HasPrefix(v, "container:") {
 				return name + " " + v
+			}
+			// Another network than Docker's own is one of this machine,
+			// where its containers may be reached.
+			if (name == "--network" || name == "--net") && v != "bridge" && v != "none" && v != "default" {
+				return name + " " + v + ", a network of this machine"
 			}
 		case "-v", "--volume":
 			if v := next(); hostVolume(v) {
 				return "the volume " + v + ", a folder of this machine"
 			}
 		case "--mount":
-			if v := next(); strings.Contains(v, "type=bind") || !strings.Contains(v, "type=") {
+			// A volume with options of its driver can be a folder of this
+			// machine too (volume-opt=o=bind,volume-opt=device=/...).
+			if v := next(); mountKind(v) != "tmpfs" && (mountKind(v) != "volume" || mountDriven(v)) {
 				return "--mount " + v
 			}
 		default:
@@ -196,6 +209,29 @@ func (c ContainerSettings) refused(spec *containerSpec) string {
 		}
 	}
 	return ""
+}
+
+// mountKind gives the type of a --mount of docker, which is a volume when it
+// says none.
+func mountKind(v string) string {
+	for _, field := range strings.Split(v, ",") {
+		if key, value, _ := strings.Cut(field, "="); strings.TrimSpace(key) == "type" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return "volume"
+}
+
+// mountDriven says whether a --mount of docker gives a driver of volumes,
+// or options for it.
+func mountDriven(v string) bool {
+	for _, field := range strings.Split(v, ",") {
+		key, _, _ := strings.Cut(field, "=")
+		if key = strings.TrimSpace(key); key == "volume-driver" || key == "volume-opt" {
+			return true
+		}
+	}
+	return false
 }
 
 // hostVolume says whether a volume of docker's -v names a folder of this

@@ -340,12 +340,25 @@ func TestStrictContainers(t *testing.T) {
 		"--pid host":                             "--pid host",
 		"--network=host":                         "--network host",
 		"--net bridge":                           "",
+		"--network none":                         "",
+		"--network my-project_default":           "--network my-project_default, a network of this machine",
+		"--link db:db":                           "--link",
 		"--ipc container:other":                  "--ipc container:other",
 		"-v /etc:/host-etc":                      "the volume /etc:/host-etc, a folder of this machine",
 		"-v/etc:/x":                              "the volume /etc:/x, a folder of this machine",
 		"--volume named:/data":                   "",
 		"--mount type=bind,source=/,target=/h":   "--mount type=bind,source=/,target=/h",
 		"--mount type=volume,source=v,target=/v": "",
+		"--mount source=v,target=/v":             "",
+		"--mount type=tmpfs,target=/t":           "",
+		// A volume of the local driver that binds a folder of this machine.
+		"--mount type=volume,dst=/m,volume-driver=local,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=/Users": "--mount type=volume,dst=/m,volume-driver=local,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=/Users",
+		"--mount src=volume-opt,dst=/v": "",
+		"--volume-driver local":         "--volume-driver",
+		"--env-file /Users/me/.env":     "--env-file",
+		"--env-file=/Users/me/.env":     "--env-file",
+		"--label-file /etc/passwd":      "--label-file",
+		"--cidfile /Users/me/.zprofile": "--cidfile",
 	} {
 		if got := strict.refused(&containerSpec{options: options}); got != want {
 			t.Errorf("%q: refused %q, want %q", options, got, want)
