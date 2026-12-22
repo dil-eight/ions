@@ -1,0 +1,21 @@
+name: a job whose need failed does not run
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  first:
+    runs-on: windows-latest
+    steps:
+      - run: exit 1
+  second:
+    needs: first
+    runs-on: windows-latest
+    steps:
+      - run: echo "never runs"
+  cleanup:
+    needs: first
+    if: failure()
+    runs-on: windows-latest
+    steps:
+      - run: echo "runs because the need failed"

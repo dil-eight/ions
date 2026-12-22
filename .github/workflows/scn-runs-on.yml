@@ -1,0 +1,22 @@
+name: runs-on
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  string:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok
+  list:
+    runs-on: [windows-latest]
+    steps:
+      - run: echo ok
+  expression:
+    runs-on: ${{ 'windows-latest' }}
+    steps:
+      - run: echo ok
+  versioned:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

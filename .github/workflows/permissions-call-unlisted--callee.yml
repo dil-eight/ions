@@ -1,0 +1,11 @@
+on: workflow_call
+defaults:
+  run:
+    shell: bash
+jobs:
+  inner:
+    permissions:
+      issues: read
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

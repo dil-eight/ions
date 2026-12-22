@@ -1,0 +1,17 @@
+name: workflow commands do not fail a step
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  commands:
+    runs-on: windows-latest
+    steps:
+      - run: |
+          echo "::error file=a.txt,line=1,title=An error::something is wrong"
+          echo "::warning::be careful"
+          echo "::notice::for your information"
+          echo "::debug::hidden unless debugging"
+          echo "::group::a group"
+          echo "inside"
+          echo "::endgroup::"

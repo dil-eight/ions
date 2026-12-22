@@ -1,0 +1,14 @@
+name: partial
+description: sets an output and then fails
+outputs:
+  early:
+    description: set before the failure
+    value: ${{ steps.first.outputs.early }}
+runs:
+  using: composite
+  steps:
+    - id: first
+      shell: bash
+      run: echo "early=set" >> "$GITHUB_OUTPUT"
+    - shell: bash
+      run: exit 1

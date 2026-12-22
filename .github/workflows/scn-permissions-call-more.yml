@@ -1,0 +1,14 @@
+name: a called workflow that asks for more than its caller has
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  call:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/permissions-call-more--callee.yml
+  other:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

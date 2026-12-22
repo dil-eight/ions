@@ -1,0 +1,11 @@
+name: inner
+description: reads its own input
+inputs:
+  who:
+    description: who
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: test "${{ inputs.who }}" = inner

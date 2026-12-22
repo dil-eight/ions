@@ -1,0 +1,14 @@
+name: a JavaScript action from another repository
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  remote:
+    runs-on: windows-latest
+    steps:
+      - id: hello
+        uses: actions/hello-world-javascript-action@v1
+        with:
+          who-to-greet: scenario
+      - run: test -n "${{ steps.hello.outputs.time }}"

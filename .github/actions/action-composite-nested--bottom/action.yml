@@ -1,0 +1,12 @@
+name: bottom
+description: level three
+outputs:
+  depth:
+    description: depth
+    value: ${{ steps.d.outputs.depth }}
+runs:
+  using: composite
+  steps:
+    - id: d
+      shell: bash
+      run: echo "depth=3" >> "$GITHUB_OUTPUT"

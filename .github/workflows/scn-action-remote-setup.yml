@@ -1,0 +1,13 @@
+name: actions that install tools
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  setup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --version | grep -q '^v20\.'

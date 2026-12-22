@@ -1,0 +1,11 @@
+name: a composite action without steps
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  invalid:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/invalid-composite--broken

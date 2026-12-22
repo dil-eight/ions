@@ -1,0 +1,9 @@
+on: workflow_call
+defaults:
+  run:
+    shell: bash
+jobs:
+  inner:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

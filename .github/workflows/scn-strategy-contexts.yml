@@ -1,0 +1,17 @@
+name: strategy and matrix contexts
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  one:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        item: [{name: a, v: 1}, {name: b, v: 2}]
+    steps:
+      - run: |
+          test "${{ matrix.item.name }}" != ""
+          test "${{ fromJSON(toJSON(matrix)).item.v }}" -ge 1
+          test "${{ strategy.fail-fast }}" = true
+

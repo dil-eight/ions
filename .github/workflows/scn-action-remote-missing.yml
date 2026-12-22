@@ -1,0 +1,10 @@
+name: an action from a repository that does not exist
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  missing:
+    runs-on: windows-latest
+    steps:
+      - uses: dil-eight/this-repository-does-not-exist@v1

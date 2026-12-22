@@ -1,0 +1,17 @@
+name: post runs after the last step, in reverse order
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  order:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/action-pre-post-order--order
+        with:
+          label: one
+      - uses: ./.github/actions/action-pre-post-order--order
+        with:
+          label: two
+      - run: cat "$GITHUB_WORKSPACE/order"

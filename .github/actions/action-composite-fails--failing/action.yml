@@ -1,0 +1,11 @@
+name: failing
+description: fails in its second step
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo first
+    - shell: bash
+      run: exit 1
+    - shell: bash
+      run: echo never

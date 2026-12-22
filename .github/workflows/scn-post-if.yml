@@ -1,0 +1,14 @@
+name: post-if decides whether post runs
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  post-if:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/post-if--on-success
+      - uses: ./.github/actions/post-if--on-failure
+      - uses: ./.github/actions/post-if--always
+      - run: echo the job succeeds

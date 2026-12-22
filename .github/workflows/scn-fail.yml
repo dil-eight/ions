@@ -1,0 +1,10 @@
+name: a failing step fails the run
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  fail:
+    runs-on: windows-latest
+    steps:
+      - run: exit 3

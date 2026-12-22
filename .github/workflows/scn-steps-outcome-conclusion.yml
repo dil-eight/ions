@@ -1,0 +1,25 @@
+name: outcome and conclusion of a step
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  steps:
+    runs-on: windows-latest
+    steps:
+      - id: ok
+        run: "true"
+      - id: soft
+        continue-on-error: true
+        run: exit 1
+      - id: skipped
+        if: false
+        run: "true"
+      - name: outcome is what the step did, conclusion what is counted
+        run: |
+          test "${{ steps.ok.outcome }}" = success
+          test "${{ steps.ok.conclusion }}" = success
+          test "${{ steps.soft.outcome }}" = failure
+          test "${{ steps.soft.conclusion }}" = success
+          test "${{ steps.skipped.outcome }}" = skipped
+          test "${{ steps.skipped.conclusion }}" = skipped

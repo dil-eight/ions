@@ -1,0 +1,12 @@
+name: a post step that fails fails the job
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  post:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/post-failure--bad-post
+      - run: echo main steps are fine

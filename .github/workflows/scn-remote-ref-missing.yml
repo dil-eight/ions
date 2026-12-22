@@ -1,0 +1,11 @@
+name: a ref of a repository that does not exist
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  missing:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/hello-world-javascript-action@no-such-ref-at-all

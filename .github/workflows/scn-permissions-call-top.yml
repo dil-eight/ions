@@ -1,0 +1,14 @@
+name: a called workflow that asks for everything under a caller that reads
+on: push
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  call:
+    uses: ./.github/workflows/permissions-call-top--callee.yml
+  other:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

@@ -1,0 +1,29 @@
+name: the needs context
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  good:
+    runs-on: windows-latest
+    outputs:
+      value: ${{ steps.make.outputs.value }}
+    steps:
+      - id: make
+        run: echo "value=42" >> "$GITHUB_OUTPUT"
+  bad:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - run: exit 1
+  check:
+    needs: [good, bad]
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - run: |
+          test "${{ needs.good.result }}" = success
+          test "${{ needs.bad.result }}" = success
+          test "${{ needs.good.outputs.value }}" = 42
+          test "${{ contains(needs.*.result, 'failure') }}" = false
+          test "${{ contains(join(needs.*.result, ','), 'success') }}" = true

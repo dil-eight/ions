@@ -1,0 +1,7 @@
+name: on-failure
+description: post runs when failure()
+runs:
+  using: node20
+  main: main.js
+  post: post.js
+  post-if: failure()

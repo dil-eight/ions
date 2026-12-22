@@ -1,0 +1,11 @@
+name: a failing step of a composite action fails its step
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  fails:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/action-composite-fails--failing

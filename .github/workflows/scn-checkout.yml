@@ -1,0 +1,11 @@
+name: actions/checkout of the repository of the run
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  checkout:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: test -d .github

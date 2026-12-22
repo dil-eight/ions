@@ -1,0 +1,20 @@
+name: value
+on:
+  workflow_call:
+    inputs:
+      value:
+        type: string
+        required: true
+    outputs:
+      value:
+        value: ${{ jobs.pass.outputs.value }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  pass:
+    runs-on: windows-latest
+    outputs:
+      value: ${{ inputs.value }}
+    steps:
+      - run: echo "${{ inputs.value }}"

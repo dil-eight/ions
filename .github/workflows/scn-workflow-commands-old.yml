@@ -1,0 +1,16 @@
+name: the older forms of the commands that set outputs and state
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  old:
+    runs-on: windows-latest
+    steps:
+      - id: legacy
+        run: |
+          echo "##[set-output name=legacy;]from the old form"
+          echo "::set-output name=current::from set-output"
+      - run: |
+          test "${{ steps.legacy.outputs.legacy }}" = "from the old form"
+          test "${{ steps.legacy.outputs.current }}" = "from set-output"

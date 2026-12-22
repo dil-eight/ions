@@ -1,0 +1,11 @@
+name: an action that does not exist
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  missing:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/action-not-found--not-there

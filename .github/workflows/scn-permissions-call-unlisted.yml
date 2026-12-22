@@ -1,0 +1,14 @@
+name: a called workflow that asks for what its caller does not name
+on: push
+defaults:
+  run:
+    shell: bash
+jobs:
+  call:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/permissions-call-unlisted--callee.yml
+  other:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

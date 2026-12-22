@@ -1,0 +1,10 @@
+name: as list
+on: [workflow_call]
+defaults:
+  run:
+    shell: bash
+jobs:
+  j:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

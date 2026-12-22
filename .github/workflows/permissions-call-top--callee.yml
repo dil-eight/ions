@@ -1,0 +1,10 @@
+on: workflow_call
+permissions: write-all
+defaults:
+  run:
+    shell: bash
+jobs:
+  inner:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok

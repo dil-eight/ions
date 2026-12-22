@@ -1,0 +1,13 @@
+name: a called workflow that writes under a caller that reads all
+on: push
+permissions: read-all
+defaults:
+  run:
+    shell: bash
+jobs:
+  call:
+    uses: ./.github/workflows/permissions-call-read-all--callee.yml
+  other:
+    runs-on: windows-latest
+    steps:
+      - run: echo ok
