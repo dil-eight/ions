@@ -7,7 +7,8 @@ var scenarios = []scenario{
 	{dir: "shells-bash", needs: []string{needUnix}},
 	{dir: "shells-sh", needs: []string{needUnix}},
 	{dir: "shells-python", needs: []string{needPython}},
-	{dir: "shells-custom", needs: []string{needUnix}},
+	// On Windows {0} is a path with backslashes, which sh -c takes as escapes.
+	{dir: "shells-custom", needs: []string{needUnix}, windowsFails: "quotes keep an argument together"},
 	{dir: "shells-pwsh", needs: []string{needPwsh}},
 	{dir: "defaults-run", needs: []string{needUnix}},
 	{dir: "working-directory", needs: []string{needUnix}},
@@ -15,7 +16,9 @@ var scenarios = []scenario{
 	{dir: "env-file-per-step", needs: []string{needUnix}},
 	{dir: "env-context-from-file", needs: []string{needUnix}},
 	{dir: "expressions-in-env", needs: []string{needUnix}},
-	{dir: "path-handling", needs: []string{needUnix}},
+	// On Windows $RUNNER_TEMP is a path of Windows, and command -v gives one
+	// of bash.
+	{dir: "path-handling", needs: []string{needUnix}, windowsFails: `Run test "$(who)" = one`},
 	{dir: "workflow-commands", needs: []string{needUnix}},
 	{dir: "workflow-commands-old", needs: []string{needUnix}},
 	{dir: "step-summary", needs: []string{needUnix}},

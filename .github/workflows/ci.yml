@@ -41,4 +41,11 @@ jobs:
         run: go test -v -count=1 -run TestAgainstGitHub ./internal/fidelity | grep -E -- '--- (PASS|SKIP|FAIL)'
       - name: What the self-checking scenarios did on this system
         run: go test -v -count=1 -run TestScenarios ./internal/scenarios | grep -E -- '--- (PASS|SKIP|FAIL)'
+      # As go run ./internal/scenarios/check -runs-on windows-latest runs them
+      # on GitHub: the jobs for Ubuntu on windows-latest, with bash.
+      - name: The self-checking scenarios as on GitHub's Windows runner
+        if: runner.os == 'Windows'
+        env:
+          SCENARIO_RUNS_ON: windows-latest
+        run: go test -count=1 -run TestScenarios ./internal/scenarios
       - run: go build ./...

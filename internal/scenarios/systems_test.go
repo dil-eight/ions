@@ -17,3 +17,20 @@ func TestOnSystem(t *testing.T) {
 		}
 	}
 }
+
+func TestOnSystemWindows(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"on: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n",
+			"on: push\ndefaults:\n  run:\n    shell: bash\njobs:\n  j:\n    runs-on: windows-latest\n"},
+		// Defaults of its own are kept.
+		{"on: push\ndefaults:\n  run:\n    shell: sh\njobs:\n  j:\n    runs-on: ubuntu-latest\n",
+			"on: push\ndefaults:\n  run:\n    shell: sh\njobs:\n  j:\n    runs-on: windows-latest\n"},
+		// A workflow with no job for Ubuntu is left as it is.
+		{"on: push\njobs:\n  j:\n    runs-on: windows-latest\n",
+			"on: push\njobs:\n  j:\n    runs-on: windows-latest\n"},
+	} {
+		if got := OnSystem(c.in, "windows-latest"); got != c.want {
+			t.Errorf("OnSystem(%q) =\n%s\nwant\n%s", c.in, got, c.want)
+		}
+	}
+}

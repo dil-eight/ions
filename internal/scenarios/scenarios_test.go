@@ -54,11 +54,16 @@ type scenario struct {
 	files map[string]string
 	// absent are files that must not be there.
 	absent []string
+	// windowsFails is the name, or the start of it, of the step that fails
+	// on GitHub's Windows runner, where the scenario runs with bash as the
+	// shell of run (OnSystem). Empty where it ends there as on Ubuntu.
+	windowsFails string
 }
 
 // SCENARIO_RUNS_ON, such as macos-latest, runs the jobs written for Ubuntu
-// on that label, as the check command does on GitHub (OnSystem): on a Mac,
-// ions then answers them as macOS and not as ubuntu-latest.
+// on that label, as the check command does on GitHub (OnSystem), on a
+// machine of that system. With windows-latest the scenarios that need the
+// tools of Linux and macOS run too, with bash, as on GitHub's Windows runner.
 func TestScenarios(t *testing.T) {
 	only := os.Getenv("SCENARIO")
 	runsOn := os.Getenv("SCENARIO_RUNS_ON")
@@ -67,6 +72,10 @@ func TestScenarios(t *testing.T) {
 		token = os.Getenv("GH_TOKEN")
 	}
 	cache := t.TempDir()
+	onWindows := strings.HasPrefix(runsOn, "windows")
+	if !ofThisMachine(runsOn) {
+		t.Skip("SCENARIO_RUNS_ON=" + runsOn + " runs on a machine of that system")
+	}
 
 	for _, sc := range scenarios {
 		if only != "" && !strings.Contains(sc.dir, only) {
@@ -74,6 +83,9 @@ func TestScenarios(t *testing.T) {
 		}
 		t.Run(sc.dir, func(t *testing.T) {
 			for _, need := range sc.needs {
+				if need == needUnix && onWindows {
+					continue // bash, as on GitHub's Windows runner
+				}
 				if reason := missing(need, token); reason != "" {
 					t.Skip(reason)
 				}
@@ -84,6 +96,18 @@ func TestScenarios(t *testing.T) {
 			run(t, sc, token, cache, runsOn)
 		})
 	}
+}
+
+// ofThisMachine reports whether a runner label is one of the system of this
+// machine, as SCENARIO_RUNS_ON must be.
+func ofThisMachine(label string) bool {
+	switch {
+	case strings.HasPrefix(label, "windows"):
+		return runtime.GOOS == "windows"
+	case strings.HasPrefix(label, "macos"):
+		return runtime.GOOS == "darwin"
+	}
+	return true
 }
 
 // missing says why this machine does not have what a scenario needs, or is
@@ -164,7 +188,7 @@ func run(t *testing.T, sc scenario, token, cache, runsOn string) {
 	}
 
 	var printed strings.Builder
-	var failedJobs, unsupported []string
+	var failedJobs, failedSteps, unsupported []string
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	conclusion, err := runner.Run(ctx, runner.Options{
@@ -183,6 +207,7 @@ func run(t *testing.T, sc scenario, token, cache, runsOn string) {
 		Emit: func(e event.Event) {
 			switch e.Kind {
 			case event.JobFinished:
+				t.Logf("job %s: %s", e.Name, e.Conclusion)
 				switch e.Conclusion {
 				case event.Failure, event.Cancelled:
 					failedJobs = append(failedJobs, e.Name)
@@ -199,6 +224,7 @@ func run(t *testing.T, sc scenario, token, cache, runsOn string) {
 			case event.StepFinished:
 				if e.Conclusion == event.Failure {
 					t.Logf("[%s] step failed: %s", e.Key, e.Name)
+					failedSteps = append(failedSteps, e.Name)
 				}
 			}
 		},
@@ -206,12 +232,19 @@ func run(t *testing.T, sc scenario, token, cache, runsOn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fails := sc.fails
+	if strings.HasPrefix(runsOn, "windows") && sc.windowsFails != "" {
+		fails = true
+		if len(failedSteps) != 1 || !strings.HasPrefix(failedSteps[0], sc.windowsFails) {
+			t.Errorf("the steps that failed: %q; on GitHub's Windows runner only %q", failedSteps, sc.windowsFails)
+		}
+	}
 	switch {
 	case len(unsupported) > 0:
 		t.Errorf("not supported: %v (the run: %s)", unsupported, conclusion)
-	case sc.fails && conclusion != event.Failure:
+	case fails && conclusion != event.Failure:
 		t.Errorf("the run must fail, and ended with %s", conclusion)
-	case !sc.fails && conclusion != event.Success:
+	case !fails && conclusion != event.Success:
 		t.Errorf("ended with %s, jobs that failed: %v", conclusion, failedJobs)
 	}
 	for name, want := range sc.files {

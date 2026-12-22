@@ -54,7 +54,7 @@ func main() {
 }
 
 func check(only []string, runsOn string, wait time.Duration) error {
-	fails, docker, err := expectations("internal/scenarios/table_test.go")
+	fails, docker, err := expectations("internal/scenarios/table_test.go", strings.HasPrefix(runsOn, "windows"))
 	if err != nil {
 		return err
 	}
@@ -226,8 +226,8 @@ func asksForUbuntu(name, runsOn string) bool {
 }
 
 // expectations reads from the table which scenarios must fail and which
-// need Docker.
-func expectations(file string) (fails, docker map[string]bool, err error) {
+// need Docker. On Windows those with windowsFails must fail too.
+func expectations(file string, windows bool) (fails, docker map[string]bool, err error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, nil, err
@@ -238,6 +238,11 @@ func expectations(file string) (fails, docker map[string]bool, err error) {
 	}
 	for _, m := range regexp.MustCompile(`(?m)^\s*\{dir: "([^"]+)".*\bneedDocker\b`).FindAllStringSubmatch(string(data), -1) {
 		docker[m[1]] = true
+	}
+	if windows {
+		for _, m := range regexp.MustCompile(`(?m)^\s*\{dir: "([^"]+)".*\bwindowsFails: `).FindAllStringSubmatch(string(data), -1) {
+			fails[m[1]] = true
+		}
 	}
 	return fails, docker, nil
 }
