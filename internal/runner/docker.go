@@ -55,6 +55,9 @@ func (s *stepRun) pull() (string, *int) {
 		return fail("Docker is needed for this step: %s", msg)
 	}
 	image := strings.TrimPrefix(s.act.loaded.action.Runs.Image, "docker://")
+	if strings.HasPrefix(image, "-") {
+		return fail("%v", notAnImage(image))
+	}
 	if r.o.Containers.PullMissing && r.imageHere(in.soft, image) {
 		s.output("Docker pull " + image + " skipped: the image is on this machine (--pull=missing)")
 		return event.Success, nil
@@ -153,6 +156,9 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 	}
 
 	image, err := s.dockerImage(la)
+	if err == nil && strings.HasPrefix(image, "-") {
+		err = notAnImage(image)
+	}
 	if err != nil {
 		return fail("%v", err)
 	}

@@ -230,7 +230,17 @@ func evalSpec(node *workflow.Node, ctx *expr.Context, id string) (*containerSpec
 		return nil, nil
 	}
 	spec.image = strings.TrimSpace(spec.image)
+	if strings.HasPrefix(spec.image, "-") {
+		return nil, notAnImage(spec.image)
+	}
 	return spec, nil
+}
+
+// notAnImage is the error for an image whose name starts with '-', which
+// Docker would take for an option of its own, such as one that mounts a
+// folder of this machine.
+func notAnImage(image string) error {
+	return fmt.Errorf("'%s' is not the name of an image: it starts with '-'.", image)
 }
 
 // dockerCmd runs a short docker command and gives what it printed.

@@ -239,6 +239,47 @@ jobs:
 	}
 }
 
+// TestAnImageIsNotAnOption refuses an image whose name Docker would take
+// for one of its options, such as one that mounts a folder of this machine.
+func TestAnImageIsNotAnOption(t *testing.T) {
+	needDocker(t)
+	outside := t.TempDir()
+	writeFile(t, outside, "secret.txt", "mac-secret\n")
+	flag := "--volume=" + outside + ":/mac"
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker://`+flag+`
+        with:
+          args: alpine:3 cat /mac/secret.txt
+  b:
+    runs-on: ubuntu-latest
+    container: "`+flag+`"
+    steps:
+      - run: echo b-ran
+  c:
+    runs-on: ubuntu-latest
+    services:
+      s:
+        image: "`+flag+`"
+    steps:
+      - run: echo c-ran
+`)
+	h.o.InPlace = false
+	h.o.Containers.PullMissing = true
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=failure b=failure c=failure")
+	for _, job := range []string{"a", "b", "c"} {
+		out := r.lines(job) + r.annotations(job)
+		if strings.Contains(out, "mac-secret") || strings.Contains(out, "-ran") || !strings.Contains(out, "is not the name of an image") {
+			t.Errorf("%s:\n%s", job, out)
+		}
+	}
+}
+
 // TestTheVolumesOfAJobAreItsOwn is a job that names a volume of Docker that
 // this machine has: with Strict it gets a new one, which goes with it.
 func TestTheVolumesOfAJobAreItsOwn(t *testing.T) {
