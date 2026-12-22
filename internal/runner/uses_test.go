@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dil-eight/ions/internal/action"
 )
@@ -24,6 +25,10 @@ const commit = "0123456789abcdef0123456789abcdef01234567"
 type fakeGitHub struct {
 	repos     map[string]map[string]string // "owner/repo" -> files
 	downloads atomic.Int32
+	// resolves counts the questions for the commit of a ref; each takes
+	// delay, and most is how many were asked at once.
+	resolves, asking, most atomic.Int32
+	delay                  time.Duration
 }
 
 func (g *fakeGitHub) serve(t *testing.T) *httptest.Server {
@@ -42,6 +47,16 @@ func (g *fakeGitHub) serve(t *testing.T) *httptest.Server {
 		}
 		switch parts[2] {
 		case "commits":
+			g.resolves.Add(1)
+			now := g.asking.Add(1)
+			for {
+				most := g.most.Load()
+				if now <= most || g.most.CompareAndSwap(most, now) {
+					break
+				}
+			}
+			time.Sleep(g.delay)
+			g.asking.Add(-1)
 			w.Write([]byte(commit))
 		case "tarball":
 			g.downloads.Add(1)
@@ -397,5 +412,64 @@ runs:
 	check(t, "jobs", r.jobs(), "a=success")
 	if !strings.Contains(r.lines("a"), "real checkout of other/thing into elsewhere") {
 		t.Errorf("log:\n%s", r.lines("a"))
+	}
+}
+
+// TestActionsOfAJobLoadTogether: the actions of a job are asked for at once,
+// not one after the other, and the log still names them in the order of the
+// steps.
+func TestActionsOfAJobLoadTogether(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: o/one@v1
+      - uses: o/two@v1
+      - uses: o/three@v1
+`)
+	act := "runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo ran\n"
+	g := withActions(t, h, map[string]map[string]string{
+		"o/one": {"action.yml": act}, "o/two": {"action.yml": act}, "o/three": {"action.yml": act},
+	})
+	g.delay = 300 * time.Millisecond
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "build=success")
+	if most := g.most.Load(); most != 3 {
+		t.Errorf("at most %d actions were asked for at once, want 3", most)
+	}
+	var order []string
+	for _, line := range strings.Split(r.lines("build"), "\n") {
+		if strings.HasPrefix(line, "Download action repository") {
+			order = append(order, strings.Fields(line)[3])
+		}
+	}
+	if got := strings.Join(order, " "); got != "'o/one@v1' 'o/two@v1' 'o/three@v1'" {
+		t.Errorf("downloads logged as %s", got)
+	}
+}
+
+// TestAnActionIsLoadedOnceForParallelJobs: jobs that run at once and use
+// the same action wait for one download and one question to GitHub.
+func TestAnActionIsLoadedOnceForParallelJobs(t *testing.T) {
+	h := prepare(t, `on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        n: [1, 2, 3, 4]
+    steps:
+      - uses: o/one@v1
+`)
+	g := withActions(t, h, map[string]map[string]string{
+		"o/one": {"action.yml": "runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo ran\n"},
+	})
+	g.delay = 200 * time.Millisecond
+	h.o.Parallel = 4
+	r := h.run(context.Background())
+	hasAll(t, "jobs", r.jobs(), "build[0]=success", "build[1]=success", "build[2]=success", "build[3]=success")
+	if n, d := g.resolves.Load(), g.downloads.Load(); n != 1 || d != 1 {
+		t.Errorf("GitHub was asked %d times and the action downloaded %d times, want once each", n, d)
 	}
 }

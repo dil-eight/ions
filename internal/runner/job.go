@@ -69,6 +69,11 @@ type jobRun struct {
 	// their expressions are worked out; nil and empty for those that are left out.
 	contSpec *containerSpec
 	svcSpecs []*containerSpec
+	// nodeAhead fetches the Node of the JavaScript actions once, before
+	// their steps; prefetching is that download, which the job waits for
+	// when it ends, so that it leaves nothing half written.
+	nodeAhead   sync.Once
+	prefetching sync.WaitGroup
 }
 
 var unsafeInPath = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -82,6 +87,8 @@ func (in *instance) run() {
 	r, job := in.r, in.js.job
 	start := r.o.now()
 	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}, images: map[string]string{}}
+	// After in.cancel below, which stops a download that is still going.
+	defer j.prefetching.Wait()
 	j.named = r.named(in.js, in)
 	var envErr error
 	if job.Environment != nil {

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/dil-eight/ions/internal/action"
 	"github.com/dil-eight/ions/internal/event"
@@ -62,14 +63,58 @@ func (r *run) store() *action.Store { return r.o.Actions }
 // cacheDir is the folder that keeps things between runs.
 func (r *run) cacheDir() string { return r.o.Actions.Dir }
 
+// loadCall is the loading of an action, which other jobs that use it wait
+// for.
+type loadCall struct {
+	done chan struct{}
+	la   *loaded
+	err  error
+}
+
 // loadRemote downloads an action from GitHub, or finds it in the cache, and
-// reads its action.yml. The same action is read once in a run.
+// reads its action.yml. The same action is read once in a run: jobs that
+// ask for it while it is loaded wait for it, and the one that loads it gets
+// the note. Actions that differ are loaded at the same time.
 func (r *run) loadRemote(ctx context.Context, ref action.Ref) (*loaded, string, error) {
-	r.actionsMu.Lock()
-	defer r.actionsMu.Unlock()
-	if la := r.loadedActions[ref.Raw]; la != nil {
-		return la, "", nil
+	for {
+		r.actionsMu.Lock()
+		if la := r.loadedActions[ref.Raw]; la != nil {
+			r.actionsMu.Unlock()
+			return la, "", nil
+		}
+		c := r.loading[ref.Raw]
+		if c == nil {
+			break // with the lock held, to start it
+		}
+		r.actionsMu.Unlock()
+		select {
+		case <-c.done:
+		case <-ctx.Done():
+			return nil, "", ctx.Err()
+		}
+		if c.err == nil {
+			return c.la, "", nil
+		}
+		// It failed for the job that loaded it, perhaps because that job
+		// was cancelled: this one tries for itself.
 	}
+	c := &loadCall{done: make(chan struct{})}
+	r.loading[ref.Raw] = c
+	r.actionsMu.Unlock()
+
+	la, note, err := r.fetchRemote(ctx, ref)
+	r.actionsMu.Lock()
+	if err == nil {
+		r.loadedActions[ref.Raw] = la
+	}
+	delete(r.loading, ref.Raw)
+	r.actionsMu.Unlock()
+	c.la, c.err = la, err
+	close(c.done)
+	return la, note, err
+}
+
+func (r *run) fetchRemote(ctx context.Context, ref action.Ref) (*loaded, string, error) {
 	fetched, err := r.store().Fetch(ctx, ref)
 	if err != nil {
 		return nil, "", err
@@ -78,9 +123,7 @@ func (r *run) loadRemote(ctx context.Context, ref action.Ref) (*loaded, string, 
 	if err != nil {
 		return nil, "", fmt.Errorf("The action %s: %v", ref.Raw, err)
 	}
-	la := &loaded{ref: ref, dir: fetched.Dir, sha: fetched.SHA, action: a}
-	r.loadedActions[ref.Raw] = la
-	return la, fetched.Note, nil
+	return &loaded{ref: ref, dir: fetched.Dir, sha: fetched.SHA, action: a}, fetched.Note, nil
 }
 
 // remote gives an action that setting up the job has loaded, or nil.
@@ -107,6 +150,19 @@ func (j *jobRun) setUp() string {
 		}
 	}
 
+	// Most actions from GitHub but those ions does itself are JavaScript
+	// actions, which run with Node 24. In a container that is a build ions
+	// downloads, the slowest part of a first run: its download starts with
+	// that of the actions. On this machine Node is mostly on PATH already.
+	for _, step := range in.js.job.Steps {
+		if j.contSpec == nil {
+			break
+		}
+		if ref, err := action.ParseRef(step.Uses); err == nil && ref.Kind == action.Remote && !ref.IsWorkflow() && builtinKind(step.Uses) == "" {
+			j.prefetchNode(workflow.ActionRuns{}.NodeVersion())
+			break
+		}
+	}
 	c, msg := j.loadUses(in.js.job.Steps)
 	if c != "" {
 		in.annotate(0, "error", msg)
@@ -126,6 +182,7 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 	if j.seenUses == nil {
 		j.seenUses = map[string]bool{}
 	}
+	pre := j.preload(steps)
 	for _, step := range steps {
 		if step.Uses == "" || j.seenUses[step.Uses] {
 			continue
@@ -150,7 +207,11 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 		case ref.IsWorkflow():
 			return failure("Step %d: %s is a reusable workflow, which a job calls, not a step.", step.Index+1, ref.Raw)
 		}
-		la, note, err := r.loadRemote(in.soft, ref)
+		got, ok := pre[step.Uses]
+		if !ok {
+			got.la, got.note, got.err = r.loadRemote(in.soft, ref)
+		}
+		la, note, err := got.la, got.note, got.err
 		if err != nil {
 			return failure("%v", err)
 		}
@@ -170,6 +231,100 @@ func (j *jobRun) loadUses(steps []*workflow.Step) (conclusion, msg string) {
 		}
 	}
 	return "", ""
+}
+
+// preloaded is an action loaded ahead of its turn in loadUses.
+type preloaded struct {
+	la   *loaded
+	note string
+	err  error
+}
+
+// preload loads the actions from GitHub that the steps use all at once, as
+// GitHub's runner resolves the actions of a job together, and not one after
+// the other. loadUses then goes through the steps in their order, so what it
+// says and where it stops do not change. Once a JavaScript action is loaded,
+// the Node it needs is fetched too, while the job goes on setting up.
+func (j *jobRun) preload(steps []*workflow.Step) map[string]preloaded {
+	in := j.in
+	r := in.r
+	var refs []action.Ref
+	seen := map[string]bool{}
+	for _, step := range steps {
+		if step.Uses == "" || j.seenUses[step.Uses] || seen[step.Uses] || builtinKind(step.Uses) != "" {
+			continue
+		}
+		ref, err := action.ParseRef(step.Uses)
+		if err != nil || ref.Kind != action.Remote || ref.IsWorkflow() {
+			continue
+		}
+		seen[step.Uses] = true
+		refs = append(refs, ref)
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	got := make([]preloaded, len(refs))
+	var wg sync.WaitGroup
+	for i, ref := range refs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p := &got[i]
+			p.la, p.note, p.err = r.loadRemote(in.soft, ref)
+			if p.err == nil && p.la.action.Runs.IsNode() {
+				j.prefetchNode(p.la.action.Runs.NodeVersion())
+			}
+		}()
+	}
+	wg.Wait()
+	out := map[string]preloaded{}
+	for i, ref := range refs {
+		out[ref.Raw] = got[i]
+	}
+	return out
+}
+
+// wantsNodeAhead reports whether the Node of the job's JavaScript actions
+// may be fetched before the step that needs it.
+func (j *jobRun) wantsNodeAhead() bool {
+	r := j.in.r
+	if r.store().Offline {
+		return false
+	}
+	if j.contSpec == nil {
+		return true
+	}
+	// Which build a container needs is known when it runs: GitHub's runner
+	// gives one that says it is Alpine the build for musl. Most images are
+	// not, and the one whose name says it is waits for its container.
+	return r.dockerProblem() == "" && !strings.Contains(strings.ToLower(j.contSpec.image), "alpine")
+}
+
+// prefetchNode fetches, once in the job, the Node a JavaScript action runs
+// with, so that its step finds it in the cache, or waits for the download to
+// end. It stops when the job does.
+func (j *jobRun) prefetchNode(major int) {
+	if !j.wantsNodeAhead() {
+		return
+	}
+	j.nodeAhead.Do(func() {
+		in := j.in
+		store := in.r.store()
+		arch := in.r.dockerArch
+		if arch == "" {
+			arch = "amd64"
+		}
+		j.prefetching.Add(1)
+		go func() {
+			defer j.prefetching.Done()
+			if j.contSpec == nil {
+				store.PrefetchNode(in.soft, major)
+			} else {
+				store.PrefetchNodeForLinux(in.soft, major, arch, false)
+			}
+		}()
+	})
 }
 
 // actKey names the use of an action: its step, and the way down to it

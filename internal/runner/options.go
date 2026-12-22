@@ -274,9 +274,11 @@ type run struct {
 	topGroup string
 
 	// loadedActions are the actions from GitHub that jobs have set up, by
-	// the uses key.
+	// the uses key; loading are those being downloaded, which other jobs
+	// wait for.
 	actionsMu     sync.Mutex
 	loadedActions map[string]*loaded
+	loading       map[string]*loadCall
 
 	// artifacts are what upload-artifact kept in this run.
 	artifacts *artifactStore
@@ -336,7 +338,7 @@ func newRun(o Options) (*run, error) {
 		o.Actions = &action.Store{Dir: filepath.Join(dir, "ions")}
 	}
 
-	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}, loadedActions: map[string]*loaded{}}
+	r := &run{o: o, w: o.Workflow, hard: o.Hard, jobs: map[string]*jobState{}, loadedActions: map[string]*loaded{}, loading: map[string]*loadCall{}}
 	r.labels = hostLabels(o.goos, o.goarch, o.HostLabels)
 	if o.NoHost {
 		r.labels = map[string]bool{}
