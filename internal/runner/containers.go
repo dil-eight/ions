@@ -645,7 +645,7 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 	in, r := j.in, j.in.r
 	c := j.cont
 	boxWorkspace := boxWorkspace(r.repositoryName())
-	home := filepath.Join(j.temp, "_github_home")
+	home := j.home
 	toolCache := j.toolCache
 	nodes := r.store().NodeFolder()
 	for _, dir := range []string{home, toolCache, j.actionsView, nodes} {

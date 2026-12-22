@@ -66,8 +66,16 @@ type jobRun struct {
 	// the runner, so the paths of the expressions are those its steps see.
 	standIn bool
 	// eventHost is the file of the event on this machine, which
-	// github.event_path names unless the job is a stand-in.
+	// github.event_path names unless the job is a stand-in: the job's own
+	// copy, as on GitHub, where it is on the machine of the job.
 	eventHost string
+	// home is the folder that is /github/home in the containers of the
+	// job. GitHub's runner has it in the temp folder; for a job in a
+	// container it is outside the folders the container shares with this
+	// machine, since Docker mounts it into the container of a Docker action
+	// later, and would mount the folder of this machine that a link put in
+	// its place named.
+	home string
 	// actionsView is the folder of the actions from GitHub that the
 	// container of the job sees: those the job uses, not every one this
 	// machine keeps, which may be of other repositories, private ones too.
@@ -215,6 +223,7 @@ func (in *instance) prepare(j *jobRun) string {
 	base := filepath.Join(r.temp, unsafeInPath.ReplaceAllString(in.key, "_"))
 	j.temp, j.files = filepath.Join(base, "temp"), filepath.Join(base, "files")
 	j.private = filepath.Join(base, "private")
+	j.home = filepath.Join(j.temp, "_github_home")
 	j.workspace = r.o.Dir
 	j.toolCache = filepath.Join(r.cacheDir(), "tool-cache")
 	if !r.o.InPlace {
@@ -242,6 +251,7 @@ func (in *instance) prepare(j *jobRun) string {
 		// folder at once and break each other's copy.
 		j.toolCache = filepath.Join(base, "tool-cache")
 		j.actionsView = filepath.Join(base, "actions")
+		j.home = filepath.Join(base, "home")
 		for _, dir := range []string{j.toolCache, j.actionsView} {
 			if err := os.MkdirAll(dir, 0o700); err != nil {
 				return fail("%v", err)
@@ -283,7 +293,27 @@ func (in *instance) prepare(j *jobRun) string {
 		v, _ := github.Get(key)
 		return expr.ToString(v)
 	}
-	j.eventHost = value("event_path")
+	if run := value("event_path"); run != "" {
+		// A job has a copy of its own, so that what one writes there another
+		// does not read: in the temp folder, as on GitHub, or for a job in a
+		// container outside the folders it shares with this machine, which
+		// Docker mounts it from.
+		dir := filepath.Join(j.temp, "_github_workflow")
+		if j.contSpec != nil {
+			dir = filepath.Join(base, "workflow")
+		}
+		data, err := os.ReadFile(run)
+		if err == nil {
+			err = os.MkdirAll(dir, 0o755)
+		}
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, "event.json"), data, 0o644)
+		}
+		if err != nil {
+			return fail("%v", err)
+		}
+		j.eventHost = filepath.Join(dir, "event.json")
+	}
 	temp, toolCache, workspace, eventPath := j.temp, j.toolCache, j.workspace, j.eventHost
 	if j.standIn {
 		temp, toolCache, workspace = boxTemp, boxToolCache, boxWorkspace(r.repositoryName())
@@ -299,7 +329,7 @@ func (in *instance) prepare(j *jobRun) string {
 		Set("tool_cache", toolCache).
 		Set("environment", "self-hosted"))
 	github.Set("workspace", workspace)
-	if _, ok := github.Get("event_path"); ok {
+	if j.eventHost != "" {
 		github.Set("event_path", eventPath)
 	}
 	j.named.Set("github", github)

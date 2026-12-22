@@ -280,6 +280,50 @@ jobs:
 	}
 }
 
+// TestADockerActionGetsTheFilesOfItsJob gives a Docker action of a job in a
+// container the home of the job and its copy of the event, whatever a step
+// put in their place in the temp folder, and keeps what one job writes to the
+// event from another.
+func TestADockerActionGetsTheFilesOfItsJob(t *testing.T) {
+	needDocker(t)
+	outside := t.TempDir()
+	writeFile(t, outside, "secret.txt", "mac-secret\n")
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: linux
+    steps:
+      - run: |
+          echo kept > /github/home/kept.txt
+          rm -rf /__w/_temp/_github_home /__w/_temp/_github_workflow
+          ln -s `+outside+` /__w/_temp/_github_home
+          ln -s `+outside+` /__w/_temp/_github_workflow
+      - uses: docker://alpine:3
+        with:
+          entrypoint: sh
+          args: -c "echo home=$(cat /github/home/kept.txt) secret=$(cat /github/home/secret.txt 2>/dev/null); echo written > /github/home/from-action.txt; echo tampered > /github/workflow/event.json"
+      - run: echo "a-event=$(cat "$GITHUB_EVENT_PATH")"
+  b:
+    needs: a
+    runs-on: linux
+    steps:
+      - run: echo "b-event=$(head -c 1 "$GITHUB_EVENT_PATH")"
+`)
+	h.o.InPlace = false
+	h.o.Platforms = map[string]string{"linux": "alpine:3"}
+	h.o.Containers = ContainerSettings{Labels: []string{"ions.test=home"}, NoDockerSocket: true, Strict: true, PullMissing: true}
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success b=success")
+	out := r.lines("a") + "\n" + r.lines("b")
+	for _, want := range []string{"home=kept secret=", "a-event=tampered", "b-event={"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+	check(t, "outside", listFolder(t, outside), "secret.txt")
+}
+
 // TestTheVolumesOfAJobAreItsOwn is a job that names a volume of Docker that
 // this machine has: with Strict it gets a new one, which goes with it.
 func TestTheVolumesOfAJobAreItsOwn(t *testing.T) {

@@ -173,7 +173,7 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 
 	s.ownImage = true
 	return s.supervise(env, extra, func(ctx context.Context, penv []string) (int, error) {
-		home := filepath.Join(j.temp, "_github_home")
+		home := j.home
 		if err := os.MkdirAll(home, 0o700); err != nil {
 			return -1, err
 		}
