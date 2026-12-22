@@ -61,6 +61,12 @@ type jobRun struct {
 	filesRoot *os.Root
 	// private is a folder of the job that no container sees.
 	private string
+	// actionsView is the folder of the actions from GitHub that the
+	// container of the job sees: those the job uses, not every one this
+	// machine keeps, which may be of other repositories, private ones too.
+	// "" for a job without a container.
+	actionsView string
+	viewMu      sync.Mutex
 	// toolCache is where setup actions install tools: a folder of the
 	// job's own for a job in a container, as a GitHub-hosted runner starts
 	// with none, else the cache folder's, shared as on a self-hosted runner.
@@ -227,8 +233,11 @@ func (in *instance) prepare(j *jobRun) string {
 		// Parallel jobs in containers would install the same tool into one
 		// folder at once and break each other's copy.
 		j.toolCache = filepath.Join(base, "tool-cache")
-		if err := os.MkdirAll(j.toolCache, 0o700); err != nil {
-			return fail("%v", err)
+		j.actionsView = filepath.Join(base, "actions")
+		for _, dir := range []string{j.toolCache, j.actionsView} {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return fail("%v", err)
+			}
 		}
 	}
 	// A job with containers on a runner of macOS fails before its first
@@ -251,6 +260,8 @@ func (in *instance) prepare(j *jobRun) string {
 		for _, dir := range dirs {
 			os.Chmod(dir, 0o777)
 		}
+		// Read-only in the container, which reads it as anybody.
+		os.Chmod(j.actionsView, 0o755)
 	}
 	if j.contSpec != nil && r.dockerProblem() == "" {
 		// The steps run in a Linux container.

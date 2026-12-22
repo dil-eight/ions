@@ -284,6 +284,40 @@ jobs:
 	}
 }
 
+// TestAContainerJobSeesOnlyItsActions is a job in a container next to an
+// action of another repository that this machine keeps.
+func TestAContainerJobSeesOnlyItsActions(t *testing.T) {
+	needDocker(t)
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container: alpine:3
+    steps:
+      - uses: octo/used@v1
+      - run: |
+          ls /__w/_actions /__w/_actions/octo
+          test -e /__w/_actions/octo/private && echo "private=seen" || echo "private=hidden"
+          touch /__w/_actions/octo/used/x 2>/dev/null && echo "write=yes" || echo "write=no"
+`)
+	h.o.InPlace = false
+	withActions(t, h, map[string]map[string]string{
+		"octo/used": {
+			"action.yml": "runs:\n  using: composite\n  steps:\n    - run: cat \"$GITHUB_ACTION_PATH/f.txt\"\n      shell: sh\n",
+			"f.txt":      "from-the-action\n",
+		},
+	})
+	writeFile(t, filepath.Join(h.o.Actions.Dir, "actions", "octo", "private", commit), "secret.txt", "private-code\n")
+	r := h.run(context.Background())
+	check(t, "jobs", r.jobs(), "a=success")
+	out := r.lines("a")
+	for _, want := range []string{"from-the-action", "private=hidden", "write=no"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 // fakeBox gives a job the shares of a container that mounts the folders, as
 // startJobContainer does, without Docker.
 func fakeBox(t *testing.T, mounts ...mount) *jobRun {

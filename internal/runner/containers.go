@@ -52,6 +52,11 @@ type containers struct {
 	// path is the PATH of that container.
 	path   string
 	mounts []mount
+	// aliases are folders of this machine that toBox gives the path of in
+	// the container, though they are not mounted: the actions a job uses
+	// are put in the folder that is mounted where they are (see
+	// exposeAction).
+	aliases []mount
 	// shares are the folders of the mounts, which ions reads and writes
 	// for the job only through them (see shared.go).
 	shares  []*share
@@ -73,11 +78,12 @@ func (c *containers) toBox(path string) string {
 		return path
 	}
 	clean := filepath.Clean(path)
+	all := append(append([]mount{}, c.mounts...), c.aliases...)
 	best := -1
-	for i, m := range c.mounts {
+	for i, m := range all {
 		h := filepath.Clean(m.host)
 		if clean == h || strings.HasPrefix(clean, h+string(filepath.Separator)) {
-			if best < 0 || len(h) > len(filepath.Clean(c.mounts[best].host)) {
+			if best < 0 || len(h) > len(filepath.Clean(all[best].host)) {
 				best = i
 			}
 		}
@@ -85,7 +91,7 @@ func (c *containers) toBox(path string) string {
 	if best < 0 {
 		return path
 	}
-	m := c.mounts[best]
+	m := all[best]
 	rest := strings.TrimPrefix(clean, filepath.Clean(m.host))
 	return m.box + filepath.ToSlash(rest)
 }
@@ -632,9 +638,8 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 	boxWorkspace := "/__w/" + repo + "/" + repo
 	home := filepath.Join(j.temp, "_github_home")
 	toolCache := j.toolCache
-	actions := filepath.Join(r.cacheDir(), "actions")
 	nodes := r.store().NodeFolder()
-	for _, dir := range []string{home, toolCache, actions, nodes} {
+	for _, dir := range []string{home, toolCache, j.actionsView, nodes} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
@@ -646,12 +651,13 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 		{host: j.temp, box: boxTemp},
 		{host: j.files, box: boxFiles},
 		{host: toolCache, box: boxToolCache},
-		// The actions are kept between runs: a job may read them, but not
-		// change what a later run executes.
-		{host: actions, box: boxActions, readOnly: true},
+		// The actions the job uses, which it may read, but not change for
+		// a later job.
+		{host: j.actionsView, box: boxActions, readOnly: true},
 		{host: nodes, box: boxNode, readOnly: true},
 		{host: home, box: boxHome},
 	}
+	c.aliases = []mount{{host: filepath.Join(r.cacheDir(), "actions"), box: boxActions}}
 	shares, err := openShares(c.mounts)
 	if err != nil {
 		return err

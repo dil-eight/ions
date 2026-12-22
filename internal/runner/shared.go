@@ -576,3 +576,85 @@ func (j *jobRun) openForHash(name string) (io.ReadCloser, error) {
 	}
 	return f, nil
 }
+
+// exposeAction puts the repository of an action from GitHub that the job uses
+// into the folder of actions its container sees, where it is under the same
+// path as in the cache of actions. The files are links to those in the cache
+// where the two folders are on one disk, else copies.
+func (j *jobRun) exposeAction(dir string) error {
+	if j.actionsView == "" {
+		return nil
+	}
+	store := filepath.Join(j.in.r.cacheDir(), "actions")
+	rel, err := filepath.Rel(store, dir)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if len(parts) < 3 {
+		return nil
+	}
+	repo := filepath.Join(parts[:3]...) // owner, name, commit
+	j.viewMu.Lock()
+	defer j.viewMu.Unlock()
+	dst := filepath.Join(j.actionsView, repo)
+	if _, err := os.Lstat(dst); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	// Made whole aside, so that the container never sees half of it.
+	tmp, err := os.MkdirTemp(filepath.Dir(dst), "."+parts[2]+"-")
+	if err != nil {
+		return err
+	}
+	if err := linkTree(filepath.Join(store, repo), tmp); err != nil {
+		os.RemoveAll(tmp)
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+// linkTree makes dst hold what src holds, with hard links to its files where
+// it can, and its links as links.
+func linkTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		to := filepath.Join(dst, rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		switch {
+		case d.IsDir():
+			if err := os.MkdirAll(to, 0o755); err != nil {
+				return err
+			}
+			return os.Chmod(to, info.Mode().Perm()|0o555)
+		case info.Mode()&fs.ModeSymlink != 0:
+			target, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(target, to)
+		case info.Mode().IsRegular():
+			if os.Link(p, to) == nil {
+				return nil
+			}
+			in, err := os.Open(p)
+			if err != nil {
+				return err
+			}
+			defer in.Close()
+			return writeNewFile(to, info.Mode().Perm(), in)
+		}
+		return nil
+	})
+}

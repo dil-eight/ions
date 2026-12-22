@@ -386,6 +386,9 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 	default:
 		return nil, fmt.Errorf("%s is not an action ions can run.", step.Uses)
 	}
+	if err := j.exposeAction(la.dir); err != nil {
+		return nil, err
+	}
 	act := &actionRun{step: step, f: f, loaded: la, state: map[string]string{}}
 	j.acts[j.keyOf(f, step)] = act
 	return act, nil
