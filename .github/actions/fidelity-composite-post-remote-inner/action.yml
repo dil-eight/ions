@@ -1,0 +1,12 @@
+name: Fidelity composite post remote inner
+description: A composite action used from GitHub that uses an action from GitHub with a post, for fidelity-composite-post-remote.
+inputs:
+  word:
+    description: A word to pass on.
+    default: none
+runs:
+  using: composite
+  steps:
+    - uses: dil-eight/ions/.github/actions/fidelity-post@main
+      with:
+        word: ${{ inputs.word }}-inner

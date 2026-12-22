@@ -47,3 +47,10 @@ jobs:
         with:
           word: six
           fail-main: 'true'
+  from-github:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Used from GitHub
+        uses: dil-eight/ions/.github/actions/fidelity-composite-post-remote@main
+        with:
+          word: seven
