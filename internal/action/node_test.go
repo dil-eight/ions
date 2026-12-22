@@ -256,3 +256,19 @@ func TestNodePlatformNames(t *testing.T) {
 		}
 	}
 }
+
+// TestPrefetchNodeLeavesItsNoteToTheStep: Node downloaded ahead is found by
+// the step that asks for it, with the note of the download, once.
+func TestPrefetchNodeLeavesItsNoteToTheStep(t *testing.T) {
+	server, downloads := fakeNode(t, "v20.19.0", false)
+	defer server.Close()
+	store := &Store{Dir: t.TempDir(), NodeURL: server.URL, lookPath: func(string) (string, error) { return "", errors.New("no node") }}
+	store.PrefetchNode(context.Background(), 20)
+	path, note, err := store.NodeFor(context.Background(), 20)
+	if err != nil || !strings.Contains(note, "was downloaded") || *downloads != 1 {
+		t.Fatalf("after the prefetch: %q, %q, %v, downloads = %d", path, note, err, *downloads)
+	}
+	if _, note, _ := store.NodeFor(context.Background(), 20); note != "" {
+		t.Errorf("the note was given twice: %q", note)
+	}
+}

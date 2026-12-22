@@ -26,6 +26,16 @@ import (
 // build kept from an earlier download; and a download of the official build
 // from nodejs.org, checked against the checksum that site publishes.
 func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err error) {
+	return s.claim(s.nodeFor(ctx, major))
+}
+
+// PrefetchNode gets what NodeFor gives ahead of the step that asks for it,
+// which then waits for it, and gets the note of the download.
+func (s *Store) PrefetchNode(ctx context.Context, major int) {
+	s.keep(s.nodeFor(ctx, major))
+}
+
+func (s *Store) nodeFor(ctx context.Context, major int) (path, note string, err error) {
 	if s.NodeBinary != "" {
 		return s.NodeBinary, "", nil
 	}
@@ -52,6 +62,41 @@ func (s *Store) NodeFor(ctx context.Context, major int) (path, note string, err 
 // library is musl, such as Alpine, which the builds of nodejs.org do not
 // run on.
 func (s *Store) NodeForLinux(ctx context.Context, major int, goarch string, musl bool) (path, note string, err error) {
+	return s.claim(s.nodeForLinux(ctx, major, goarch, musl))
+}
+
+// PrefetchNodeForLinux gets what NodeForLinux gives ahead of the step that
+// asks for it, as PrefetchNode does.
+func (s *Store) PrefetchNodeForLinux(ctx context.Context, major int, goarch string, musl bool) {
+	s.keep(s.nodeForLinux(ctx, major, goarch, musl))
+}
+
+// keep holds the note of a build that was downloaded ahead, for claim.
+func (s *Store) keep(path, note string, err error) {
+	if err != nil || note == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fresh == nil {
+		s.fresh = map[string]string{}
+	}
+	s.fresh[path] = note
+}
+
+// claim gives a build the note of its download ahead, once.
+func (s *Store) claim(path, note string, err error) (string, string, error) {
+	if err != nil || note != "" {
+		return path, note, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	note = s.fresh[path]
+	delete(s.fresh, path)
+	return path, note, nil
+}
+
+func (s *Store) nodeForLinux(ctx context.Context, major int, goarch string, musl bool) (path, note string, err error) {
 	l := s.lock("node")
 	l.Lock()
 	defer l.Unlock()
@@ -246,28 +291,49 @@ func (s *Store) muslBuild(ctx context.Context, major int, goarch string) (path, 
 // install downloads an archive of Node, checks it against its checksum and
 // unpacks it into the cache. flat: the files of the archive are not in a
 // folder of their own.
+//
+// A .tar.gz is unpacked as it arrives, into a folder of its own that is
+// thrown away when the checksum does not match at the end: the download, the
+// checksum and the unpacking take the time of the slowest of them, and the
+// archive is not held in memory.
 func (s *Store) install(ctx context.Context, url, sum, version, suffix, ext, goos, from string, flat bool) (path, note string, err error) {
 	root := filepath.Join(s.Dir, "node")
-	data, err := s.get(ctx, url)
-	if err != nil {
-		return "", "", fmt.Errorf("Unable to download Node %s: %v", version, err)
-	}
-	if got := sha256.Sum256(data); hex.EncodeToString(got[:]) != strings.ToLower(sum) {
-		return "", "", fmt.Errorf("The download of Node %s does not match its published checksum, and was not used.", version)
-	}
-
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", "", err
 	}
 	tmp := filepath.Join(root, ".tmp-"+randomName())
 	defer os.RemoveAll(tmp)
+	mismatch := fmt.Errorf("The download of Node %s does not match its published checksum, and was not used.", version)
 	if ext == ".zip" {
-		err = unzip(data, tmp)
+		data, err := s.get(ctx, url)
+		if err != nil {
+			return "", "", fmt.Errorf("Unable to download Node %s: %v", version, err)
+		}
+		if got := sha256.Sum256(data); hex.EncodeToString(got[:]) != strings.ToLower(sum) {
+			return "", "", mismatch
+		}
+		if err := unzip(data, tmp); err != nil {
+			return "", "", fmt.Errorf("Unable to unpack Node %s: %v", version, err)
+		}
 	} else {
-		err = untarFrom(bytes.NewReader(data), tmp, !flat)
-	}
-	if err != nil {
-		return "", "", fmt.Errorf("Unable to unpack Node %s: %v", version, err)
+		body, err := s.open(ctx, url)
+		if err != nil {
+			return "", "", fmt.Errorf("Unable to download Node %s: %v", version, err)
+		}
+		defer body.Close()
+		hash := sha256.New()
+		read := io.TeeReader(body, hash)
+		unpacked := untarFrom(read, tmp, !flat)
+		// The checksum is of the whole file, past the end of the archive.
+		if _, err := io.Copy(io.Discard, read); err != nil {
+			return "", "", fmt.Errorf("Unable to download Node %s: %v", version, err)
+		}
+		if hex.EncodeToString(hash.Sum(nil)) != strings.ToLower(sum) {
+			return "", "", mismatch
+		}
+		if unpacked != nil {
+			return "", "", fmt.Errorf("Unable to unpack Node %s: %v", version, unpacked)
+		}
 	}
 	target := filepath.Join(root, version+suffix)
 	if err := os.Rename(tmp, target); err != nil {
@@ -371,6 +437,16 @@ func nodeVersion(program string) (int, error) {
 }
 
 func (s *Store) get(ctx context.Context, url string) ([]byte, error) {
+	body, err := s.open(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	return io.ReadAll(body)
+}
+
+// open starts a download, and gives what arrives.
+func (s *Store) open(ctx context.Context, url string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
@@ -380,11 +456,11 @@ func (s *Store) get(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return nil, fmt.Errorf("%s answered %s", url, resp.Status)
 	}
-	return io.ReadAll(resp.Body)
+	return resp.Body, nil
 }
 
 // unzip unpacks a .zip into dir, without the folder all its files are in.

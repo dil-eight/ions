@@ -52,6 +52,9 @@ type Store struct {
 
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
+	// fresh are the notes of the builds of Node downloaded ahead of the
+	// steps that use them, by program.
+	fresh map[string]string
 }
 
 // Fetched is an action in the cache.
