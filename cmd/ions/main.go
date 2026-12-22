@@ -105,7 +105,7 @@ Flags:
 
 Actions from GitHub are downloaded with the token in GITHUB_TOKEN or GH_TOKEN, if
 there is one; it is sent to api.github.com, or the address of --api-url, and
-nowhere else.
+nowhere else: the steps of the jobs do not get it.
 
 Exit codes:
   0  success       1  failure       2  wrong usage or an invalid workflow file
@@ -158,6 +158,20 @@ func tokenFromEnv() string {
 		}
 	}
 	return ""
+}
+
+// withoutToken gives an environment without the variables tokenFromEnv
+// reads.
+func withoutToken(env []string) []string {
+	var out []string
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.EqualFold(name, "GITHUB_TOKEN") || strings.EqualFold(name, "GH_TOKEN") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
 }
 
 // defaultCache is the folder that keeps actions and Node between runs.
@@ -234,6 +248,10 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	o := runner.Options{
+		// The token in the environment is for downloading actions: a step
+		// gets none, as on GitHub, where a token reaches a step only
+		// through secrets or github.token.
+		Env:       withoutToken(os.Environ()),
 		Dir:       *dir,
 		InPlace:   *inPlace,
 		Event:     *eventName,

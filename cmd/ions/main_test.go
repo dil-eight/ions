@@ -413,3 +413,10 @@ jobs:
 		t.Error(err)
 	}
 }
+
+func TestTheStepsGetNoToken(t *testing.T) {
+	got := withoutToken([]string{"PATH=/bin", "GITHUB_TOKEN=a", "GH_TOKEN=b", "GITHUB_TOKEN_X=c", "gh_token=d"})
+	if strings.Join(got, " ") != "PATH=/bin GITHUB_TOKEN_X=c" {
+		t.Errorf("withoutToken = %q", got)
+	}
+}

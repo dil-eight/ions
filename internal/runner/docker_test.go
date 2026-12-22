@@ -60,11 +60,13 @@ jobs:
           FROM_STEP: st
         with:
           entrypoint: sh
-          args: -c "echo \"hello $FROM_STEP $FROM_WORKFLOW $GITHUB_REPOSITORY\"; echo made=yes >> $GITHUB_OUTPUT; echo from-container > /github/workspace/written.txt; test -z \"$SECRET_HOST_VAR\" && echo no-host-env"
+          args: -c "echo \"hello $FROM_STEP $FROM_WORKFLOW $GITHUB_REPOSITORY\"; echo made=yes >> $GITHUB_OUTPUT; echo from-container > /github/workspace/written.txt; test -z \"$SECRET_HOST_VAR$GITHUB_HOST_VAR\" && echo no-host-env"
       - run: echo "output ${{ steps.d.outputs.made }}"; cat written.txt
 `)
 	h.o.InPlace = false
-	h.o.Env = append(os.Environ(), "SECRET_HOST_VAR=leak")
+	// A name of GitHub's in the environment of this machine is not the
+	// step's either, as the token ions downloads actions with.
+	h.o.Env = append(os.Environ(), "SECRET_HOST_VAR=leak", "GITHUB_HOST_VAR=leak")
 	withActions(t, h, nil)
 	r := h.run(context.Background())
 	check(t, "jobs", r.jobs()+"\n"+r.annotations("a"), "a=success\n")

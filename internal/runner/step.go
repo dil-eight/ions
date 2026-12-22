@@ -54,6 +54,10 @@ type stepRun struct {
 	act *actionRun
 	// boxed is set while the step runs a process in the container of the job.
 	boxed bool
+	// ownImage is set for a step that runs the container of a Docker
+	// action, which gets the environment of the step and not that of this
+	// machine.
+	ownImage bool
 	// number is the number the events of the step carry; a step of a
 	// composite action has that of the step that uses it. uid is
 	// different for every step that runs, and names its files.
@@ -882,7 +886,7 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 		values[k], names[k] = value, name
 	}
 	boxed := s.boxed && j.inBox() != nil
-	if !boxed {
+	if !boxed && !s.ownImage {
 		// A process in a container has what the image gives it, not the
 		// environment of this machine.
 		for _, kv := range r.o.Env {
