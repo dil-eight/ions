@@ -87,9 +87,10 @@ A set of scenarios: a workflow and the result recorded from a real GitHub run of
 Runnir's local runs use ions since 2026-12-17, as its [ADR 0010](https://github.com/dil-eight/runnir/blob/main/docs/decisions/0010-ions-for-local-runs.md) records. ions replaces act outright: there is no switch between the two, and no installed version to choose.
 
 - Runnir builds ions from the module pinned in its `third_party/ions` and bundles it with the app and in its command-line archives. Moving the pin is a change in Runnir of its own, with Runnir's local-run tests run against a real engine.
-- Every run has a fixed command line: `run --always --events=json` with the lane's copy of the workflow, secrets and variables through `--secrets-file` and `--vars-file` from pipes ions inherits, `--container-label`, `--container-cpus` and `--container-memory`, `--no-docker-socket`, `--strict-containers`, `--no-host` with `--host-labels` for the jobs ticked to run on the Mac, and `--platform` for each runner label Runnir stands in for. No token reaches ions.
+- Every run has a fixed command line: `run --always --events=json` with the lane's copy of the workflow, secrets and variables through `--secrets-file` and `--vars-file` from pipes ions inherits, `--container-label`, `--container-cpus` and `--container-memory`, `--no-docker-socket`, `--strict-containers`, `--pull=missing`, `--no-host` with `--host-labels` for the jobs ticked to run on the Mac, and `--platform` for each runner label Runnir stands in for. No token reaches ions.
 - Runnir's Core reads the [events](events.md) into its local run model and the exit code into how the run ended. What ions cannot run is shown as not supported locally, with the reason.
 - With `--no-host` and `--platform`, a job that runs on the runner itself on GitHub runs in Runnir in a container of the image, as a job with a `container:` does on GitHub. [differences.md](differences.md) says what that changes.
+- With `--pull=missing` an image the engine has is used without asking its registry, as act's `--pull=false` did in Runnir; GitHub asks it before every job.
 - These flags, the event schema and the exit codes are what Runnir depends on: a change to one of them is a change for Runnir too.
 
 ## Order of work
