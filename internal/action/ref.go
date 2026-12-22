@@ -61,7 +61,7 @@ func ParseRef(uses string) (Ref, error) {
 	}
 	path, version := uses[:at], uses[at+1:]
 	parts := strings.SplitN(path, "/", 3)
-	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+	if len(parts) < 2 || !gitHubName(parts[0]) || !gitHubName(parts[1]) {
 		return r, bad
 	}
 	r.Kind, r.Owner, r.Repo, r.Version = Remote, parts[0], parts[1], version
@@ -69,6 +69,22 @@ func ParseRef(uses string) (Ref, error) {
 		r.Path = strings.Trim(parts[2], "/")
 	}
 	return r, nil
+}
+
+// gitHubName reports whether s can be the name of an owner or a repository
+// on GitHub: letters, digits, '-', '_' and '.', and not . or .., which would
+// lead the folder of the action in the cache, or the address it is
+// downloaded from, out of where they belong.
+func gitHubName(s string) bool {
+	if s == "" || s == "." || s == ".." {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return true
 }
 
 // IsWorkflow reports whether a Remote or Local ref names a reusable workflow

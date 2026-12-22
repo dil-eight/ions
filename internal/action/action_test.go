@@ -33,7 +33,7 @@ func TestParseRef(t *testing.T) {
 			t.Errorf("%q = %+v, %v; want %+v", c.uses, got, err, c.want)
 		}
 	}
-	for _, bad := range []string{"", "checkout", "actions/checkout", "actions@v4", "/x@v1", "a/@v1", "a/b@", "docker://"} {
+	for _, bad := range []string{"", "checkout", "actions/checkout", "actions@v4", "/x@v1", "a/@v1", "a/b@", "docker://", "../../x@v1", "a/..@v1", "a b/c@v1", "a/b%2f..@v1", `a\\..\\b/c@v1`} {
 		if _, err := ParseRef(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
