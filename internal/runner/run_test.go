@@ -493,6 +493,31 @@ jobs:
 	check(t, "without fail-fast", r.jobs(), "test[0]=success test[1]=failure test[2]=success")
 }
 
+// TestFailFastCancelsRunning: the jobs of the matrix that are running when
+// one fails are cancelled too, as GitHub's macOS runner did in the scenario
+// matrix-fail-fast, where the other two were still running.
+func TestFailFastCancelsRunning(t *testing.T) {
+	h := prepare(t, `
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        n: [1, 2, 3]
+    steps:
+      - run: if [ "${{ matrix.n }}" = 2 ]; then sleep 1; exit 1; fi; sleep 60
+`)
+	h.o.Parallel = 3
+	start := time.Now()
+	r := h.run(context.Background())
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("the run took %s: the running jobs were not stopped", took)
+	}
+	hasAll(t, "jobs", r.jobs(), "test[0]=cancelled", "test[1]=failure", "test[2]=cancelled")
+	check(t, "conclusion", r.conclusion, "failure")
+}
+
 func TestNotSupported(t *testing.T) {
 	r := runWorkflow(t, `
 on: push

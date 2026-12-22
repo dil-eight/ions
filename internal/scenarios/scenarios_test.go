@@ -56,8 +56,12 @@ type scenario struct {
 	absent []string
 }
 
+// SCENARIO_RUNS_ON, such as macos-latest, runs the jobs written for Ubuntu
+// on that label, as the check command does on GitHub (OnSystem): on a Mac,
+// ions then answers them as macOS and not as ubuntu-latest.
 func TestScenarios(t *testing.T) {
 	only := os.Getenv("SCENARIO")
+	runsOn := os.Getenv("SCENARIO_RUNS_ON")
 	token := os.Getenv("GITHUB_TOKEN")
 	if token == "" {
 		token = os.Getenv("GH_TOKEN")
@@ -73,8 +77,11 @@ func TestScenarios(t *testing.T) {
 				if reason := missing(need, token); reason != "" {
 					t.Skip(reason)
 				}
+				if need == needDocker && runsOn != "" && !strings.HasPrefix(runsOn, "ubuntu-") {
+					t.Skip("GitHub's runner of " + runsOn + " has no Linux containers")
+				}
 			}
-			run(t, sc, token, cache)
+			run(t, sc, token, cache, runsOn)
 		})
 	}
 }
@@ -112,7 +119,7 @@ func missing(need, token string) string {
 	return ""
 }
 
-func run(t *testing.T, sc scenario, token, cache string) {
+func run(t *testing.T, sc scenario, token, cache, runsOn string) {
 	// The steps write into the folder they run in: every run has its own
 	// copy.
 	work := t.TempDir()
@@ -122,6 +129,9 @@ func run(t *testing.T, sc scenario, token, cache string) {
 			t.Fatalf("copy: %v: %s", err, out)
 		}
 		copyTree(t, src, work)
+	}
+	if runsOn != "" {
+		onSystem(t, work, runsOn)
 	}
 	eventName := sc.event
 	if eventName == "" {
@@ -218,6 +228,22 @@ func run(t *testing.T, sc scenario, token, cache string) {
 	for _, text := range sc.hidden {
 		if strings.Contains(printed.String(), text) {
 			t.Errorf("the output has %q, which must be masked", text)
+		}
+	}
+}
+
+// onSystem rewrites the workflows of a scenario's copy so that its jobs for
+// Ubuntu ask for label.
+func onSystem(t *testing.T, work, label string) {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(work, ".github", "workflows", "*.yml"))
+	for _, file := range append(files, filepath.Join(work, "main.yml")) {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(OnSystem(string(data), label)), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

@@ -2,16 +2,23 @@
 // compares how each ends with what the table in table_test.go expects of
 // ions. It is how the claims the scenarios make are held to GitHub.
 //
-//	go run ./internal/scenarios/check [name ...]
+//	go run ./internal/scenarios/check [-runs-on LABEL] [name ...]
 //
 // It needs the gh command, logged in, and a push to this repository: the
 // scenarios go to a branch of their own, scenarios-check, that holds nothing
-// else, so no other workflow starts. A run that GitHub does not start (startup_failure) counts as a failure. Only scenarios that start with push and
-// need nothing the run on GitHub does not have are run.
+// else, so no other workflow starts. A run that GitHub does not start
+// (startup_failure) counts as a failure. Only scenarios that start with push
+// and need nothing the run on GitHub does not have are run.
+//
+// -runs-on macos-latest runs the jobs written for Ubuntu on that runner
+// instead (scenarios.OnSystem). It leaves out the scenarios with no job for
+// Ubuntu, which run as they do without it, and those that need Docker, which
+// GitHub's runners of macOS and Windows do not have.
 package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,6 +27,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/dil-eight/ions/internal/scenarios"
 )
 
 const branch = "scenarios-check"
@@ -35,17 +44,22 @@ type run struct {
 }
 
 func main() {
-	if err := check(os.Args[1:]); err != nil {
+	runsOn := flag.String("runs-on", "", "the runner label for the jobs written for Ubuntu, such as macos-latest")
+	wait := flag.Duration("wait", 25*time.Minute, "how long to wait for the runs")
+	flag.Parse()
+	if err := check(flag.Args(), *runsOn, *wait); err != nil {
 		fmt.Fprintln(os.Stderr, "check:", err)
 		os.Exit(1)
 	}
 }
 
-func check(only []string) error {
-	fails, err := expectations("internal/scenarios/table_test.go")
+func check(only []string, runsOn string, wait time.Duration) error {
+	fails, docker, err := expectations("internal/scenarios/table_test.go")
 	if err != nil {
 		return err
 	}
+	// GitHub's runners of macOS and Windows have no Linux containers.
+	noDocker := runsOn != "" && !strings.HasPrefix(runsOn, "ubuntu-")
 	remote, err := out("", "git", "remote", "get-url", "origin")
 	if err != nil {
 		return err
@@ -70,14 +84,17 @@ func check(only []string) error {
 	entries, _ := os.ReadDir("internal/scenarios/testdata")
 	for _, e := range entries {
 		name := e.Name()
-		if !e.IsDir() || len(only) > 0 && !contains(only, name) || skipped[name] {
+		if !e.IsDir() || len(only) > 0 && !contains(only, name) || skipped[name] || noDocker && docker[name] {
 			continue
 		}
 		main, err := os.ReadFile(filepath.Join("internal/scenarios/testdata", name, "main.yml"))
 		if err != nil || !regexp.MustCompile(`(?m)^on: push\s*$`).Match(main) {
 			continue
 		}
-		if err := copyScenario(name, tmp); err != nil {
+		if runsOn != "" && !asksForUbuntu(name, runsOn) {
+			continue // no job for Ubuntu: it runs as without -runs-on
+		}
+		if err := copyScenario(name, tmp, runsOn); err != nil {
 			return err
 		}
 		chosen = append(chosen, name)
@@ -98,7 +115,7 @@ func check(only []string) error {
 	fmt.Printf("%d scenarios pushed as %s, waiting\n", len(chosen), sha[:7])
 
 	var runs []run
-	for start := time.Now(); time.Since(start) < 25*time.Minute; time.Sleep(20 * time.Second) {
+	for start := time.Now(); time.Since(start) < wait; time.Sleep(20 * time.Second) {
 		data, err := out("", "gh", "api", fmt.Sprintf("repos/%s/actions/runs?head_sha=%s&per_page=100", repo[1], sha), "--jq", "[.workflow_runs[]|{path,status,conclusion,id}]")
 		if err != nil {
 			return err
@@ -151,8 +168,9 @@ func check(only []string) error {
 }
 
 // copyScenario puts a scenario in the layout of a repository: its files get
-// the name of the scenario as a prefix, so that scenarios do not meet.
-func copyScenario(name, tmp string) error {
+// the name of the scenario as a prefix, so that scenarios do not meet. With
+// runsOn its workflows run on that runner where they ask for Ubuntu.
+func copyScenario(name, tmp, runsOn string) error {
 	root := filepath.Join("internal/scenarios/testdata", name)
 	rewrite := func(s string) string {
 		s = strings.ReplaceAll(s, "./.github/actions/", "./.github/actions/"+name+"--")
@@ -181,6 +199,9 @@ func copyScenario(name, tmp string) error {
 		}
 		if strings.HasSuffix(rel, ".yml") {
 			data = []byte(rewrite(string(data)))
+			if runsOn != "" && (rel == "main.yml" || strings.HasPrefix(rel, ".github/workflows/")) {
+				data = []byte(scenarios.OnSystem(string(data), runsOn))
+			}
 		}
 		dst := filepath.Join(tmp, filepath.FromSlash(target))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
@@ -190,17 +211,35 @@ func copyScenario(name, tmp string) error {
 	})
 }
 
-// expectations reads which scenarios must fail from the table.
-func expectations(file string) (map[string]bool, error) {
+// asksForUbuntu reports whether a workflow of the scenario has a job for
+// Ubuntu, which runsOn changes.
+func asksForUbuntu(name, runsOn string) bool {
+	root := filepath.Join("internal/scenarios/testdata", name)
+	files, _ := filepath.Glob(filepath.Join(root, ".github", "workflows", "*.yml"))
+	for _, file := range append(files, filepath.Join(root, "main.yml")) {
+		data, err := os.ReadFile(file)
+		if err == nil && scenarios.OnSystem(string(data), runsOn) != string(data) {
+			return true
+		}
+	}
+	return false
+}
+
+// expectations reads from the table which scenarios must fail and which
+// need Docker.
+func expectations(file string) (fails, docker map[string]bool, err error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	fails := map[string]bool{}
+	fails, docker = map[string]bool{}, map[string]bool{}
 	for _, m := range regexp.MustCompile(`(?m)^\s*\{dir: "([^"]+)".*\bfails: true`).FindAllStringSubmatch(string(data), -1) {
 		fails[m[1]] = true
 	}
-	return fails, nil
+	for _, m := range regexp.MustCompile(`(?m)^\s*\{dir: "([^"]+)".*\bneedDocker\b`).FindAllStringSubmatch(string(data), -1) {
+		docker[m[1]] = true
+	}
+	return fails, docker, nil
 }
 
 func contains(list []string, s string) bool {
