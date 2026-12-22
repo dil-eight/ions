@@ -778,7 +778,7 @@ func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string
 	}
 
 	github := copyObject(mustObject(named.Get("github")))
-	github.Set("action_path", la.dir)
+	github.Set("action_path", j.exprPath(la.dir))
 	named.Set("github", github)
 	ctx := &expr.Context{Named: named, Status: j.statusOf(f), Workspace: j.workspace, Open: j.openForHash}
 	for _, out := range la.action.Outputs {

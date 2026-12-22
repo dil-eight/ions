@@ -54,7 +54,13 @@ func (s *stepRun) ownCheckout() (handled bool, conclusion string, exitCode *int)
 	target := j.workspace
 	elsewhere := false
 	if p := given["path"]; p != "" {
-		target = filepath.Join(j.workspace, filepath.FromSlash(strings.ReplaceAll(p, `\`, "/")))
+		p = strings.ReplaceAll(p, `\`, "/")
+		target = filepath.Join(j.workspace, filepath.FromSlash(p))
+		if host, ok := j.hostOfBoxPath(p); j.inBox() != nil && strings.HasPrefix(p, "/") && ok {
+			// A path of the container, as github.workspace is in a job
+			// whose container stands in for the runner.
+			target = host
+		}
 		elsewhere = target != filepath.Clean(j.workspace)
 	}
 	want := checkoutSpec{

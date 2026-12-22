@@ -430,3 +430,52 @@ func TestSharedFolders(t *testing.T) {
 	files := j.reachable([]string{filepath.Join(ws, "in.txt"), filepath.Join(ws, "dir-link", "secret.txt"), filepath.Join(outside, "secret.txt")})
 	check(t, "reachable", strings.Join(files, " "), filepath.Join(ws, "in.txt"))
 }
+
+// TestPathsOfAStandIn is a job whose container stands in for the runner: its
+// expressions name the folders as its steps see them, as on GitHub, where
+// its steps run on the runner. In a job with a container of its own they
+// are those of the runner, as on GitHub.
+func TestPathsOfAStandIn(t *testing.T) {
+	needDocker(t)
+	steps := `
+    steps:
+      - run: |
+          test "${{ github.workspace }}" = "$GITHUB_WORKSPACE" && echo "workspace=same"
+          test "${{ runner.temp }}" = "$RUNNER_TEMP" && echo "temp=same"
+          test "${{ runner.tool_cache }}" = "$RUNNER_TOOL_CACHE" && echo "tool_cache=same"
+          test "${{ github.event_path }}" = "$GITHUB_EVENT_PATH" && echo "event_path=same"
+          echo made > "${{ runner.temp }}/f.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ART
+          path: ${{ runner.temp }}/f.txt
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.workspace }}/sub
+      - run: ls sub/file.txt
+`
+	dir := t.TempDir()
+	history(t, dir)
+	h := prepare(t, `on: push
+jobs:
+  stand-in:
+    runs-on: [self-hosted, linux]`+strings.ReplaceAll(steps, "ART", "a")+`
+  own:
+    runs-on: ubuntu-latest
+    container: alpine:3`+strings.ReplaceAll(steps, "ART", "b"))
+	h.o.Dir = dir
+	h.o.InPlace = false
+	h.o.Platforms = map[string]string{"linux": "alpine:3"}
+	h.o.Containers.PullMissing = true
+	withActions(t, h, nil)
+	r := h.run(context.Background())
+	if got := r.jobs(); !strings.Contains(got, "stand-in=success") {
+		t.Fatalf("%s\n%s\n%s", got, r.lines("stand-in"), r.annotations("stand-in"))
+	}
+	if out := r.lines("stand-in"); !strings.Contains(out, "workspace=same\ntemp=same\ntool_cache=same") {
+		t.Errorf("stand-in:\n%s", out)
+	}
+	if out := r.lines("own"); strings.Contains(out, "workspace=same") || strings.Contains(out, "temp=same") {
+		t.Errorf("own:\n%s", out)
+	}
+}

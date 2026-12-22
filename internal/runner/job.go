@@ -61,6 +61,13 @@ type jobRun struct {
 	filesRoot *os.Root
 	// private is a folder of the job that no container sees.
 	private string
+	// standIn is set for a job whose container stands in for the runner,
+	// an image given for a label of runs-on: on GitHub its steps run on
+	// the runner, so the paths of the expressions are those its steps see.
+	standIn bool
+	// eventHost is the file of the event on this machine, which
+	// github.event_path names unless the job is a stand-in.
+	eventHost string
 	// actionsView is the folder of the actions from GitHub that the
 	// container of the job sees: those the job uses, not every one this
 	// machine keeps, which may be of other repositories, private ones too.
@@ -228,6 +235,7 @@ func (in *instance) prepare(j *jobRun) string {
 	if j.contSpec == nil && in.platform != "" {
 		// The image given for a label of runs-on stands in for the runner.
 		j.contSpec = &containerSpec{image: in.platform}
+		j.standIn = true
 	}
 	if j.contSpec != nil {
 		// Parallel jobs in containers would install the same tool into one
@@ -267,23 +275,34 @@ func (in *instance) prepare(j *jobRun) string {
 		// The steps run in a Linux container.
 		osName, archName = "Linux", runnerArch(r.dockerArch)
 	}
-	j.named.Set("runner", expr.NewObject().
-		Set("name", "ions").
-		Set("os", osName).
-		Set("arch", archName).
-		Set("temp", j.temp).
-		Set("tool_cache", j.toolCache).
-		Set("environment", "self-hosted"))
 	github := expr.NewObject()
 	if g, ok := j.named.Get("github"); ok {
 		github = copyObject(g.(*expr.Object))
 	}
-	github.Set("workspace", j.workspace)
-	j.named.Set("github", github)
 	value := func(key string) string {
 		v, _ := github.Get(key)
 		return expr.ToString(v)
 	}
+	j.eventHost = value("event_path")
+	temp, toolCache, workspace, eventPath := j.temp, j.toolCache, j.workspace, j.eventHost
+	if j.standIn {
+		temp, toolCache, workspace = boxTemp, boxToolCache, boxWorkspace(r.repositoryName())
+		if eventPath != "" {
+			eventPath = boxEvent
+		}
+	}
+	j.named.Set("runner", expr.NewObject().
+		Set("name", "ions").
+		Set("os", osName).
+		Set("arch", archName).
+		Set("temp", temp).
+		Set("tool_cache", toolCache).
+		Set("environment", "self-hosted"))
+	github.Set("workspace", workspace)
+	if _, ok := github.Get("event_path"); ok {
+		github.Set("event_path", eventPath)
+	}
+	j.named.Set("github", github)
 	// GitHub also has check_run_id here, the id of the job in its API. In a
 	// called workflow these are about its own file, while github.workflow_ref
 	// stays that of the workflow the run is for.

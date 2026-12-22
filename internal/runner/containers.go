@@ -634,8 +634,7 @@ func (j *jobRun) initContainers(s *stepRun) (string, *int) {
 func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 	in, r := j.in, j.in.r
 	c := j.cont
-	repo := r.repositoryName()
-	boxWorkspace := "/__w/" + repo + "/" + repo
+	boxWorkspace := boxWorkspace(r.repositoryName())
 	home := filepath.Join(j.temp, "_github_home")
 	toolCache := j.toolCache
 	nodes := r.store().NodeFolder()
@@ -699,12 +698,22 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 // eventFile is the file that holds the event of the run, as the steps read
 // it from GITHUB_EVENT_PATH.
 func (j *jobRun) eventFile() string {
-	g, _ := j.named.Get("github")
-	if obj, ok := g.(*expr.Object); ok {
-		v, _ := obj.Get("event_path")
-		return expr.ToString(v)
+	return j.eventHost
+}
+
+// boxWorkspace is the workspace of a job in a container, inside it.
+func boxWorkspace(repo string) string {
+	return "/__w/" + repo + "/" + repo
+}
+
+// exprPath gives the path that an expression names a folder of this machine
+// by: for a job whose container stands in for the runner, the path inside
+// it, else the path itself.
+func (j *jobRun) exprPath(p string) string {
+	if c := j.inBox(); c != nil && j.standIn {
+		return c.toBox(p)
 	}
-	return ""
+	return p
 }
 
 // ownVolumes gives the containers of the job named volumes of their own, as

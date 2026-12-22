@@ -153,7 +153,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		github = copyObject(g.(*expr.Object))
 	}
 	if f.actionPath != "" {
-		github.Set("action_path", f.actionPath)
+		github.Set("action_path", j.exprPath(f.actionPath))
 	}
 	github.Set("action_repository", f.actionRepo)
 	github.Set("action_ref", f.actionRef)
@@ -904,13 +904,17 @@ func (j *jobRun) processEnv(s *stepRun, env *expr.Object, files commandFiles, ex
 		"GITHUB_RUN_ATTEMPT": "run_attempt", "GITHUB_JOB": "job", "GITHUB_ACTOR": "actor",
 		"GITHUB_TRIGGERING_ACTOR": "triggering_actor", "GITHUB_REPOSITORY": "repository",
 		"GITHUB_REPOSITORY_OWNER": "repository_owner", "GITHUB_EVENT_NAME": "event_name",
-		"GITHUB_EVENT_PATH": "event_path", "GITHUB_WORKSPACE": "workspace", "GITHUB_SHA": "sha",
+		"GITHUB_SHA": "sha",
 		"GITHUB_REF": "ref", "GITHUB_REF_NAME": "ref_name", "GITHUB_REF_TYPE": "ref_type",
 		"GITHUB_HEAD_REF": "head_ref", "GITHUB_BASE_REF": "base_ref", "GITHUB_SERVER_URL": "server_url",
 		"GITHUB_API_URL": "api_url", "GITHUB_GRAPHQL_URL": "graphql_url",
 	} {
 		set(name, github(key))
 	}
+	// The paths of this machine, which are those of the container below for
+	// a job in one.
+	set("GITHUB_EVENT_PATH", j.eventHost)
+	set("GITHUB_WORKSPACE", j.workspace)
 	set("GITHUB_REF_PROTECTED", "false")
 	set("GITHUB_ACTION", s.action)
 	if s.f.actionPath != "" {
