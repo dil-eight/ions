@@ -84,6 +84,9 @@ Flags:
   --strict-containers    refuse a container: or service that asks for --privileged,
                          added capabilities, devices, security options, the
                          namespaces of this machine or its folders as volumes
+  --pull always|missing  when to pull the image of a container: always, as GitHub's
+                         runner does (default), or only when this machine does not
+                         have it, which asks no registry for an image it has
   --parallel N           how many jobs may run at the same time (default 1)
   --events text|json     how the run is reported (default text); json writes one event
                          per line, described in docs/events.md
@@ -197,6 +200,7 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 		noDockerSocket   = fs.Bool("no-docker-socket", false, "")
 		noHost           = fs.Bool("no-host", false, "")
 		strict           = fs.Bool("strict-containers", false, "")
+		pull             = fs.String("pull", "always", "")
 
 		jobs, inputs, secrets, vars, github, changed, platforms, labels list
 	)
@@ -273,6 +277,13 @@ func runOrPlan(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	o.NoHost = *noHost
 	o.Containers = runner.ContainerSettings{Labels: labels, CPUs: *cpus, Memory: *memory, NoDockerSocket: *noDockerSocket, Strict: *strict}
+	switch *pull {
+	case "always":
+	case "missing":
+		o.Containers.PullMissing = true
+	default:
+		return fail("--pull must be always or missing, and it is '%s'", *pull)
+	}
 	switch *events {
 	case "text":
 		o.Emit = event.Text(stdout)

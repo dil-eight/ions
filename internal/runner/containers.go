@@ -287,12 +287,23 @@ func registry(image string) string {
 	return ""
 }
 
+// imageHere reports whether this machine has the image.
+func (r *run) imageHere(ctx context.Context, image string) bool {
+	_, err := r.dockerCmd(ctx, nil, "image", "inspect", "--format", "{{.Id}}", image)
+	return err == nil
+}
+
 // pullImage pulls an image the way the runner does before it starts a
 // container. An image that is not on a registry but is here already is used.
 func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 	in, r := j.in, j.in.r
 	c := j.cont
 	if c.pulled[spec.image] {
+		return nil
+	}
+	if r.o.Containers.PullMissing && r.imageHere(in.soft, spec.image) {
+		s.output("Docker pull " + spec.image + " skipped: the image is on this machine (--pull=missing)")
+		c.pulled[spec.image] = true
 		return nil
 	}
 	if spec.user != "" || spec.password != "" {
@@ -344,7 +355,7 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 		if code == 0 {
 			break
 		}
-		if _, inspect := r.dockerCmd(in.soft, nil, "image", "inspect", "--format", "{{.Id}}", spec.image); inspect == nil {
+		if r.imageHere(in.soft, spec.image) {
 			break
 		}
 		if try == 3 {

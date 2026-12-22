@@ -168,6 +168,7 @@ func TestUsageErrors(t *testing.T) {
 		{[]string{"run", ci, "--platform", "ubuntu-latest"}, "--platform must be LABEL=IMAGE"},
 		{[]string{"run", ci, "--platform", "=img"}, "--platform must be LABEL=IMAGE"},
 		{[]string{"run", ci, "--container-label", "=v"}, "--container-label must be KEY=VALUE or KEY"},
+		{[]string{"run", ci, "--pull", "never"}, "--pull must be always or missing"},
 		{[]string{"run", ci, "--secret", "IONS_TEST_NOT_SET"}, "no environment variable"},
 		{[]string{"run", ci, "--event-file", filepath.Join(dir, "list.json")}, "a JSON object was expected"},
 		{[]string{"run", ci, "--secrets-file", filepath.Join(dir, "missing.json")}, "missing.json"},

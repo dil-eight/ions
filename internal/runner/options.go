@@ -140,6 +140,10 @@ type ContainerSettings struct {
 	// --privileged, added capabilities, devices, security options, the
 	// namespaces of this machine, and folders of this machine as volumes.
 	Strict bool
+	// PullMissing pulls an image only when this machine does not have it.
+	// By default every image is pulled before it is used, as GitHub's
+	// runner does, which asks the registry also for an image it has.
+	PullMissing bool
 }
 
 // refused says what a container asks for that Strict refuses, or "".

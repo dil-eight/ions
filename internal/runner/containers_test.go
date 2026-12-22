@@ -3,8 +3,8 @@ package runner
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -269,6 +269,46 @@ jobs:
 	for _, want := range []string{"os=alpine runner=Linux ctx=Linux", "socket=no", "id=true", "cpu=100000 100000 memory=268435456"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestPullMissing(t *testing.T) {
+	needDocker(t)
+	// A name no registry has: the job can only start if no pull is tried.
+	const image = "ions-test/pull-missing:local"
+	if err := exec.Command("docker", "tag", "alpine:3", image).Run(); err != nil {
+		t.Fatalf("docker tag: %v", err)
+	}
+	t.Cleanup(func() { exec.Command("docker", "rmi", image).Run() })
+	h := prepare(t, `on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container: `+image+`
+    steps:
+      - run: echo "os=$(. /etc/os-release; echo $ID)"
+      - uses: docker://`+image+`
+        with:
+          entrypoint: echo
+          args: from-step
+`)
+	h.o.Containers = ContainerSettings{PullMissing: true}
+	withActions(t, h, nil)
+	h.o.InPlace = false
+	r := h.run(context.Background())
+	if got := r.jobs() + "\n" + r.annotations("a"); got != "a=success\n" {
+		t.Fatalf("%s\n%s", got, r.lines("a"))
+	}
+	out := r.lines("a")
+	for _, want := range []string{"os=alpine", "from-step", "Docker pull " + image + " skipped: the image is on this machine (--pull=missing)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if line == "Docker pull "+image {
+			t.Errorf("the image was pulled:\n%s", out)
 		}
 	}
 }
