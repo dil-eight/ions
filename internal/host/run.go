@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -87,7 +88,7 @@ func (e Exec) Run(ctx context.Context) (int, error) {
 	// shell does for a command, and not where the PATH of this process does.
 	if e.Env != nil {
 		if found, err := LookPathIn(program, e.Env); err == nil {
-			program = found
+			program = gitLauncher(found, runtime.GOOS)
 		}
 	}
 	cmd := exec.Command(program, e.Args...)

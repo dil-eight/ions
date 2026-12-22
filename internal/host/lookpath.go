@@ -57,3 +57,29 @@ func LookPathIn(program string, env []string) (string, error) {
 	}
 	return "", exec.ErrNotFound
 }
+
+// gitLauncher gives, for the bash or sh of Git for Windows in its usr\bin,
+// the one in its bin. That one is what GitHub's Windows runner runs for
+// shell: bash and sh: it puts the folders of Git (ucrt64\bin, usr\bin) and
+// ~/bin before the PATH of the script, so a program of Git comes before one
+// of a folder added with GITHUB_PATH. ions started from Git Bash finds the
+// one in usr\bin first, which does not. Elsewhere program is kept.
+func gitLauncher(program, goos string) string {
+	if goos != "windows" {
+		return program
+	}
+	name := strings.ToLower(filepath.Base(program))
+	if name != "bash.exe" && name != "sh.exe" {
+		return program
+	}
+	bin := filepath.Dir(program)
+	usr := filepath.Dir(bin)
+	if !strings.EqualFold(filepath.Base(bin), "bin") || !strings.EqualFold(filepath.Base(usr), "usr") {
+		return program
+	}
+	launcher := filepath.Join(filepath.Dir(usr), "bin", filepath.Base(program))
+	if info, err := os.Stat(launcher); err == nil && !info.IsDir() {
+		return launcher
+	}
+	return program
+}

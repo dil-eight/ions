@@ -248,3 +248,34 @@ func TestRunGivesTheScriptTimeToCleanUp(t *testing.T) {
 		t.Errorf("lines = %q", *lines)
 	}
 }
+
+func TestGitLauncher(t *testing.T) {
+	git := t.TempDir()
+	for _, file := range []string{"bin/bash.exe", "bin/sh.exe", "usr/bin/bash.exe", "usr/bin/sh.exe", "usr/bin/env.exe"} {
+		path := filepath.Join(git, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usrBash := filepath.Join(git, "usr", "bin", "bash.exe")
+	for _, c := range []struct{ program, goos, want string }{
+		{usrBash, "windows", filepath.Join(git, "bin", "bash.exe")},
+		{filepath.Join(git, "usr", "bin", "sh.exe"), "windows", filepath.Join(git, "bin", "sh.exe")},
+		// The launcher itself, another program, another system: kept.
+		{filepath.Join(git, "bin", "bash.exe"), "windows", filepath.Join(git, "bin", "bash.exe")},
+		{filepath.Join(git, "usr", "bin", "env.exe"), "windows", filepath.Join(git, "usr", "bin", "env.exe")},
+		{usrBash, "linux", usrBash},
+	} {
+		if got := gitLauncher(c.program, c.goos); got != c.want {
+			t.Errorf("gitLauncher(%s, %s) = %s, want %s", c.program, c.goos, got, c.want)
+		}
+	}
+	// Without a bin\bash.exe next to usr there is nothing else to run.
+	alone := filepath.Join(t.TempDir(), "usr", "bin", "bash.exe")
+	if got := gitLauncher(alone, "windows"); got != alone {
+		t.Errorf("gitLauncher(%s) = %s", alone, got)
+	}
+}
