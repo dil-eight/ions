@@ -56,6 +56,11 @@ type jobRun struct {
 	// temp is RUNNER_TEMP; files is where scripts and the files behind
 	// GITHUB_ENV and the like are written.
 	temp, files string
+	// filesRoot is files opened as an os.Root, for a job in a container,
+	// which writes there too (see shared.go).
+	filesRoot *os.Root
+	// private is a folder of the job that no container sees.
+	private string
 	// toolCache is where setup actions install tools: a folder of the
 	// job's own for a job in a container, as a GitHub-hosted runner starts
 	// with none, else the cache folder's, shared as on a self-hosted runner.
@@ -89,6 +94,7 @@ func (in *instance) run() {
 	j := &jobRun{in: in, acts: map[actKey]*actionRun{}, pulled: map[string]bool{}, images: map[string]string{}}
 	// After in.cancel below, which stops a download that is still going.
 	defer j.prefetching.Wait()
+	defer j.closeShares()
 	j.named = r.named(in.js, in)
 	var envErr error
 	if job.Environment != nil {
@@ -135,7 +141,7 @@ func (in *instance) run() {
 		if job.EnvironmentURL != nil && in.environment != "" {
 			// A url that cannot be worked out, or that holds a secret, is
 			// not told.
-			url, err := job.EnvironmentURL.Text(&expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace})
+			url, err := job.EnvironmentURL.Text(&expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace, Open: j.openForHash})
 			if err == nil && !r.masker.Holds(url) {
 				in.environmentURL = url
 			}
@@ -195,6 +201,7 @@ func (in *instance) prepare(j *jobRun) string {
 
 	base := filepath.Join(r.temp, unsafeInPath.ReplaceAllString(in.key, "_"))
 	j.temp, j.files = filepath.Join(base, "temp"), filepath.Join(base, "files")
+	j.private = filepath.Join(base, "private")
 	j.workspace = r.o.Dir
 	j.toolCache = filepath.Join(r.cacheDir(), "tool-cache")
 	if !r.o.InPlace {
@@ -202,7 +209,7 @@ func (in *instance) prepare(j *jobRun) string {
 		// of the folder for the name of the project.
 		j.workspace = filepath.Join(base, "work", r.repositoryName())
 	}
-	for _, dir := range []string{j.workspace, j.temp, j.files, j.toolCache} {
+	for _, dir := range []string{j.workspace, j.temp, j.files, j.private, j.toolCache} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fail("%v", err)
 		}
@@ -230,6 +237,11 @@ func (in *instance) prepare(j *jobRun) string {
 		return fail("docker: command not found")
 	}
 	if j.contSpec != nil {
+		root, err := os.OpenRoot(j.files)
+		if err != nil {
+			return fail("%v", err)
+		}
+		j.filesRoot = root
 		// The user of the container is not the user of this machine: the
 		// folders that are mounted into it are open to everybody.
 		dirs := []string{j.temp, j.files, j.toolCache}
@@ -390,7 +402,7 @@ func statusText(s expr.Status) string {
 func (j *jobRun) jobOutputs() *expr.Object {
 	in := j.in
 	outputs := expr.NewObject()
-	ctx := &expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace}
+	ctx := &expr.Context{Named: j.named, Status: j.status(), Workspace: j.workspace, Open: j.openForHash}
 	for _, output := range in.js.job.Outputs {
 		text, err := output.Value.Text(ctx)
 		switch {

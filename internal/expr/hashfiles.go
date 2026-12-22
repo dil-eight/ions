@@ -47,7 +47,7 @@ func fnHashFiles(c *Context, args []Value) (Value, error) {
 	}
 	all := sha256.New()
 	for _, name := range files {
-		sum, err := hashFile(name)
+		sum, err := hashFile(c, name)
 		if err != nil {
 			return nil, fmt.Errorf("hashFiles: %v", err)
 		}
@@ -56,8 +56,14 @@ func fnHashFiles(c *Context, args []Value) (Value, error) {
 	return hex.EncodeToString(all.Sum(nil)), nil
 }
 
-func hashFile(name string) ([]byte, error) {
-	f, err := os.Open(name)
+func hashFile(c *Context, name string) ([]byte, error) {
+	var f io.ReadCloser
+	var err error
+	if c.Open != nil {
+		f, err = c.Open(name)
+	} else {
+		f, err = os.Open(name)
+	}
 	if err != nil {
 		return nil, err
 	}

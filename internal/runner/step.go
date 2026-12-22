@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path"
@@ -157,7 +158,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 	github.Set("action_repository", f.actionRepo)
 	github.Set("action_ref", f.actionRef)
 	named.Set("github", github)
-	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace}
+	s.ctx = &expr.Context{Named: named, Status: status, Workspace: j.workspace, Open: j.openForHash}
 	envErr := addEnv(env, step.Env, s.ctx)
 
 	// GitHub works the name out twice over. A name that reads only what the
@@ -224,7 +225,7 @@ func (j *jobRun) runStep(f *frame, step *workflow.Step, outer *stepRun, phase st
 		if inputs, ierr := s.inputs(act.loaded, false); ierr == nil {
 			named := copyObject(s.ctx.Named)
 			named.Set("inputs", inputs)
-			condCtx = &expr.Context{Named: named, Status: s.ctx.Status, Workspace: s.ctx.Workspace}
+			condCtx = &expr.Context{Named: named, Status: s.ctx.Status, Workspace: s.ctx.Workspace, Open: s.ctx.Open}
 		}
 	}
 	holds, err := cond.Holds(condCtx)
@@ -736,23 +737,62 @@ func (j *jobRun) commandFiles(uid int) (commandFiles, error) {
 	for name, target := range map[string]*string{
 		"set_env": &f.env, "set_output": &f.output, "add_path": &f.path, "step_summary": &f.summary, "save_state": &f.state,
 	} {
-		*target = filepath.Join(j.files, fmt.Sprintf("%s_%d", name, uid))
-		if err := os.WriteFile(*target, nil, 0o600); err != nil {
-			return f, err
-		}
-		if j.contSpec != nil {
-			// The user of the container is not the user of this machine.
-			if err := os.Chmod(*target, 0o666); err != nil {
+		file := fmt.Sprintf("%s_%d", name, uid)
+		*target = filepath.Join(j.files, file)
+		if j.filesRoot == nil {
+			if err := os.WriteFile(*target, nil, 0o600); err != nil {
 				return f, err
 			}
+			continue
+		}
+		// The container may have put a link there already, to a file of
+		// this machine: it is replaced, not written through.
+		j.filesRoot.Remove(file)
+		out, err := j.filesRoot.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil {
+			return f, err
+		}
+		// The user of the container is not the user of this machine.
+		err = out.Chmod(0o666)
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return f, err
 		}
 	}
 	return f, nil
 }
 
+// readRunnerFile reads a file of the runner that a step wrote. In a job in a
+// container it is read through the folder's os.Root, and only if it is still
+// a regular file: a link a step put in its place is not followed.
+func (j *jobRun) readRunnerFile(file string) ([]byte, error) {
+	if j.filesRoot == nil {
+		return os.ReadFile(file)
+	}
+	name := filepath.Base(file)
+	info, err := j.filesRoot.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not the file it was: a step put a link or something else in its place, which ions does not read", j.seenPath(file))
+	}
+	f, err := j.filesRoot.OpenFile(name, os.O_RDONLY|openNoWait, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not the file it was: a step put something else in its place, which ions does not read", j.seenPath(file))
+	}
+	return io.ReadAll(f)
+}
+
 // stepSummaries keeps what the steps wrote to GITHUB_STEP_SUMMARY.
 func (s *stepRun) summary() string {
-	data, err := os.ReadFile(filepath.Join(s.j.files, fmt.Sprintf("step_summary_%d", s.uid)))
+	data, err := s.j.readRunnerFile(filepath.Join(s.j.files, fmt.Sprintf("step_summary_%d", s.uid)))
 	if err != nil {
 		return ""
 	}
@@ -764,7 +804,7 @@ func (s *stepRun) summary() string {
 func (s *stepRun) readFiles(files commandFiles) error {
 	j := s.j
 	read := func(file, command string) ([]host.Pair, error) {
-		data, err := os.ReadFile(file)
+		data, err := j.readRunnerFile(file)
 		if err != nil {
 			return nil, err
 		}

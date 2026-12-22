@@ -107,17 +107,39 @@ func (s *stepRun) ownCheckout() (handled bool, conclusion string, exitCode *int)
 	}
 	s.output("Syncing repository: " + repository)
 	s.output("Copying " + r.o.Dir + " to " + target)
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		s.annotateError(err.Error())
-		return true, event.Failure, nil
-	}
-	if err := fillWorkspace(j.in.soft, r.o.Dir, target, want); err != nil {
+	if err := j.checkoutInto(r.o.Dir, target, want); err != nil {
 		s.annotateError(r.mask(err.Error()))
 		return true, event.Failure, nil
 	}
 	s.outputs.Set("ref", want.out)
 	s.outputs.Set("commit", want.sha)
 	return true, event.Success, nil
+}
+
+// checkoutInto fills target with what want asks for from the repository in
+// src. In a job in a container the workspace is the container's as well:
+// the commit is checked out in a folder of the job that no container sees,
+// and copied over through the os.Root of the workspace, so that a link the
+// container put in its way leads nowhere else on this machine.
+func (j *jobRun) checkoutInto(src, target string, want checkoutSpec) error {
+	if j.shares() == nil {
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			return err
+		}
+		return fillWorkspace(j.in.soft, src, target, want)
+	}
+	tmp, err := os.MkdirTemp(j.private, "checkout-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	if err := fillWorkspace(j.in.soft, src, tmp, want); err != nil {
+		return err
+	}
+	if err := j.emptyIn(target); err != nil {
+		return err
+	}
+	return j.copyTreeIn(tmp, target)
 }
 
 // checkoutSpec is what a checkout step asks for, and what that is in the

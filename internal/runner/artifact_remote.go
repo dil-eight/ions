@@ -74,7 +74,7 @@ func (r *run) artifactsOf(ctx context.Context, repository, runID, token string) 
 
 // fetchArtifact downloads the archive of an artifact of another run and
 // unpacks it into a folder.
-func (r *run) fetchArtifact(ctx context.Context, a *artifact, token, target string) error {
+func (r *run) fetchArtifact(ctx context.Context, j *jobRun, a *artifact, token, target string) error {
 	store := r.store()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.url, nil)
 	if err != nil {
@@ -114,7 +114,7 @@ func (r *run) fetchArtifact(ctx context.Context, a *artifact, token, target stri
 		}
 		to := filepath.Join(target, rel)
 		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(to, 0o755); err != nil {
+			if err := j.mkdirAllIn(to, 0o755); err != nil {
 				return err
 			}
 			continue
@@ -122,29 +122,18 @@ func (r *run) fetchArtifact(ctx context.Context, a *artifact, token, target stri
 		if !f.Mode().IsRegular() {
 			continue
 		}
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		if err := j.mkdirAllIn(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
-		if err := unzipFile(f, to); err != nil {
+		from, err := f.Open()
+		if err != nil {
+			return err
+		}
+		err = j.writeFileIn(to, 0o644, from)
+		from.Close()
+		if err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func unzipFile(f *zip.File, to string) error {
-	from, err := f.Open()
-	if err != nil {
-		return err
-	}
-	defer from.Close()
-	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, from); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }

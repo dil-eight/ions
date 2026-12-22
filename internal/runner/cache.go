@@ -135,7 +135,7 @@ func (s *stepRun) cacheStep(kind string) string {
 	if in["lookup-only"] == "true" {
 		s.info("Cache found and can be restored from key: %s", matched)
 	} else {
-		if err := extractCache(file, s.j.workspace); err != nil {
+		if err := s.j.extractCache(file); err != nil {
 			return s.failure("Failed to restore: %v", err)
 		}
 		s.info("Cache restored from key: %s", matched)
@@ -166,10 +166,16 @@ func (s *stepRun) saveCache(paths []string, key, version string) string {
 		s.warning("Failed to save: Unable to reserve cache with key %s, another job may be creating this cache.", key)
 		return event.Success
 	}
-	files, err := expr.MatchFiles(j.workspace, paths, false, true)
+	// In a job in a container the paths are those of the container.
+	search, gone := j.boxPatterns(paths)
+	for _, p := range gone {
+		s.warning("%s is not saved: it is a place of the container that it does not share with this machine, where ions saves caches from.", strings.TrimSpace(p))
+	}
+	files, err := expr.MatchFiles(j.workspace, search, false, true)
 	if err != nil {
 		return s.failure("%v", err)
 	}
+	files = j.reachable(files)
 	if len(files) == 0 {
 		s.warning("Path Validation Error: Path(s) specified in the action for caching do(es) not exist, hence no cache is being saved.")
 		return event.Success
@@ -177,7 +183,7 @@ func (s *stepRun) saveCache(paths []string, key, version string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return s.failure("%v", err)
 	}
-	size, err := writeCache(base+".tgz", j.workspace, files)
+	size, err := j.writeCache(base+".tgz", files)
 	if err != nil {
 		return s.failure("Failed to save: %v", err)
 	}
@@ -192,10 +198,14 @@ func (s *stepRun) saveCache(paths []string, key, version string) string {
 }
 
 // entryName is the name of a file in the archive of a cache: a file in the
-// workspace by its path from there, any other by its whole path.
-func entryName(workspace, file string) string {
-	if rel, err := filepath.Rel(workspace, file); err == nil && !strings.HasPrefix(rel, "..") {
+// workspace by its path from there, any other by its whole path, which for a
+// job in a container is the path inside it.
+func (j *jobRun) entryName(file string) string {
+	if rel, err := filepath.Rel(j.workspace, file); err == nil && !strings.HasPrefix(rel, "..") {
 		return "ws/" + filepath.ToSlash(rel)
+	}
+	if c := j.inBox(); c != nil {
+		return "box" + c.toBox(file)
 	}
 	p := filepath.ToSlash(file)
 	if vol := filepath.VolumeName(file); vol != "" {
@@ -204,11 +214,25 @@ func entryName(workspace, file string) string {
 	return "abs/" + strings.TrimPrefix(p, "/")
 }
 
-// fileOfEntry is the reverse of entryName.
-func fileOfEntry(workspace, name string) (string, bool) {
+// fileOfEntry is the reverse of entryName. A whole path of this machine is
+// not one for a job in a container, nor a path of a container one for a job
+// on this machine.
+func (j *jobRun) fileOfEntry(name string) (string, bool) {
+	c := j.inBox()
 	switch {
 	case strings.HasPrefix(name, "ws/"):
-		return filepath.Join(workspace, filepath.FromSlash(strings.TrimPrefix(name, "ws/"))), true
+		rel := filepath.FromSlash(strings.TrimPrefix(name, "ws/"))
+		if !filepath.IsLocal(rel) {
+			return "", false
+		}
+		return filepath.Join(j.workspace, rel), true
+	case strings.HasPrefix(name, "box/"):
+		if c == nil {
+			return "", false
+		}
+		return c.fromBox(strings.TrimPrefix(name, "box"))
+	case c != nil:
+		return "", false
 	case strings.HasPrefix(name, "abs/"):
 		rest := strings.TrimPrefix(name, "abs/")
 		if runtime.GOOS == "windows" {
@@ -222,7 +246,7 @@ func fileOfEntry(workspace, name string) (string, bool) {
 	return "", false
 }
 
-func writeCache(archive, workspace string, files []string) (int64, error) {
+func (j *jobRun) writeCache(archive string, files []string) (int64, error) {
 	tmp := archive + ".tmp"
 	out, err := os.Create(tmp)
 	if err != nil {
@@ -233,13 +257,13 @@ func writeCache(archive, workspace string, files []string) (int64, error) {
 	tw := tar.NewWriter(gz)
 	sort.Strings(files)
 	for _, f := range files {
-		info, err := os.Lstat(f)
+		info, err := j.lstatIn(f)
 		if err != nil {
 			continue
 		}
 		hdr, err := tar.FileInfoHeader(info, "")
 		if info.Mode()&os.ModeSymlink != 0 {
-			target, lerr := os.Readlink(f)
+			target, lerr := j.readlinkIn(f)
 			if lerr != nil {
 				continue
 			}
@@ -249,13 +273,13 @@ func writeCache(archive, workspace string, files []string) (int64, error) {
 			out.Close()
 			return 0, err
 		}
-		hdr.Name = entryName(workspace, f)
+		hdr.Name = j.entryName(f)
 		if err := tw.WriteHeader(hdr); err != nil {
 			out.Close()
 			return 0, err
 		}
 		if info.Mode().IsRegular() {
-			in, err := os.Open(f)
+			in, _, err := j.openFileIn(f)
 			if err != nil {
 				out.Close()
 				return 0, err
@@ -286,7 +310,7 @@ func writeCache(archive, workspace string, files []string) (int64, error) {
 	return info.Size(), os.Rename(tmp, archive)
 }
 
-func extractCache(archive, workspace string) error {
+func (j *jobRun) extractCache(archive string) error {
 	in, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -305,30 +329,20 @@ func extractCache(archive, workspace string) error {
 		if err != nil {
 			return err
 		}
-		to, ok := fileOfEntry(workspace, hdr.Name)
+		to, ok := j.fileOfEntry(hdr.Name)
 		if !ok {
 			continue
 		}
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		if err := j.mkdirAllIn(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
 		switch hdr.Typeflag {
 		case tar.TypeSymlink:
-			os.Remove(to)
-			if err := os.Symlink(hdr.Linkname, to); err != nil {
+			if err := j.symlinkIn(hdr.Linkname, to); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			os.Remove(to)
-			f, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, os.FileMode(hdr.Mode).Perm())
-			if err != nil {
-				return err
-			}
-			if _, err := io.Copy(f, tr); err != nil {
-				f.Close()
-				return err
-			}
-			if err := f.Close(); err != nil {
+			if err := j.writeFileIn(to, os.FileMode(hdr.Mode).Perm(), tr); err != nil {
 				return err
 			}
 		}

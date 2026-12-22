@@ -352,10 +352,10 @@ func (j *jobRun) actionFor(f *frame, step *workflow.Step) (*actionRun, error) {
 	switch ref.Kind {
 	case action.Local:
 		dir := filepath.Join(j.workspace, filepath.FromSlash(ref.Dir))
-		a, err := workflow.LoadAction(dir)
+		a, err := j.loadLocalAction(dir)
 		if err != nil {
-			if _, statErr := os.Stat(dir); statErr != nil || strings.Contains(err.Error(), "neither action.yml") {
-				return nil, fmt.Errorf("Can't find 'action.yml', 'action.yaml' or 'Dockerfile' under '%s'. Did you forget to run actions/checkout before running your local action?", dir)
+			if _, statErr := j.lstatIn(dir); statErr != nil || strings.Contains(err.Error(), "neither action.yml") {
+				return nil, fmt.Errorf("Can't find 'action.yml', 'action.yaml' or 'Dockerfile' under '%s'. Did you forget to run actions/checkout before running your local action?", j.seenPath(dir))
 			}
 			return nil, err
 		}
@@ -777,7 +777,7 @@ func (s *stepRun) executeComposite(la *loaded, inputs, env *expr.Object) (string
 	github := copyObject(mustObject(named.Get("github")))
 	github.Set("action_path", la.dir)
 	named.Set("github", github)
-	ctx := &expr.Context{Named: named, Status: j.statusOf(f), Workspace: j.workspace}
+	ctx := &expr.Context{Named: named, Status: j.statusOf(f), Workspace: j.workspace, Open: j.openForHash}
 	for _, out := range la.action.Outputs {
 		if out.Value == nil {
 			continue

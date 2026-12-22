@@ -110,7 +110,7 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 	// the inputs.
 	named := copyObject(s.ctx.Named)
 	named.Set("inputs", inputs)
-	actx := &expr.Context{Named: named, Status: s.ctx.Status, Workspace: j.workspace}
+	actx := &expr.Context{Named: named, Status: s.ctx.Status, Workspace: j.workspace, Open: j.openForHash}
 	var args []string
 	extra := s.actionEnv(la, inputs)
 	if la.ref.Kind == action.Docker {
@@ -221,7 +221,8 @@ func (s *stepRun) executeDocker(la *loaded, inputs, env *expr.Object) (string, *
 			}
 			send(name, value)
 		}
-		envFile := filepath.Join(j.files, fmt.Sprintf("docker_env_%d", s.uid))
+		// Not in the folder of the runner files, which containers see.
+		envFile := filepath.Join(j.private, fmt.Sprintf("docker_env_%d", s.uid))
 		if err := os.WriteFile(envFile, []byte(file.String()), 0o600); err != nil {
 			return -1, err
 		}
@@ -306,15 +307,40 @@ func (s *stepRun) dockerImage(la *loaded) (string, error) {
 		return tag, nil
 	}
 	dockerfile := filepath.Join(la.dir, filepath.FromSlash(image))
-	if info, err := os.Stat(dockerfile); err != nil || info.IsDir() {
-		return "", fmt.Errorf("Can't find the Dockerfile '%s' of the action.", dockerfile)
-	}
+	notFound := fmt.Errorf("Can't find the Dockerfile '%s' of the action.", s.j.seenPath(dockerfile))
 	sum := sha256.Sum256([]byte(la.dir))
 	tag := "ions-action-" + hex.EncodeToString(sum[:6]) + ":latest"
 	j, in := s.j, s.j.in
+	context := filepath.Dir(dockerfile)
+	if j.shares() != nil {
+		// Docker gets a copy of the folder, made through an os.Root of the
+		// workspace for a local action, which the container changes too, or
+		// of the repository of an action from GitHub, so that neither a
+		// link nor a path with .. gives it a folder of this machine to build
+		// from.
+		root, rel, done, err := j.buildRoot(la, context)
+		if err != nil {
+			return "", notFound
+		}
+		defer done()
+		copied, err := os.MkdirTemp(j.private, "build-")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(copied)
+		if err := copyRooted(root, rel, copied); err != nil {
+			return "", err
+		}
+		context, dockerfile = copied, filepath.Join(copied, filepath.Base(dockerfile))
+		if info, err := os.Lstat(dockerfile); err != nil || !info.Mode().IsRegular() {
+			return "", notFound
+		}
+	} else if info, err := os.Stat(dockerfile); err != nil || info.IsDir() {
+		return "", notFound
+	}
 	code, err := host.Exec{
 		Program:        "docker",
-		Args:           []string{"build", "--tag", tag, "--label", "ions", "--file", dockerfile, filepath.Dir(dockerfile)},
+		Args:           []string{"build", "--tag", tag, "--label", "ions", "--file", dockerfile, context},
 		Dir:            j.workspace,
 		Env:            in.r.o.Env,
 		Output:         s.output,

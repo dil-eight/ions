@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"io"
 	"math"
 	"strings"
 )
@@ -30,6 +31,9 @@ type Context struct {
 	Status Status
 	// Workspace is the folder hashFiles looks in.
 	Workspace string
+	// Open, if set, is how hashFiles opens a file it reads; else it uses
+	// os.Open.
+	Open func(name string) (io.ReadCloser, error)
 }
 
 // EvalString parses and evaluates an expression.

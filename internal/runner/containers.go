@@ -50,8 +50,11 @@ type containers struct {
 	// runs on this machine or whose container did not start.
 	job string
 	// path is the PATH of that container.
-	path    string
-	mounts  []mount
+	path   string
+	mounts []mount
+	// shares are the folders of the mounts, which ions reads and writes
+	// for the job only through them (see shared.go).
+	shares  []*share
 	started []string
 	// pulled are the images already pulled.
 	pulled map[string]bool
@@ -103,7 +106,7 @@ func (j *jobRun) wantsContainers() bool {
 // Credentials that come out empty make the template not valid.
 func (j *jobRun) evalSpecs() error {
 	job := j.in.js.job
-	ctx := &expr.Context{Named: j.named, Workspace: j.workspace}
+	ctx := &expr.Context{Named: j.named, Workspace: j.workspace, Open: j.openForHash}
 	at := func(err error) string {
 		if empty, ok := err.(emptyValue); ok {
 			return fmt.Sprintf("%s (Line: %d, Col: %d): %v", j.in.r.workflowFile(), empty.at.Line, empty.at.Column, err)
@@ -269,7 +272,9 @@ func (j *jobRun) envArgs(name string, env [][2]string) (args, dockerEnv []string
 		file.WriteString(kv[0] + "=" + kv[1] + "\n")
 	}
 	if file.Len() > 0 {
-		path := filepath.Join(j.files, name+".env")
+		// Not in the folder of the runner files, which the container sees:
+		// the environment of a step is for that step.
+		path := filepath.Join(j.private, name+".env")
 		if err := os.WriteFile(path, []byte(file.String()), 0o600); err != nil {
 			return nil, nil, err
 		}
@@ -293,6 +298,21 @@ func (r *run) imageHere(ctx context.Context, image string) bool {
 	return err == nil
 }
 
+// dockerHost gives the address of the Docker that the user's configuration
+// leads to, or "" when DOCKER_HOST says it already or there is none.
+func (r *run) dockerHost(ctx context.Context) string {
+	for _, kv := range r.o.Env {
+		if strings.HasPrefix(kv, "DOCKER_HOST=") {
+			return ""
+		}
+	}
+	host, err := r.dockerCmd(ctx, nil, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(host)
+}
+
 // pullImage pulls an image the way the runner does before it starts a
 // container. An image that is not on a registry but is here already is used.
 func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
@@ -306,13 +326,29 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 		c.pulled[spec.image] = true
 		return nil
 	}
+	env := r.o.Env
 	if spec.user != "" || spec.password != "" {
+		// As the runner does, the login is kept in a configuration of the
+		// job's own, not in that of the user of this machine, where it would
+		// take the place of the user's own login to the registry, and the
+		// logout after it would take that away.
+		config, err := os.MkdirTemp(j.private, "docker-config-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(config)
+		env = append(append([]string{}, r.o.Env...), "DOCKER_CONFIG="+config)
+		if host := r.dockerHost(in.soft); host != "" {
+			// The context Docker is used through is in the user's
+			// configuration, which this one does not have.
+			env = append(env, "DOCKER_HOST="+host)
+		}
 		// As the runner does: three tries, with a wait of one to ten seconds
 		// between them, a minute being the minute of the run.
 		server := registry(spec.image)
 		for try := 1; ; try++ {
 			login := exec.CommandContext(in.soft, "docker", "login", "--username", spec.user, "--password-stdin", server)
-			login.Env = r.o.Env
+			login.Env = env
 			login.Stdin = strings.NewReader(spec.password)
 			out, err := login.CombinedOutput()
 			if err == nil {
@@ -335,7 +371,6 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 				return err
 			}
 		}
-		defer exec.Command("docker", "logout", server).Run()
 	}
 	// A pull that fails is tried three times too, unless the image is here.
 	for try := 1; ; try++ {
@@ -344,7 +379,7 @@ func (j *jobRun) pullImage(s *stepRun, spec *containerSpec) error {
 			Program:        "docker",
 			Args:           []string{"pull", spec.image},
 			Dir:            j.workspace,
-			Env:            r.o.Env,
+			Env:            env,
 			Output:         s.output,
 			InterruptGrace: r.o.interruptGrace,
 			TerminateGrace: r.o.terminateGrace,
@@ -601,6 +636,11 @@ func (j *jobRun) startJobContainer(s *stepRun, spec *containerSpec) error {
 		{host: nodes, box: boxNode, readOnly: true},
 		{host: home, box: boxHome},
 	}
+	shares, err := openShares(c.mounts)
+	if err != nil {
+		return err
+	}
+	c.shares = shares
 	args := []string{"--workdir", boxWorkspace, "--network-alias", "job", "--entrypoint", "tail"}
 	for _, m := range c.mounts {
 		v := m.host + ":" + m.box

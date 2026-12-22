@@ -74,17 +74,28 @@ func (s *stepRun) uploadArtifact() string {
 	}
 	overwrite := in["overwrite"] == "true"
 	hidden := in["include-hidden-files"] == "true"
-	for _, c := range `"':<>|*?` + "\r\n" {
+	// GitHub refuses the slashes too, and with them a name is a path: the
+	// artifacts are folders of this machine named by their names.
+	for _, c := range `"':<>|*?\/` + "\r\n" {
 		if strings.ContainsRune(name, c) {
 			return s.failure("The artifact name is not valid: %s. Contains the following character: %q", name, string(c))
 		}
 	}
+	if !filepath.IsLocal(name) {
+		return s.failure("The artifact name is not valid: %s. It is not the name of a folder.", name)
+	}
 
-	files, err := expr.MatchFiles(j.workspace, patterns, false, true)
+	// In a job in a container the paths are those of the container.
+	search, gone := j.boxPatterns(patterns)
+	for _, p := range gone {
+		s.warning("%s is not looked at: it is a place of the container that it does not share with this machine, where ions uploads from.", strings.TrimSpace(p))
+	}
+	files, err := expr.MatchFiles(j.workspace, search, false, true)
 	if err != nil {
 		return s.failure("%v", err)
 	}
-	root := searchRoot(j.workspace, patterns, files)
+	files = j.reachable(files)
+	root := searchRoot(j.workspace, search, files)
 	var kept []string
 	for _, f := range files {
 		rel, err := filepath.Rel(root, f)
@@ -134,11 +145,15 @@ func (s *stepRun) uploadArtifact() string {
 		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return s.failure("%v", err)
 		}
-		info, err := os.Stat(f)
+		// In a job in a container, a link leads only to a file of the
+		// folders it shares with this machine.
+		in, info, err := j.openFileIn(f)
 		if err != nil {
 			return s.failure("%v", err)
 		}
-		if err := copyFile(f, to, info.Mode().Perm()); err != nil {
+		err = writeNewFile(to, info.Mode().Perm(), in)
+		in.Close()
+		if err != nil {
 			return s.failure("%v", err)
 		}
 		fmt.Fprintf(h, "%s\x00%d\x00", filepath.ToSlash(rel), info.Size())
@@ -283,7 +298,14 @@ func (s *stepRun) downloadArtifact() string {
 	if dest == "" {
 		dest = "."
 	}
-	if strings.HasPrefix(dest, "~") {
+	if j.inBox() != nil {
+		// A path of the container, which ions writes on this machine.
+		host, ok := j.hostOfBoxPath(strings.ReplaceAll(dest, `\`, "/"))
+		if !ok {
+			return s.failure("Unable to download artifact(s): %s is a place of the container that it does not share with this machine, where ions downloads to.", dest)
+		}
+		dest = host
+	} else if strings.HasPrefix(dest, "~") {
 		if home, err := os.UserHomeDir(); err == nil {
 			dest = filepath.Join(home, dest[1:])
 		}
@@ -371,13 +393,16 @@ func (s *stepRun) downloadArtifact() string {
 	for _, a := range chosen {
 		target := dest
 		if !single && !merge {
+			if !filepath.IsLocal(a.name) || strings.ContainsAny(a.name, `/\`) {
+				return s.failure("Unable to download artifact(s): the name of the artifact %q is not the name of a folder", a.name)
+			}
 			target = filepath.Join(dest, a.name)
 		}
-		if err := os.MkdirAll(target, 0o755); err != nil {
+		if err := j.mkdirAllIn(target, 0o755); err != nil {
 			return s.failure("%v", err)
 		}
 		if a.url != "" {
-			if err := r.fetchArtifact(j.in.soft, a, in["github-token"], target); err != nil {
+			if err := r.fetchArtifact(j.in.soft, j, a, in["github-token"], target); err != nil {
 				return s.failure("Unable to download artifact(s): %v", err)
 			}
 		}
@@ -388,24 +413,29 @@ func (s *stepRun) downloadArtifact() string {
 			}
 			from := filepath.Join(root, a.name, filepath.FromSlash(rel))
 			to := filepath.Join(target, filepath.FromSlash(rel))
-			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			if err := j.mkdirAllIn(filepath.Dir(to), 0o755); err != nil {
 				return s.failure("%v", err)
 			}
-			info, err := os.Stat(from)
+			in, err := os.Open(from)
 			if err != nil {
 				return s.failure("%v", err)
 			}
-			if err := copyFile(from, to, info.Mode().Perm()); err != nil {
+			info, err := in.Stat()
+			if err == nil {
+				err = j.writeFileIn(to, info.Mode().Perm(), in)
+			}
+			in.Close()
+			if err != nil {
 				return s.failure("%v", err)
 			}
 		}
-		s.info("Extracting artifact entry: %s", target)
+		s.info("Extracting artifact entry: %s", j.seenPath(target))
 	}
 	s.info("Artifact download completed successfully.")
 	if len(chosen) > 1 || !single {
 		s.info("Total of %d artifact(s) downloaded", len(chosen))
 	}
-	s.outputs.Set("download-path", dest)
+	s.outputs.Set("download-path", j.seenPath(dest))
 	s.info("Download artifact has finished successfully")
 	return event.Success
 }
