@@ -233,3 +233,26 @@ func TestNodeForAlpine(t *testing.T) {
 		t.Errorf("Node 16: %v", err)
 	}
 }
+
+func TestNodePlatformNames(t *testing.T) {
+	for _, c := range []struct{ goos, goarch, want string }{
+		{"linux", "amd64", "linux-x64.tar.gz"},
+		{"linux", "arm64", "linux-arm64.tar.gz"},
+		{"linux", "ppc64le", "linux-ppc64le.tar.gz"},
+		{"linux", "s390x", "linux-s390x.tar.gz"},
+		{"darwin", "arm64", "darwin-arm64.tar.gz"},
+		{"windows", "amd64", "win-x64.zip"},
+		{"windows", "arm64", "win-arm64.zip"},
+		{"freebsd", "amd64", ""},
+		{"linux", "riscv64", ""},
+	} {
+		osName, arch, ext, err := nodePlatform(c.goos, c.goarch)
+		got := osName + "-" + arch + ext
+		if err != nil {
+			got = ""
+		}
+		if got != c.want {
+			t.Errorf("nodePlatform(%s, %s) = %q, %v; want %q", c.goos, c.goarch, got, err, c.want)
+		}
+	}
+}

@@ -298,6 +298,8 @@ func nodePlatform(goos, goarch string) (osName, arch, ext string, err error) {
 		arch = "x86"
 	case "arm":
 		arch = "armv7l"
+	case "ppc64le", "s390x":
+		arch = goarch
 	default:
 		return "", "", "", fmt.Errorf("nodejs.org has no builds of Node for %s.", goarch)
 	}
