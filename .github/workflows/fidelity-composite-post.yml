@@ -1,0 +1,49 @@
+# The post steps of the actions that a composite action uses, that compares
+# ions with GitHub. See docs/differences.md.
+name: Fidelity composite post
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  nested-post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Named use
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: one
+      - id: second-use
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: two
+      - name: Skipped inside
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: three
+          skip: 'true'
+      - name: Not run
+        if: false
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: four
+      - run: echo "=> steps done"
+  failing-post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post fails
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: five
+          fail-post: 'true'
+      - run: echo "=> after the use"
+  failing-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Main fails
+        uses: ./.github/actions/fidelity-composite-post
+        with:
+          word: six
+          fail-main: 'true'

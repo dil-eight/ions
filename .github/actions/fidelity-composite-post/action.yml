@@ -1,0 +1,37 @@
+name: Fidelity composite post
+description: A composite action whose steps use actions with a post, directly and through another composite action, for fidelity-composite-post.yml.
+inputs:
+  word:
+    description: A word to pass on.
+    default: none
+  skip:
+    description: Skip the steps that use actions when 'true'.
+    default: 'false'
+  fail-post:
+    description: Make the post of the first action fail when 'true'.
+    default: 'false'
+  fail-main:
+    description: Make the last step fail when 'true'.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: First inside
+      if: inputs.skip != 'true'
+      uses: ./.github/actions/fidelity-post
+      with:
+        word: ${{ inputs.word }}-first
+        fail: ${{ inputs.fail-post }}
+    - if: inputs.skip != 'true'
+      uses: ./.github/actions/fidelity-composite-post-inner
+      with:
+        word: ${{ inputs.word }}
+    - name: Second inside
+      if: inputs.skip != 'true'
+      uses: ./.github/actions/fidelity-post
+      with:
+        word: ${{ inputs.word }}-second
+    - shell: bash
+      run: |
+        echo "=> composite ${{ inputs.word }} done"
+        [ "${{ inputs.fail-main }}" != true ]

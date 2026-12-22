@@ -1,0 +1,13 @@
+name: Fidelity post
+description: A JavaScript action with a main and a post, used by the composite actions of fidelity-composite-post.yml.
+inputs:
+  word:
+    description: A word to say.
+    default: none
+  fail:
+    description: Make the post fail when 'true'.
+    default: 'false'
+runs:
+  using: node24
+  main: main.js
+  post: post.js

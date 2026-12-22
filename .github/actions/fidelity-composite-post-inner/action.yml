@@ -1,0 +1,12 @@
+name: Fidelity composite post inner
+description: A composite action that uses an action with a post, used by fidelity-composite-post.
+inputs:
+  word:
+    description: A word to pass on.
+    default: none
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/fidelity-post
+      with:
+        word: ${{ inputs.word }}-inner
